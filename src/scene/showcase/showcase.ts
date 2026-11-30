@@ -99,6 +99,9 @@ function seeded(seed: number): () => number {
   };
 }
 
+/** The counter's roll and the arrows' shot: the interface's ease (`--ease-ui`). */
+const ROLL_EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+
 function arrowIcon(way: 'prev' | 'next'): string {
   const d = way === 'prev' ? 'M15 9H3M7.5 4.5L3 9l4.5 4.5' : 'M3 9h12M10.5 4.5L15 9l-4.5 4.5';
   return `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -214,6 +217,48 @@ export function createShowcase(
   const arrows = ui.querySelector<HTMLElement>('.showcase-arrows');
   const now = ui.querySelector<HTMLElement>('.now');
   const live = ui.querySelector<HTMLElement>('[aria-live]');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /**
+   * The counter's number rolls the way the ring turns, the old one out as the new one comes in, and the arrow pressed
+   * shoots its way and comes back from the other side (Grégoire's choice of 30 November 2026, proposals 1 and 4).
+   */
+  function count(shown: number, way: number): void {
+    if (!now) return;
+    const next = String(shown + 1).padStart(2, '0');
+    const old = now.dataset.value ?? '01';
+    now.dataset.value = next;
+    if (old === next || way === 0 || still.matches) {
+      now.textContent = next;
+      return;
+    }
+    const into = document.createElement('span');
+    const out = document.createElement('span');
+    into.className = 'roll-in';
+    out.className = 'roll-out';
+    into.textContent = next;
+    out.textContent = old;
+    now.replaceChildren(into, out);
+    const d = way > 0 ? 1 : -1;
+    const timing = { duration: 520, easing: ROLL_EASE };
+    into.animate([{ translate: `0 ${String(100 * d)}%` }, { translate: '0 0' }], timing);
+    out.animate([{ translate: '0 0' }, { translate: `0 ${String(-100 * d)}%` }], {
+      ...timing,
+      fill: 'forwards',
+    }).onfinish = () => {
+      if (out.parentNode === now) now.textContent = next;
+    };
+    const icon = ui.querySelector<SVGElement>(`[data-way="${d > 0 ? '1' : '-1'}"] svg`);
+    icon?.animate(
+      [
+        { translate: '0 0', opacity: 1 },
+        { translate: `${String(14 * d)}px 0`, opacity: 0, offset: 0.4 },
+        { translate: `${String(-14 * d)}px 0`, opacity: 0, offset: 0.41 },
+        { translate: '0 0', opacity: 1 },
+      ],
+      { duration: 460, easing: ROLL_EASE },
+    );
+  }
 
   // The selection: where the ring is (`turn.x`), how fast it turns, where it goes (`target`, which keeps counting past
   // the last project), and its dust a little behind.
@@ -226,6 +271,7 @@ export function createShowcase(
   const wrap = (i: number): number => ((Math.round(i) % n) + n) % n;
 
   function goTo(to: number, instant = false): void {
+    const way = instant ? 0 : Math.sign(to - target);
     target = to;
     if (instant) {
       turn.x = to;
@@ -235,7 +281,7 @@ export function createShowcase(
       moving = false;
     } else moving = true;
     const shown = wrap(target);
-    if (now) now.textContent = String(shown + 1).padStart(2, '0');
+    count(shown, way);
     if (live) live.textContent = `${String(shown + 1)} / ${String(n)} : ${titles[shown] ?? ''}`;
     onMove();
   }
