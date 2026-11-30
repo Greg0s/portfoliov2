@@ -5,7 +5,7 @@
  * They answer once the camera is at rest, slide with the head as their layer does, and stay decorative for screen
  * readers. A picture with nothing known has no cartel.
  *
- * A picture with a post on Instagram links to it, in a new tab: on desktop the picture itself, under the light disc
+ * A picture with a post on Instagram links to it, in a new tab: on desktop the picture itself, under the glass disc
  * that follows the mouse over the projects' cards (`src/motion/cursor.ts`), here saying "See on Instagram"; on phones,
  * a link at the foot of its cartel. Like the rest of the office, they stay out of the keyboard's way: the contact's own
  * links lead to Instagram.
