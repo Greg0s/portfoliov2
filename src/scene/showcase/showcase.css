@@ -115,6 +115,11 @@ html[data-showcase][data-journey='on'] .journey .project .cartel {
   vertical-align: top;
 }
 
+.roll-in,
+.roll-out {
+  display: inline-block;
+}
+
 .roll-out {
   position: absolute;
   left: 0;
