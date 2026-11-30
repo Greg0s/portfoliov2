@@ -181,6 +181,12 @@ const modeScript = `(${applyJourneyMode.toString()})();`;
     scale: 1;
   }
 
+  /* Over a card beside the one in front, the disc is a little smaller, about 80 px rather than 104, since it holds only
+     an arrow (Grégoire's choice of 30 November 2026). */
+  :global(html[data-journey='on']) .cursor:global(.on):not([data-label='see']) {
+    scale: 0.77;
+  }
+
   /* The loading pause's comet (`src/scene/showcase/comet.ts`): a light and its tail along the ring's line, in the
      accent's turquoise, over the ring's sky and the planet, under the cards. */
   :global(.comet-layer) {
