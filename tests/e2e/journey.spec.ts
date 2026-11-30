@@ -507,7 +507,7 @@ test('the card in front shows the cursor under the mouse, and a click opens its 
   await expect(page).toHaveURL(/\/projets\/lyrix\/$/);
 });
 
-test('a card beside the one in front shows the cursor saying which way it turns the ring', async ({
+test('a card beside the one in front shows the cursor with an arrow the way it turns the ring', async ({
   page,
   isMobile,
 }) => {
@@ -518,15 +518,16 @@ test('a card beside the one in front shows the cursor saying which way it turns 
   await expectFront(page, front);
   const count = await page.locator('[data-project]').count();
   const cursor = page.locator('[data-cursor]');
-  for (const [index, label] of [
-    [(front + 1) % count, 'Projet suivant'],
-    [(front - 1 + count) % count, 'Projet précédent'],
+  for (const [index, way] of [
+    [(front + 1) % count, 'next'],
+    [(front - 1 + count) % count, 'previous'],
   ] as const) {
     const box = await page.locator(`[data-project="${String(index)}"] a.card`).boundingBox();
     if (!box) throw new Error('the card has no box');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
     await expect(cursor).toHaveClass(/\bon\b/);
-    await expect(cursor.locator('span:visible')).toHaveText(label);
+    await expect(cursor.locator(`span[data-for="${way}"] svg`)).toBeVisible();
+    await expect(cursor.locator('span[data-for="see"]')).toBeHidden();
     await page.mouse.move(4, 4, { steps: 2 });
     await expect(cursor).not.toHaveClass(/\bon\b/);
   }
