@@ -1,6 +1,6 @@
 # Où en est le projet
 
-- **Mis à jour** : 19 novembre 2026 (retour d'une étude de cas sans à-coup)
+- **Mis à jour** : 30 novembre 2026 (une comète à la place de la pastille « Chargement »)
 - **À lire en premier** dans une nouvelle conversation, juste après `CLAUDE.md`.
 
 ## La maquette v3 est terminée
@@ -43,6 +43,8 @@ Grégoire veut que toute la visite se fasse sans ralentissement ni chargement (8
 Les vidéos des cartes entreront dans la même file, sous 600 Ko chacune.
 
 Le 10 novembre 2026, Grégoire a signalé que, sur téléphone, à la première visite, le passage de l'anneau au contact montrait toujours la pause « Chargement », illisible sous les flèches de l'anneau. Depuis l'anneau, le contact n'est qu'à un geste : le bureau en temps réel, qui lie ses programmes un à un sur téléphone, n'avait plus les secondes que lui laissaient les huit projets de l'ancien parcours. Sur téléphone, ses couches (presque identiques) se préparent maintenant dès l'anneau et jouent l'arrivée sans pause quand il n'est pas prêt ; la pause ne reste que si rien n'est prêt, et s'affiche dans une pastille au-dessus des flèches.
+
+Depuis le 30 novembre 2026 (choix de Grégoire parmi cinq propositions : le vent, des étoiles filantes, une comète, une lumière de musée, B 612 en pixels), la pause de chargement ne montre plus de pastille « Chargement » : une comète fait le tour de l'anneau des projets le temps de la pause, de 0,6 à 3 s (`src/scene/showcase/comet.ts`).
 
 ## Performance et qualité du code
 

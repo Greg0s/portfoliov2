@@ -873,7 +873,7 @@ test('?office=live arrives at the seat in the live office, and logs no error', a
   expect(errors).toEqual([]);
 });
 
-test('the arrival waits a few seconds at most for the live office, showing that it loads', async ({ page }) => {
+test('the arrival waits a few seconds at most for the live office, a comet going round the ring', async ({ page }) => {
   test.slow();
   const errors = trackErrors(page);
   // Forced live, the office takes far longer than that to get ready without a GPU: the wait runs to its end.
@@ -881,10 +881,12 @@ test('the arrival waits a few seconds at most for the live office, showing that 
   const home = page.locator('[data-journey-root]');
   await page.keyboard.press('End');
   await expect(home).toHaveAttribute('data-loading', 'arrival', { timeout: 20_000 });
-  await expect(page.locator('.loading')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.comet')).toHaveCount(1);
   const held = Date.now();
   await expect(home).not.toHaveAttribute('data-loading', { timeout: 10_000 });
   expect(Date.now() - held).toBeLessThan(4500);
+  // The comet fades out where it is, then leaves the page.
+  await expect(page.locator('.comet')).toHaveCount(0, { timeout: 5000 });
   // The live office goes on getting ready without a GPU, every frame of the arrival drawn in software: on CI's shared
   // machines, the 3.5 s of the arrival may take far longer.
   await expectAnchor(page, CONTACT, 45_000);
@@ -901,10 +903,7 @@ test('once the device is found too slow, the visit goes on in the light version'
   await expect(page.getByRole('list', { name: 'Projets' }).getByRole('listitem')).toHaveCount(7);
 });
 
-test('on a short phone, the text of the card in front stays above the arrows and the loading pill', async ({
-  page,
-  isMobile,
-}) => {
+test('on a short phone, the text of the card in front stays above the arrows', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the ring fits a phone');
   await page.setViewportSize({ width: 375, height: 667 });
   await openJourney(page, './#projets');
@@ -916,13 +915,11 @@ test('on a short phone, the text of the card in front stays above the arrows and
     const gaps = await page.evaluate(() => {
       const cartel = document.querySelector('.project.lit .cartel')?.getBoundingClientRect();
       const arrows = document.querySelector('.showcase-arrows')?.getBoundingClientRect();
-      const pill = document.querySelector('.loading')?.getBoundingClientRect();
-      if (!cartel || !arrows || !pill) return null;
-      return { arrows: arrows.top - cartel.bottom, pill: pill.top - cartel.bottom };
+      if (!cartel || !arrows) return null;
+      return { arrows: arrows.top - cartel.bottom };
     });
     expect(gaps).not.toBeNull();
     expect(gaps?.arrows).toBeGreaterThan(0);
-    expect(gaps?.pill).toBeGreaterThan(0);
     await next.click();
   }
 });

@@ -80,6 +80,7 @@ import {
   takeRenderer,
   type KeptOffice,
 } from '../keep';
+import { startComet } from '../showcase/comet';
 import { CARTEL_GAP, fitRing, type Pose, type RingRoom } from '../showcase/ring';
 
 /**
@@ -183,7 +184,8 @@ interface WorldParts {
 
 /**
  * Under this median rate, in frames per second, a window of the journey's moves lags: while the page still prepares a
- * scene, it pauses once to let it finish, showing that it loads (`HOLD_MAX` at most), rather than giving anything up.
+ * scene, it pauses once to let it finish, a comet going round the ring meanwhile (`HOLD_MAX` at most), rather than
+ * giving anything up.
  */
 const LAG_FPS = 40;
 /** How long a loading pause lasts at least (no flash), and at most, in ms. */
@@ -297,6 +299,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // The sky in WebGL, with the stars; `?ciel=2d` keeps the 2D canvases, to compare the two drawings.
     options.webgl && new URLSearchParams(location.search).get('ciel') !== '2d',
   );
+  // The loading pause's comet, round the ring (`src/scene/showcase/comet.ts`).
+  const stopComet = startComet(root, world3d, () => showcase.orbit(), options.still);
   /** The screen's height the track was laid out for, in px. */
   let screen = 0;
   /** The screen's height the track's length was last set for: it follows the address bar, unlike `screen`. */
@@ -343,15 +347,14 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   });
 
   /**
-   * The ring of a phone fitted to its screen (`fitRing`): between the header above, the loading pause's pill and the
-   * arrows below, as the CSS places them, for the cartels as they lay out.
+   * The ring of a phone fitted to its screen (`fitRing`): between the header above and the arrows below, as the CSS
+   * places them, for the cartels as they lay out.
    */
   function fitShowcase(view: View): View['ring'] {
     const top = stage.getBoundingClientRect().top;
     const header = document.querySelector('[data-site-header]')?.getBoundingClientRect();
     const arrows = root.querySelector('.showcase-arrows')?.getBoundingClientRect();
-    const pill = document.querySelector('.loading')?.getBoundingClientRect();
-    const limits = [pill, arrows].flatMap((box) => (box && box.height > 0 ? [box.top - top - RING_MARGIN] : []));
+    const limits = arrows && arrows.height > 0 ? [arrows.top - top - RING_MARGIN] : [];
     // A hidden copy of each cartel, laid out at the width asked: the cartels themselves keep the styles frames set.
     const copies = cards.flatMap(({ cartel }) => {
       if (!cartel?.parentElement) return [];
@@ -379,10 +382,6 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     };
     const fit = fitRing(view, room);
     for (const copy of copies) copy.remove();
-    // Too short a phone to keep the text clear of the loading pause's pill too: while the pill shows, the text fades
-    // under it (Home.astro).
-    if (fit && limits.length > 1 && fit.clears > 0) root.dataset.ringTight = '';
-    else delete root.dataset.ringTight;
     return fit ? { lift: fit.lift, scale: fit.scale } : undefined;
   }
 
@@ -393,7 +392,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     if (scene.view.mobile) {
       const ring = fitShowcase(scene.view);
       if (ring) scene = { ...scene, view: { ...scene.view, ring } };
-    } else delete root.dataset.ringTight;
+    }
     const { view } = scene;
     screen = height;
     range = SCREENS * screen;
@@ -2363,6 +2362,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     canvasAhead?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
     canvasAhead = null;
     stopTick();
+    stopComet();
     stopGlideTick();
     holdWhileTurning(false);
     endGlide();
@@ -2404,6 +2404,5 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       item.classList.remove('lit');
     });
     root.dataset.anchor = '';
-    delete root.dataset.ringTight;
   };
 }
