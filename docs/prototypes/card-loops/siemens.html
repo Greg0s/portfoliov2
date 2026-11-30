@@ -40,9 +40,9 @@ html, body { width: 1280px; height: 720px; overflow: hidden; background: #0b0d0e
 .chip { position: absolute; z-index: 3; font-size: 9.5px; font-weight: 600; padding: 4px 8px; border-radius: 12px; white-space: nowrap; }
 .alert { background: rgb(255 77 79 / 18%); color: #ff8a8c; border: 1px solid rgb(255 77 79 / 50%); }
 .ok { background: rgb(61 220 132 / 14%); color: #6ff0a6; border: 1px solid rgb(61 220 132 / 45%); }
-.node { position: absolute; z-index: 2; width: 112px; border-radius: 7px; background: #1d252a; border: 1px solid rgb(255 255 255 / 10%); font-size: 9px; overflow: hidden; }
-.node .h { padding: 5px 8px; font-weight: 600; color: #e7eef1; }
-.node .b { padding: 4px 8px 6px; color: #84929a; font-family: 'JetBrains Mono', monospace; font-size: 8px; line-height: 1.5; border-top: 1px solid rgb(255 255 255 / 6%); }
+.node { position: absolute; z-index: 2; width: 90px; border-radius: 7px; background: #1d252a; border: 1px solid rgb(255 255 255 / 10%); font-size: 9px; overflow: hidden; }
+.node .h { padding: 5px 6px; font-weight: 600; color: #e7eef1; }
+.node .b { padding: 4px 6px 6px; color: #84929a; font-family: 'JetBrains Mono', monospace; font-size: 8px; line-height: 1.5; border-top: 1px solid rgb(255 255 255 / 6%); }
 .node.new { border-color: rgb(19 181 189 / 70%); box-shadow: 0 0 18px rgb(19 181 189 / 35%); }
 .cursor { position: absolute; z-index: 9; width: 14px; height: 20px; pointer-events: none; }
 #hero { position: absolute; z-index: 5; overflow: hidden; background: #0d1114; }
@@ -67,7 +67,7 @@ html, body { width: 1280px; height: 720px; overflow: hidden; background: #0b0d0e
         <div class="grid">
           <div class="panel" id="p1"><div class="ph">Arc sensors <span>last 30 s</span></div><canvas id="c1"></canvas><div class="chip alert" id="alert" style="opacity:0">⚠ Layer 37 · interpass 412 °C</div></div>
           <div class="panel" id="p2"><div class="ph">Layer viewer <span>top view, temperature</span></div><canvas id="c2"></canvas></div>
-          <div class="panel" id="p3"><div class="ph">Process configuration <span>build-148.json</span></div><svg id="links" style="position:absolute;inset:0;z-index:1"></svg><div id="nodes"></div><div class="chip ok" id="valid" style="opacity:0;right:10px;bottom:10px">✓ Schema valid</div></div>
+          <div class="panel" id="p3"><div class="ph">Process configuration <span>build-148.json</span></div><svg id="links" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;z-index:1"></svg><div id="nodes"></div><div class="chip ok" id="valid" style="opacity:0;right:10px;bottom:10px">✓ Schema valid</div></div>
           <div class="panel" id="p4"></div>
         </div>
       </div>
@@ -164,24 +164,31 @@ function layers(g, w, h, layer, prog, drop) {
 }
 
 // ----- node configuration -----
+// three columns and three rows inside the panel (354 × 266); the new node lands in the very middle, where it reads
+// even on a small card, and its two links are drawn in the middle too
 const NODES = [
-  { id: 'wire', x: 14, y: 40, h: 'Wire feeder', b: 'material: ER70S-6<br>feed: 6.2 m/min' },
-  { id: 'arc', x: 14, y: 140, h: 'Arc source', b: 'mode: CMT<br>current: 160 A' },
-  { id: 'path', x: 148, y: 90, h: 'Robot path', b: 'pattern: zigzag<br>speed: 8 mm/s' },
-  { id: 'job', x: 282, y: 130, h: 'Build job', b: 'layers: 60<br>height: 1.8 mm' },
-  { id: 'cool', x: 282, y: 32, h: 'Interlayer cooling', b: 'max: 180 °C<br>wait: auto', isNew: true },
+  { id: 'wire', x: 8, y: 34, h: 'Wire feeder', b: 'alloy: ER70S-6<br>feed: 6.2 m/min' },
+  { id: 'arc', x: 8, y: 108, h: 'Arc source', b: 'mode: CMT<br>current: 160 A' },
+  { id: 'cam', x: 8, y: 182, h: 'Thermal camera', b: 'rate: 10 Hz<br>range: 600 °C' },
+  { id: 'path', x: 132, y: 34, h: 'Robot path', b: 'pattern: zigzag<br>speed: 8 mm/s' },
+  { id: 'job', x: 256, y: 108, h: 'Build job', b: 'layers: 60<br>height: 1.8 mm' },
+  { id: 'cool', x: 132, y: 108, h: 'Interlayer cooling', b: 'max: 180 °C<br>wait: auto', isNew: true },
 ];
-const LINKS = [['wire', 'path'], ['arc', 'path'], ['path', 'job']];
+const LINKS = [['wire', 'path', 13], ['arc', 'path', 13], ['path', 'job', 13]];
+const NEW_LINKS = [['cam', 'cool', 13], ['cool', 'job', 38]]; // drawn one after the other
 for (const n of NODES) { const d = document.createElement('div'); d.className = 'node' + (n.isNew ? ' new' : ''); d.id = 'n-' + n.id; d.innerHTML = `<div class="h">${n.h}</div><div class="b">${n.b}</div>`; d.style.left = n.x + 'px'; d.style.top = n.y + 'px'; $('nodes').appendChild(d); }
-const port = (n, out) => { const e = $('n-' + n); return { x: e.offsetLeft + (out ? e.offsetWidth : 0), y: e.offsetTop + 13 }; };
+const port = (n, out, dy) => { const e = $('n-' + n); return { x: e.offsetLeft + (out ? e.offsetWidth : 0), y: e.offsetTop + dy }; };
+const curve = (A, B) => `M${A.x},${A.y} C${A.x + 22},${A.y} ${B.x - 22},${B.y} ${B.x},${B.y}`;
 function drawLinks(extra) {
   let s = '';
-  for (const [a, b] of LINKS) { const A = port(a, true), B = port(b, false); s += `<path d="M${A.x},${A.y} C${A.x + 40},${A.y} ${B.x - 40},${B.y} ${B.x},${B.y}" fill="none" stroke="#4a5860" stroke-width="1.6"/><circle cx="${B.x}" cy="${B.y}" r="2.6" fill="#6d7d86"/>`; }
-  if (extra > 0) {
-    const c = $('n-cool'), j = $('n-job'), A = { x: c.offsetLeft + 56, y: c.offsetTop + c.offsetHeight }, B = { x: j.offsetLeft + 56, y: j.offsetTop };
-    s += `<path d="M${A.x},${A.y} C${A.x},${A.y + 20} ${B.x},${B.y - 20} ${B.x},${B.y}" fill="none" stroke="#2dc5cf" stroke-width="1.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - extra}"/>`;
-    if (extra >= 1) s += `<circle cx="${B.x}" cy="${B.y}" r="2.6" fill="#2dc5cf"/>`;
-  }
+  for (const [a, b, dy] of LINKS) { const A = port(a, true, 13), B = port(b, false, dy); s += `<path d="${curve(A, B)}" fill="none" stroke="#4a5860" stroke-width="1.6"/><circle cx="${B.x}" cy="${B.y}" r="2.6" fill="#6d7d86"/>`; }
+  // the new links: the thermal camera into the new node, then the new node into the build job's second input
+  NEW_LINKS.forEach(([a, b, dy], i) => {
+    const k = clamp(extra * 2 - i); if (k <= 0) return;
+    const A = port(a, true, 13), B = port(b, false, dy);
+    s += `<path d="${curve(A, B)}" fill="none" stroke="#2dc5cf" stroke-width="1.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - k}"/>`;
+    if (k >= 1) s += `<circle cx="${B.x}" cy="${B.y}" r="2.6" fill="#2dc5cf"/>`;
+  });
   $('links').innerHTML = s;
 }
 
@@ -321,12 +328,14 @@ function render(t) {
   cell ??= setupCell($('c3d')); cell.resize(Math.round(b.w), Math.round(b.h)); cell.render(t);
   chart(g1, p1.w, p1.h, u);
   const al = seg(t, 5.3, 5.6); Object.assign($('alert').style, { opacity: al, right: '10px', bottom: '28px', transform: `translateY(${(1 - al) * 6}px)` });
-  const scan = clamp((t - 7.3) / 1.8), next = t >= 9.15;
-  layers(g2, p2.w, p2.h, next ? 38 : 37, next ? clamp((t - 9.5) / 8) * .3 : lerp(.3, 1, scan), next ? 1 - seg(t, 9.15, 9.5) : 0);
+  // the layer viewer never waits for the camera: one layer every 4.35 s (0.35 s to stack it, 4 s to scan it), the
+  // 38th stacked at 9.15 s, while the camera is on it (it is hidden behind the robot at the loop's seam)
+  const LC = 4.35, n = Math.floor((t - 9.15) / LC), local = t - 9.15 - n * LC;
+  layers(g2, p2.w, p2.h, 38 + n, clamp((local - .35) / 4), 1 - seg(local, 0, .35));
   // a node dragged in, linked, and the schema checked
-  const n0 = 10.4, kn = seg(t, n0, n0 + 1), cool = $('n-cool'), x = lerp(420, 282, kn), y = lerp(40, 32, kn);
+  const n0 = 10.4, kn = seg(t, n0, n0 + 1), cool = $('n-cool'), x = lerp(236, 132, kn), y = lerp(190, 108, kn);
   Object.assign(cool.style, { left: x + 'px', top: y + 'px', opacity: clamp((t - (n0 - .4)) / .3) });
-  drawLinks(seg(t, n0 + 1.1, n0 + 1.6)); $('valid').style.opacity = seg(t, n0 + 1.8, n0 + 2.1);
+  drawLinks(seg(t, n0 + 1.1, n0 + 1.9)); $('valid').style.opacity = seg(t, n0 + 2.0, n0 + 2.3);
   const pc = $('cursor'), show = t > n0 - .5 && t < n0 + 1.35;
   pc.style.display = show ? 'block' : 'none'; pc.style.left = P3.left + x + 60 + 'px'; pc.style.top = P3.top + y + 12 + 'px';
 }

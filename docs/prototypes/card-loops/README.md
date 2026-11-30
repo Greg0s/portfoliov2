@@ -53,7 +53,7 @@ cell repeats within the 15 s, so the last frame is the first: no cross-fade.
 
 ```sh
 node record-drawn.cjs siemens        # renders/siemens/ at 1920 × 1080, 60 fps (FROM and TO split the frames between runs)
-AV1_D=51 H264_D=33 ./encode.sh siemens renders/siemens   # its 3D and live curves need a higher CRF to fit
+AV1_D=53 H264_D=34 ./encode.sh siemens renders/siemens   # its 3D and live curves need a higher CRF to fit
 node record-drawn.cjs siemens cover  # cover-final.png, saved as src/content/projects/siemens/cover.jpg (JPEG, quality 90)
 ```
 
