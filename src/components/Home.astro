@@ -29,8 +29,18 @@ const modeScript = `(${applyJourneyMode.toString()})();`;
     <Opening locale={locale} />
     <Journey locale={locale} />
     <Contact locale={locale} />
-    <div class="cursor" data-cursor aria-hidden="true">
-      <span>{label('card.see')}</span>
+    <div class="cursor" data-cursor data-label="see" aria-hidden="true">
+      <span data-for="see">{label('card.see')}</span>
+      <span data-for="next">
+        <svg width="30" height="30" viewBox="0 0 18 18">
+          <path d="M3 9h12M10.5 4.5L15 9l-4.5 4.5"></path>
+        </svg>
+      </span>
+      <span data-for="previous">
+        <svg width="30" height="30" viewBox="0 0 18 18">
+          <path d="M15 9H3M7.5 4.5L3 9l4.5 4.5"></path>
+        </svg>
+      </span>
     </div>
   </div>
   <div class="track" data-track aria-hidden="true" style={`--screens: ${String(SCREENS)}`}></div>
@@ -137,6 +147,23 @@ const modeScript = `(${applyJourneyMode.toString()})();`;
     transition:
       opacity 200ms ease,
       scale 300ms var(--ease-ui);
+  }
+
+  /* One at a time: "See the project" over the card in front, an arrow toward the next or the previous project over a
+     card beside it, the ring's arrows' own (Grégoire's choice of 30 November 2026, rather than words). */
+  .cursor[data-label='see'] span:not([data-for='see']),
+  .cursor[data-label='next'] span:not([data-for='next']),
+  .cursor[data-label='previous'] span:not([data-for='previous']) {
+    display: none;
+  }
+
+  .cursor svg {
+    display: block;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   :global(html[data-journey='on']) .cursor:global(.on) {
