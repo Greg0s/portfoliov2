@@ -104,3 +104,483 @@ html[data-showcase][data-journey='on'] .journey .project .cartel {
   text-align: left !important;
   transition: none !important;
 }
+
+/*
+ * The controls' proposals (30 November 2026, `?fleches=1..10`, `controls.ts`), for Grégoire to choose from.
+ */
+
+.showcase-count .now {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+}
+
+.roll-out {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.arrow-rim,
+.showcase-name {
+  display: none;
+}
+
+/* 1. A rolling counter: its number rolls the way the ring turns, and the arrow pressed shoots out and back. */
+html[data-fleches='1'] .showcase-count .now {
+  overflow: hidden;
+}
+
+html[data-fleches='1'] .showcase-arrow:active,
+html[data-fleches='3'] .showcase-arrow:active {
+  scale: 0.9;
+}
+
+/* 2. A track under the counter, where a light follows the ring as it turns. */
+.showcase-track {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 9px);
+  display: block;
+  width: 84px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--color-line);
+  translate: -50% 0;
+}
+
+.showcase-count:has(.showcase-track) {
+  position: relative;
+}
+
+.showcase-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% / 7);
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-accent-fill);
+  box-shadow: 0 0 8px var(--color-accent-glow);
+}
+
+/* 3. Living arrows: over one, its rim draws itself in the accent and its arrow leans its way; pressed, the arrow shoots
+   out and back; the counter's number blurs into the next one. */
+html[data-fleches='3'] .showcase-arrow {
+  position: relative;
+}
+
+html[data-fleches='3'] .arrow-rim {
+  position: absolute;
+  inset: -1px;
+  display: block;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 300ms var(--ease-ui);
+  pointer-events: none;
+}
+
+html[data-fleches='3'] .showcase-arrow svg:not(.arrow-rim) {
+  transition: translate 300ms var(--ease-ui);
+}
+
+@media (hover: hover) {
+  html[data-fleches='3'] .showcase-arrow:hover {
+    border-color: var(--color-line-strong);
+  }
+
+  html[data-fleches='3'] .showcase-arrow:hover .arrow-rim {
+    stroke-dashoffset: 0;
+    transition-duration: 700ms;
+  }
+
+  html[data-fleches='3'] .showcase-arrow[data-way='1']:hover svg:not(.arrow-rim) {
+    translate: 3px 0;
+  }
+
+  html[data-fleches='3'] .showcase-arrow[data-way='-1']:hover svg:not(.arrow-rim) {
+    translate: -3px 0;
+  }
+}
+
+/* 4. Glass: round lenses of frosted glass, like the cursor's disc, and the counter in a glass pill. */
+html[data-fleches='4'] .showcase-arrow {
+  border-color: rgb(255 255 255 / 22%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 7%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%);
+  backdrop-filter: blur(12px) saturate(1.6);
+}
+
+html[data-fleches='4'] .showcase-count {
+  padding: 8px 14px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 5%);
+  backdrop-filter: blur(12px) saturate(1.6);
+}
+
+@media (hover: hover) {
+  html[data-fleches='4'] .showcase-arrow:hover {
+    border-color: rgb(255 255 255 / 40%);
+    background: rgb(255 255 255 / 12%);
+    color: var(--color-text);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 35%),
+      0 0 26px -6px var(--color-accent-glow);
+  }
+}
+
+/* 5. One capsule: the arrows and the counter in a single bar of glass, like a player's controls. */
+html[data-fleches='5'] .showcase-arrows {
+  gap: 0;
+  padding: 5px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 999px;
+  background: rgb(18 18 20 / 55%);
+  box-shadow: 0 16px 40px -18px rgb(0 0 0 / 80%);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+
+html[data-fleches='5'] .showcase-arrow {
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+
+html[data-fleches='5'] .showcase-count {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  min-width: 84px;
+  margin-block: 8px;
+  border-inline: 1px solid var(--color-line);
+}
+
+@media (hover: hover) {
+  html[data-fleches='5'] .showcase-arrow:hover {
+    background: var(--color-accent-soft);
+  }
+}
+
+/* 6. Bare: long thin arrows without frames, and a big number over a small total, the way a museum numbers its rooms. */
+html[data-fleches='6'] .showcase-arrows {
+  gap: 30px;
+}
+
+html[data-fleches='6'] .showcase-arrow {
+  width: 60px;
+  border: 0;
+  background: none;
+  color: rgb(243 243 241 / 70%);
+}
+
+html[data-fleches='6'] .arrow-long {
+  transition: translate 400ms var(--ease-ui);
+}
+
+html[data-fleches='6'] .showcase-count {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  letter-spacing: 0.04em;
+}
+
+html[data-fleches='6'] .showcase-count .now {
+  font-size: 30px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+
+html[data-fleches='6'] .showcase-count .of {
+  font-size: 11px;
+}
+
+@media (hover: hover) {
+  html[data-fleches='6'] .showcase-arrow:hover {
+    background: none;
+    color: var(--color-accent);
+  }
+
+  html[data-fleches='6'] .showcase-arrow[data-way='1']:hover .arrow-long {
+    translate: 6px 0;
+  }
+
+  html[data-fleches='6'] .showcase-arrow[data-way='-1']:hover .arrow-long {
+    translate: -6px 0;
+  }
+}
+
+/* 7. The neighbours' names: each arrow says where it goes. */
+html[data-fleches='7'] .showcase-arrow {
+  gap: 12px;
+  width: auto;
+  min-width: 52px;
+  padding-inline: 18px;
+  border-radius: 999px;
+}
+
+html[data-fleches='7'] .showcase-name,
+html[data-fleches='10'] .showcase-name {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tag);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+html[data-fleches='7'] .showcase-arrow[data-way='-1'] .showcase-name {
+  min-width: 0;
+}
+
+@media (width < 768px) {
+  html[data-fleches='7'] .showcase-arrow {
+    padding-inline: 12px;
+  }
+
+  html[data-fleches='7'] .showcase-name {
+    max-width: 92px;
+    overflow: hidden;
+    font-size: 10px;
+    text-overflow: ellipsis;
+  }
+
+  html[data-fleches='7'] .showcase-count {
+    min-width: 0;
+  }
+
+  html[data-fleches='7'] .showcase-count .of {
+    display: none;
+  }
+}
+
+/* 8. Dots on an arc, curved like the ring's near half: a light glides along them as the ring turns; a dot brings its project in
+   front. */
+.showcase-dots {
+  position: relative;
+  display: block;
+  width: 170px;
+  height: 30px;
+}
+
+.showcase-dot {
+  position: absolute;
+  left: calc(50% - 11px);
+  top: 4px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.showcase-dot::before {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: rgb(243 243 241 / 35%);
+  content: '';
+  transition:
+    background-color 250ms var(--ease-ui),
+    scale 250ms var(--ease-ui);
+}
+
+@media (hover: hover) {
+  .showcase-dot:hover::before {
+    background: var(--color-text);
+    scale: 1.4;
+  }
+}
+
+.showcase-light {
+  position: absolute;
+  left: calc(50% - 5px);
+  top: 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 8px 3px var(--color-accent),
+    0 0 22px 7px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  pointer-events: none;
+}
+
+/* 9. Thumbnails: the seven covers in a row, the one in front larger and lit; one brings its project in front, its name
+   over it. */
+.showcase-thumbs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 52px;
+  padding-inline: 4px;
+}
+
+.showcase-thumb {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 18%);
+  cursor: pointer;
+  opacity: 0.45;
+  transition:
+    opacity 300ms var(--ease-ui),
+    scale 400ms var(--ease-ui),
+    box-shadow 300ms var(--ease-ui);
+}
+
+.showcase-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.showcase-thumb.now {
+  opacity: 1;
+  scale: 1.35;
+  box-shadow:
+    0 0 0 1px var(--color-accent),
+    0 0 18px -2px var(--color-accent-glow);
+}
+
+.showcase-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgb(12 12 13 / 85%);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tag);
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 4px;
+  transition:
+    opacity 200ms ease,
+    translate 300ms var(--ease-ui);
+  pointer-events: none;
+}
+
+.showcase-thumb.now .showcase-tip {
+  scale: calc(1 / 1.35);
+  transform-origin: 50% 100%;
+}
+
+@media (hover: hover) {
+  .showcase-thumb:hover {
+    opacity: 0.9;
+  }
+
+  .showcase-thumb:hover .showcase-tip {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+
+@media (width < 768px) {
+  .showcase-thumbs {
+    gap: 6px;
+  }
+
+  .showcase-thumb {
+    width: 32px;
+    height: 18px;
+  }
+
+  html[data-fleches='9'] .showcase-arrows {
+    gap: 8px;
+  }
+}
+
+/* 10. On the sides (desktop): big glass arrows at the screen's edges, beside the cards they bring; the neighbour's name
+   comes out of the arrow under the mouse. The counter stays at the bottom. Phones keep the row at the bottom. */
+@media (width >= 768px) {
+  html[data-fleches='10'] .showcase-arrow {
+    position: fixed;
+    bottom: calc(50vh - 32px);
+    gap: 0;
+    width: auto;
+    min-width: 64px;
+    height: 64px;
+    padding-inline: 21px;
+    border-color: rgb(255 255 255 / 22%);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 7%);
+    backdrop-filter: blur(12px) saturate(1.6);
+  }
+
+  html[data-fleches='10'] .showcase-arrow[data-way='-1'] {
+    left: 28px;
+  }
+
+  html[data-fleches='10'] .showcase-arrow[data-way='1'] {
+    right: 28px;
+  }
+
+  html[data-fleches='10'] .showcase-arrows {
+    translate: none;
+    left: 0;
+    right: 0;
+    justify-content: center;
+  }
+
+  html[data-fleches='10'] .showcase-name {
+    max-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition:
+      max-width 450ms var(--ease-ui),
+      opacity 300ms ease,
+      margin 450ms var(--ease-ui);
+  }
+
+  html[data-fleches='10'] .showcase-arrow:hover .showcase-name {
+    max-width: 220px;
+    opacity: 1;
+  }
+
+  html[data-fleches='10'] .showcase-arrow[data-way='-1']:hover .showcase-name {
+    margin-left: 12px;
+  }
+
+  html[data-fleches='10'] .showcase-arrow[data-way='1']:hover .showcase-name {
+    margin-right: 12px;
+  }
+
+  html[data-fleches='10'] .showcase-arrow:hover {
+    color: var(--color-text);
+    background: rgb(255 255 255 / 12%);
+    box-shadow: 0 0 26px -6px var(--color-accent-glow);
+  }
+}
+
+@media (width < 768px) {
+  html[data-fleches='10'] .showcase-name {
+    display: none;
+  }
+}

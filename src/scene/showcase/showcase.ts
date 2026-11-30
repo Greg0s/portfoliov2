@@ -4,6 +4,7 @@
  * journey, which places them in its 3D scene, draws the ring's dust and small planets on a canvas behind the cards,
  * and shows the arrows with the counter between them.
  */
+import { controlsProposal, ringControls } from './controls';
 import { accentAt, mixRgb, type Rgb } from '../accent';
 import { projectCss, type Sway } from '../journey/camera';
 import type { View } from '../journey/layout';
@@ -202,18 +203,19 @@ export function createShowcase(
   // A strip along the bottom edge, where the arrows are, rather than the whole screen: the stage gives each of its
   // children the whole screen, which this picture, faded in and out as the ring comes and goes, has no use for.
   Object.assign(ui.style, { inset: 'auto 0 0', height: '0' });
-  const total = String(n).padStart(2, '0');
-  ui.innerHTML = `
-    <div class="showcase-arrows">
-      <button type="button" class="showcase-arrow" data-way="-1" aria-label="${french ? 'Projet précédent' : 'Previous project'}">${arrowIcon('prev')}</button>
-      <span class="showcase-count" aria-hidden="true"><span class="now">01</span> / ${total}</span>
-      <button type="button" class="showcase-arrow" data-way="1" aria-label="${french ? 'Projet suivant' : 'Next project'}">${arrowIcon('next')}</button>
-    </div>
-    <p class="visually-hidden" aria-live="polite"></p>`;
+  // The arrows and the counter as they are, or one of their proposals (`?fleches=1..10`, `controls.ts`).
+  const controls = ringControls(controlsProposal(location.search), titles);
+  ui.innerHTML = controls.markup(arrowIcon, (way) =>
+    way === 'prev' ? (french ? 'Projet précédent' : 'Previous project') : french ? 'Projet suivant' : 'Next project',
+  );
   space.after(ui);
   const arrows = ui.querySelector<HTMLElement>('.showcase-arrows');
-  const now = ui.querySelector<HTMLElement>('.now');
   const live = ui.querySelector<HTMLElement>('[aria-live]');
+  controls.mount(ui, (i) => {
+    showcase.select(i);
+  });
+  controls.target(0, 0);
+  controls.turn(0);
 
   // The selection: where the ring is (`turn.x`), how fast it turns, where it goes (`target`, which keeps counting past
   // the last project), and its dust a little behind.
@@ -226,6 +228,7 @@ export function createShowcase(
   const wrap = (i: number): number => ((Math.round(i) % n) + n) % n;
 
   function goTo(to: number, instant = false): void {
+    const way = instant ? 0 : Math.sign(to - target);
     target = to;
     if (instant) {
       turn.x = to;
@@ -235,7 +238,8 @@ export function createShowcase(
       moving = false;
     } else moving = true;
     const shown = wrap(target);
-    if (now) now.textContent = String(shown + 1).padStart(2, '0');
+    controls.target(shown, way);
+    if (instant) controls.turn(turn.x);
     if (live) live.textContent = `${String(shown + 1)} / ${String(n)} : ${titles[shown] ?? ''}`;
     onMove();
   }
@@ -575,6 +579,7 @@ export function createShowcase(
         spring(dust, turn.x, DUST_SPRING, dt);
         left -= dt;
       }
+      controls.turn(turn.x);
       const resting = (state: { x: number; v: number }): boolean =>
         Math.abs(target - state.x) < 0.0008 && Math.abs(state.v) < 0.004;
       if (pull === 0 && resting(turn) && resting(dust)) {
