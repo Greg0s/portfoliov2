@@ -56,8 +56,24 @@ export async function findContentErrors(root: string): Promise<string[]> {
     .filter((path) => !existsSync(join(root, path)))
     .map((path) => `${path}: the recommendation letter is missing`);
 
+  // A card's video loop, in each size and codec (content.config.ts, src/scene/journey/card-loops.ts).
+  const loops = projectFolders
+    .filter(({ files }) => files.includes('project.yaml'))
+    .filter(({ slug }) => {
+      const data = parse(readFileSync(join(projectsDir, slug, 'project.yaml'), 'utf8')) as { loop?: unknown };
+      return data.loop === true;
+    })
+    .flatMap(({ slug }) =>
+      ['desktop', 'mobile'].flatMap((size) =>
+        ['av1', 'h264'].map((codec) => `public/videos/cards/${slug}-${size}-${codec}.mp4`),
+      ),
+    )
+    .filter((path) => !existsSync(join(root, path)))
+    .map((path) => `${path}: the card's video loop is missing`);
+
   return [
     ...letters,
+    ...loops,
     ...checkProjectFiles(projectFolders),
     ...checkProjectOrder(orders),
     ...checkProjectCount(orders.length, PROJECTS),

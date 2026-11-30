@@ -3,7 +3,8 @@
  * ask for is fetched in the background, in the order the visitor meets it, so that nothing waits on the network later:
  *
  * 1. the case studies, from the project in front on round the ring (the one in front when each is fetched): each page,
- *    and its cover at the size this screen takes, decoded;
+ *    and its cover at the size this screen takes, decoded; after the first one, the video loops of the card in front
+ *    and of its two neighbours (`journey/card-loops.ts`);
  * 2. the office as the contact shows it on this screen and at this moment of the day: its still image, its layers and
  *    where they land (`placement.json`);
  * 3. the pictures of the wall, which the office draws from, and the screen's wallpapers;
@@ -18,22 +19,15 @@
  */
 import { atRest, watchMoves } from './rest';
 import { avifShown } from '../lib/avif';
+import { connection, sparing } from '../lib/connection';
+import { warmLoops } from './journey/card-loops';
 
 /** How long after the page's load the queue starts, in ms. */
 const START_AFTER = 2000;
 /** How long a file waits at most for a calm moment, in ms. */
 const PATIENCE = 4000;
 
-interface Connection {
-  saveData?: boolean;
-  effectiveType?: string;
-}
-
-/** Whether the visitor asks to spare data, or the connection is slow: then only what is light and next is fetched. */
-export function sparing(connection: Connection | undefined): boolean {
-  if (!connection) return false;
-  return connection.saveData === true || ['slow-2g', '2g', '3g'].includes(connection.effectiveType ?? '');
-}
+export { sparing } from '../lib/connection';
 
 /** What the home's page lists to load ahead, in order; `spare` keeps the case studies' pages alone. */
 export interface Plan {
@@ -41,13 +35,19 @@ export interface Plan {
   files: string[];
 }
 
+/** The project in front on the ring (the first one when none is lit yet). */
+function frontOf(home: ParentNode): number {
+  const cards = [...home.querySelectorAll<HTMLElement>('[data-project]')];
+  return Math.max(
+    0,
+    cards.findIndex((card) => card.classList.contains('lit')),
+  );
+}
+
 /** The case studies' pages, from the project in front on round the ring. */
 export function pagesFrom(home: ParentNode): string[] {
   const cards = [...home.querySelectorAll<HTMLAnchorElement>('[data-project] a.card[href]')];
-  const front = Math.max(
-    0,
-    cards.findIndex((card) => card.closest('[data-project]')?.classList.contains('lit')),
-  );
+  const front = frontOf(home);
   return [...cards.slice(front), ...cards.slice(0, front)].map((card) => card.href);
 }
 
@@ -116,7 +116,7 @@ export function loadAhead(home: ParentNode): void {
 }
 
 async function run(home: ParentNode): Promise<void> {
-  const spare = sparing((navigator as Navigator & { connection?: Connection }).connection);
+  const spare = sparing(connection());
   const plan = planFrom(home, innerWidth, document.documentElement.dataset.moment ?? 'crepuscule', await avifShown());
   const moves = watchMoves();
   try {
@@ -127,7 +127,12 @@ async function run(home: ParentNode): Promise<void> {
       if (!page) break;
       const html = await text(page);
       done.push(page);
-      if (spare || !html) continue;
+      if (spare) continue;
+      if (done.length === 1) {
+        await atRest(moves, PATIENCE);
+        await warmLoops(home, frontOf(home));
+      }
+      if (!html) continue;
       // The cover, as the case study's page will ask for it on this screen.
       const cover = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-case-slug] .cover img');
       if (cover) {

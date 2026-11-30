@@ -33,6 +33,8 @@ specs in `docs/specs/` and the plan in `docs/plans/`. The v3 mockup, built in a 
   office and the journey with its blurred cards, published as a private artifact that records each run.
 - `docs/prototypes/outils/` — tools to check, screenshot and test the interactions of canvas components outside the
   canvas.
+- `docs/prototypes/card-loops/` — records the cards' video loops frame by frame from each project's own app, and edits
+  them into the covers' frame (main spec §7.3).
 
 ## The mockup canvas
 
