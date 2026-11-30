@@ -2,23 +2,42 @@
 // C slides, D flips, the variants shown to Grégoire on 30 November 2026), then back, with the camera. Writes alt-<V>/.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
+// Usage: node compose.cjs [variant] [frames dir] [output suffix] [slug]   (slug: lyrix by default, or obaine)
 const V = process.argv[2] || 'A', SRC = process.argv[3] || 'frames', OUT = `alt-${V}` + (process.argv[4] || '');
+const SLUG = process.argv[5] || 'lyrix';
 const FPS = 60;
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const lerp = (a, b, k) => a + (b - a) * k;
 const DESK = { x: 420, y: 170, w: 1720, h: 1400, r: 22, bar: 1, bezel: 0, mix: 0 };
 const PH = { x: 972, y: 70, w: 616, h: 1300, r: 83, bar: 0, bezel: 19, mix: 1 };
 const mixBox = (A, B, k) => Object.fromEntries(Object.keys(A).map((key) => [key, lerp(A[key], B[key], k)]));
-// timeline: [kind, seconds, extra]
-const T1 = 0.9;
-const segs = [
-  { kind: 'desk', dur: 7.4, d0: 0, sp: 540 / (7.4 * 60) },
-  { kind: 'to-phone', dur: 0.8, d: 540, m: 490 },
-  { kind: 'phone', dur: 2.8, m0: 490, sp: 192 / (2.8 * 60) },
-  { kind: 'to-desk', dur: 0.8, d: 540, m: 682, camFrom: 1.08 },
-  { kind: 'desk', dur: 3.5, d0: 540, sp: 258 / (3.5 * 60) },
-];
-const camKeys = [[0, 640, 360, 1], [0.6, 640, 360, 1], [1.4, 620, 506, 1.25], [4.9, 620, 506, 1.25], [5.6, 598, 352, 1.25], [8.2, 598, 352, 1.25], [9.0, 640, 360, 1], [99, 640, 360, 1]];
+// Each loop's edit: its timeline ([kind, seconds, frames]), its camera over the desktop's frames (time, x, y, zoom), the
+// address in the window's bar and the glow's colour.
+const CONFIG = {
+  lyrix: {
+    url: 'lyrix.mintymoon.app', glow: '242 106 46',
+    segs: [
+      { kind: 'desk', dur: 7.4, d0: 0, sp: 540 / (7.4 * 60) },
+      { kind: 'to-phone', dur: 0.8, d: 540, m: 490 },
+      { kind: 'phone', dur: 2.8, m0: 490, sp: 192 / (2.8 * 60) },
+      { kind: 'to-desk', dur: 0.8, d: 540, m: 682, camFrom: 1.08 },
+      { kind: 'desk', dur: 3.5, d0: 540, sp: 258 / (3.5 * 60) },
+    ],
+    camKeys: [[0, 640, 360, 1], [0.6, 640, 360, 1], [1.4, 620, 506, 1.25], [4.9, 620, 506, 1.25], [5.6, 598, 352, 1.25], [8.2, 598, 352, 1.25], [9.0, 640, 360, 1], [99, 640, 360, 1]],
+  },
+  obaine: {
+    url: 'obaine.fr', glow: '232 54 93',
+    segs: [
+      { kind: 'desk', dur: 7.4, d0: 0, sp: 1 },
+      { kind: 'to-phone', dur: 0.8, d: 443, m: 0 },
+      { kind: 'phone', dur: 2.8, m0: 0, sp: 1 },
+      { kind: 'to-desk', dur: 0.8, d: 444, m: 167, camFrom: 1.08 },
+      { kind: 'desk', dur: 3.5, d0: 444, sp: 1 },
+    ],
+    camKeys: [[0, 640, 360, 1], [2.3, 640, 360, 1], [3.0, 640, 440, 1.2], [5.9, 640, 440, 1.2], [6.5, 640, 400, 1.12], [7.0, 640, 400, 1.12], [7.4, 640, 360, 1], [99, 640, 360, 1]],
+  },
+};
+const { segs, camKeys, url, glow } = CONFIG[SLUG];
 const camAt = (t) => { for (let i = 1; i < camKeys.length; i++) if (t <= camKeys[i][0]) { const a = camKeys[i - 1], b = camKeys[i]; const k = ease((t - a[0]) / (b[0] - a[0])); return [lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], k)]; } return [640, 360, 1]; };
 const f = (dir, kind, i) => 'file://' + path.resolve(dir, `${kind}_${String(i).padStart(4, '0')}.png`);
 
@@ -34,10 +53,11 @@ function transition(k, toPhone) {
     return { a: null, b: { ...PH, t: `perspective(2600px) rotateY(${(1 - ease((p - 0.5) * 2)) * 90}deg)` } }; }
 }
 
-(async () => {
+module.exports = { CONFIG };
+if (require.main === module) (async () => {
   const b = await chromium.launch({ args: ['--allow-file-access-from-files'] });
   const pg = await b.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 0.5 });
-  await pg.goto('file://' + path.resolve('compose.html'));
+  await pg.goto('file://' + path.resolve('compose.html') + `?url=${encodeURIComponent(url)}&glow=${encodeURIComponent(glow)}`);
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
   let n = 0;
   for (const s of segs) {

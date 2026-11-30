@@ -35,6 +35,16 @@ window.setImgs = async (id, d, m) => {
   if (m && mi.getAttribute('src') !== m) { mi.src = m; p.push(mi.decode()); }
   await Promise.all(p);
 };
+// The loop's address and glow, from the page's query (compose.cjs passes its slug's).
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('url')) document.querySelectorAll('.url').forEach((e) => { e.textContent = q.get('url'); });
+  if (q.get('glow')) {
+    const g = q.get('glow');
+    document.querySelector('.glow').style.background = `radial-gradient(ellipse 40% 36% at 50% 44%, rgb(${g} / 26%), transparent 72%), radial-gradient(ellipse 80% 70% at 50% 30%, #17171a, #0c0c0d 75%)`;
+    document.querySelectorAll('.dev').forEach((e) => { e.style.boxShadow = `0 0 0 1px rgb(255 255 255 / 10%), 0 40px 120px rgb(0 0 0 / 65%), 0 10px 30px rgb(0 0 0 / 45%), 0 0 260px 30px rgb(${g} / 12%)`; });
+  }
+}
 window.cam = (cx, cy, z) => {
   const W = 2560, H = 1440, w = W / z, h = H / z;
   const x0 = Math.min(Math.max(cx * 2 - w / 2, 0), W - w), y0 = Math.min(Math.max(cy * 2 - h / 2, 0), H - h);

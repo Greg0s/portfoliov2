@@ -3,7 +3,7 @@ title: Obaine
 kind: Plateforme d’abonnement pour athlètes
 role: Développement front-end
 summary: Le front-end d’une plateforme où les fans financent des athlètes en échange de contenus exclusifs.
-coverAlt: L'accueil d'Obaine dans un navigateur, « Accédez à des expériences uniques » sur un dégradé violet et rose, et sa version mobile sur un téléphone.
+coverAlt: L'accueil d'Obaine dans un navigateur, « Accédez à des expériences uniques » sur un dégradé violet et rose, à côté du portrait d'un athlète qui « vous attend ».
 stats:
   - { value: 2 mois, label: pour un MVP complet et fonctionnel }
   - { value: 100+, label: clients sur la plateforme }

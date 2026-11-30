@@ -57,3 +57,19 @@ AV1_D=51 H264_D=33 ./encode.sh siemens renders/siemens   # its 3D and live curve
 node record-drawn.cjs siemens cover  # cover-final.png, saved as src/content/projects/siemens/cover.jpg (JPEG, quality 90)
 ```
 
+
+## Obaine
+
+Recorded from Obaine's own front (Vue), which Grégoire sent on 30 November 2026 and which stays out of this repository.
+Its API is answered in the browser by `mock-obaine.cjs`: the 8 athletes of its code, first names and photos only, with
+their presentations empty (nothing invented about real people). The hero's GIF is held on its first image, and the
+video players, which can't load, show the athlete's portrait under a play button.
+
+```sh
+# in Obaine's front: npm install --legacy-peer-deps --ignore-scripts, then npx vite --port 8001
+OBAINE_APP=<that folder> node record-obaine.cjs   # frames-obaine/, both devices
+node compose.cjs A frames-obaine -obaine obaine   # the edit, 15.3 s, into alt-A-obaine/
+python3 close-loop.py A-obaine
+AV1_D=52 H264_D=32 ./encode.sh obaine alt-A-obaine-f
+node cover.cjs frames-obaine obaine               # cover-final.png, saved as src/content/projects/obaine/cover.jpg (JPEG, quality 90)
+```
