@@ -28,7 +28,7 @@ const REPLACES_MOUSE = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8]);
 /** The proposals whose hint moves on its own, frame by frame, after the mouse. */
 const ANIMATED = new Set([1, 7, 8, 10]);
 /** The comet's tail: how many lights, and how long ago the last one was where the head is now (ms). */
-const TAIL = 18;
+const TAIL = 30;
 const TAIL_SPAN = 280;
 
 export function discCursor(element: HTMLElement): DiscCursor {

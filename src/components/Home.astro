@@ -35,7 +35,7 @@ const seeWords = label('card.see').split(' ');
           comet's tail, the dot, the words round the edge. */}
       <span class="disc-shape"></span>
       <span class="trail">
-        {Array.from({ length: 18 }, (_, i) => (
+        {Array.from({ length: 30 }, (_, i) => (
           <span class="trail-dot" style={`--i: ${String(i + 1)}`} />
         ))}
       </span>
@@ -595,8 +595,8 @@ const seeWords = label('card.see').split(' ');
     border-radius: 50%;
     background: var(--color-accent);
     box-shadow: 0 0 6px 1px color-mix(in srgb, var(--color-accent) 60%, transparent);
-    opacity: calc(0.9 - var(--i) * 0.046);
-    scale: calc(1 - var(--i) * 0.04);
+    opacity: calc(0.9 - var(--i) * 0.028);
+    scale: calc(1 - var(--i) * 0.026);
   }
 
   :global(html[data-disque='8']) .hint-tag {
