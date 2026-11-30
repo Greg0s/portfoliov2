@@ -200,6 +200,7 @@ function stars(hooks: Hooks, layer: HTMLElement): Proposal {
 // ---------- 3. The comet ----------
 
 const LAP_MS = 2600;
+const phone = window.matchMedia('(width < 768px)');
 const TAIL = 14;
 
 function comet(layer: HTMLElement, hooks: Hooks): Proposal {
@@ -214,14 +215,30 @@ function comet(layer: HTMLElement, hooks: Hooks): Proposal {
       box = el('div', 'ls-comet', layer);
       const { x, y, z, planet } = orbit;
       const last = x.length - 1;
-      const frames: Keyframe[] = x.map((px, k) => {
+      // Where the lap starts: on a computer, at the project in front; on a phone, whose ring runs off the screen's
+      // sides, straight behind the planet, at the top of the ring, where it shows at once (Grégoire, 30 November 2026).
+      const first = phone.matches ? Math.round(last / 2) : 0;
+      const at = (j: number): number => (first + j) % last;
+      // Off the screen, the comet hurries: its time goes to the arcs the visitor sees (on a phone, the ring runs far
+      // past the screen's sides), so that it is never long out of sight.
+      const seen = (k: number): boolean => {
+        const px = x[k] ?? 0;
+        const py = y[k] ?? 0;
+        return px > -20 && px < innerWidth + 20 && py > -20 && py < innerHeight + 20;
+      };
+      const times = [0];
+      for (let j = 1; j <= last; j += 1) times.push((times[j - 1] ?? 0) + (seen(at(j)) ? 1 : 0.08));
+      const total = times[last] ?? 1;
+      const frames: Keyframe[] = x.map((_, j) => {
+        const k = at(j);
+        const px = x[k] ?? 0;
         const pz = z[k] ?? 0;
         const py = y[k] ?? 0;
         const behind = pz < 0 && planet !== null && Math.hypot(px - planet.x, py - planet.y) < planet.r * 0.94;
         // Brighter on the ring's front, as its dust is.
         const front = 0.55 + 0.45 * (0.5 + 0.5 * Math.cos((2 * Math.PI * k) / last));
         return {
-          offset: k / last,
+          offset: (times[j] ?? 0) / total,
           transform: `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`,
           opacity: behind ? 0 : front,
         };
