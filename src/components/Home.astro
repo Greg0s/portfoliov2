@@ -29,8 +29,10 @@ const modeScript = `(${applyJourneyMode.toString()})();`;
     <Opening locale={locale} />
     <Journey locale={locale} />
     <Contact locale={locale} />
-    <div class="cursor" data-cursor aria-hidden="true">
-      <span>{label('card.see')}</span>
+    <div class="cursor" data-cursor data-label="see" aria-hidden="true">
+      <span data-for="see">{label('card.see')}</span>
+      <span data-for="next">{label('case.next')}</span>
+      <span data-for="previous">{label('case.previous')}</span>
     </div>
   </div>
   <div class="track" data-track aria-hidden="true" style={`--screens: ${String(SCREENS)}`}></div>
@@ -137,6 +139,14 @@ const modeScript = `(${applyJourneyMode.toString()})();`;
     transition:
       opacity 200ms ease,
       scale 300ms var(--ease-ui);
+  }
+
+  /* One of its words at a time: "See the project" over the card in front, "Next project" or "Previous project" over a
+     card beside it (30 November 2026). */
+  .cursor[data-label='see'] span:not([data-for='see']),
+  .cursor[data-label='next'] span:not([data-for='next']),
+  .cursor[data-label='previous'] span:not([data-for='previous']) {
+    display: none;
   }
 
   :global(html[data-journey='on']) .cursor:global(.on) {

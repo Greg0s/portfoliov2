@@ -507,6 +507,31 @@ test('the card in front shows the cursor under the mouse, and a click opens its 
   await expect(page).toHaveURL(/\/projets\/lyrix\/$/);
 });
 
+test('a card beside the one in front shows the cursor saying which way it turns the ring', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'phones have no mouse');
+  await openJourney(page, './#lyrix');
+  await expectAnchor(page, RING);
+  const front = Number(await page.locator('#lyrix').getAttribute('data-project'));
+  await expectFront(page, front);
+  const count = await page.locator('[data-project]').count();
+  const cursor = page.locator('[data-cursor]');
+  for (const [index, label] of [
+    [(front + 1) % count, 'Projet suivant'],
+    [(front - 1 + count) % count, 'Projet précédent'],
+  ] as const) {
+    const box = await page.locator(`[data-project="${String(index)}"] a.card`).boundingBox();
+    if (!box) throw new Error('the card has no box');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+    await expect(cursor).toHaveClass(/\bon\b/);
+    await expect(cursor.locator('span:visible')).toHaveText(label);
+    await page.mouse.move(4, 4, { steps: 2 });
+    await expect(cursor).not.toHaveClass(/\bon\b/);
+  }
+});
+
 test('back from a case study, the arrows keep their styles and still turn the ring', async ({ page, isMobile }) => {
   await openJourney(page, './#lyrix');
   await expectAnchor(page, RING);
