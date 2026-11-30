@@ -119,7 +119,10 @@ export interface RingFit {
 export interface RingRoom {
   /** The highest the planet may reach: under the header. */
   top: number;
-  /** The lowest the cartel may reach, in order of preference: above the loading pause's pill, above the arrows. */
+  /**
+   * The lowest the cartel may reach, in order of preference: the journey gives the arrows alone since the loading
+   * pause's pill gave way to a comet (30 November 2026); a limit above them would come first.
+   */
   bottoms: readonly number[];
   /** The height, in px, of the tallest cartel laid out `width` px wide. */
   cartel: (width: number) => number;
@@ -129,16 +132,15 @@ export interface RingRoom {
 const PLANET_REACH = 0.5;
 /** How far the card in front floats down, with the camera's sway, in px: the cartel follows it. */
 const FLOAT = 12;
-/** The smallest scale the ring may be drawn at, on the smallest phones; to clear the loading pause's pill too. */
+/** The smallest scale the ring may be drawn at, on the smallest phones; to clear a preferred limit too. */
 const SMALLEST = 0.72;
-const SMALLEST_FOR_PILL = 0.88;
+const SMALLEST_PREFERRED = 0.88;
 
 /**
  * Fits the ring of a phone to its screen (Grégoire, 11 November 2026): on a phone shorter than 390 × 844, the cartel
  * of the card in front would pass under the arrows. The ring then rises all of a piece into the sky under the header
- * and, only once the planet reaches the header, is drawn smaller, until the tallest cartel ends above the loading
- * pause's pill (down to 88 %), or else above the arrows (down to 72 %; the text then fades out under the pill while it
- * shows). On a phone tall enough, the ring stays as drawn. Null for desktop.
+ * and, only once the planet reaches the header, is drawn smaller, until the tallest cartel ends above the preferred
+ * limit, if any (down to 88 %), or else above the arrows (down to 72 %). On a phone tall enough, the ring stays as drawn. Null for desktop.
  */
 export function fitRing(view: View, room: RingRoom): RingFit | null {
   if (!view.mobile) return null;
@@ -155,7 +157,7 @@ export function fitRing(view: View, room: RingRoom): RingFit | null {
     return { lift, fits: top - lift - PLANET_REACH * ring.planet >= room.top };
   };
   for (const [i, bottom] of room.bottoms.entries()) {
-    const smallest = i < room.bottoms.length - 1 ? SMALLEST_FOR_PILL : SMALLEST;
+    const smallest = i < room.bottoms.length - 1 ? SMALLEST_PREFERRED : SMALLEST;
     for (let f = 1; f >= smallest - 1e-9; f -= 0.02) {
       const { lift, fits } = place(f, bottom);
       if (fits) return { lift, scale: f, clears: i };
