@@ -3,7 +3,7 @@ title: Siemens
 kind: Industrial tools
 role: Concept and front-end development
 summary: Making it easier to configure and monitor industrial 3D printing processes live.
-coverAlt: "The Siemens dashboard in a browser: sensor curves for two rooms, a meter's heatmap and the simulation of a part's layers."
+coverAlt: 'Illustration of a metal 3D printing cell: a robot arm lays a glowing weld bead on a metal wall, layer after layer.'
 outcomes:
   - A node-based configuration tool for complex file structures, adopted by the team
   - The live monitoring interface extended to a new printing process (SLM).

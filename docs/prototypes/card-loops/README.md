@@ -42,3 +42,18 @@ node cover.cjs              # then save cover-final.png as src/content/projects/
 The archive days and the words the script plays (24 and 22 November 2026, today's song for the room) are tied to the
 day it ran: a new run picks the days and words again (a Worker started with `--var DEV_REVEAL_LYRICS:1` on another
 port gives the answers).
+
+## Siemens
+
+No capture of the real tool may be shown, so `siemens.html` draws the whole loop from its time: a 3D robot cell
+(three.js from the site's `node_modules`) that deposits metal for 2 s, then shrinks into the "Digital twin" panel of a
+generic monitoring dashboard ("Process Monitor", no brand, labelled "Illustration"): live sensors and an alert, a layer
+scanned and stacked, a node added to the configuration; then the panel grows back into the robot. Every motion of the
+cell repeats within the 15 s, so the last frame is the first: no cross-fade.
+
+```sh
+node record-siemens.cjs          # renders/siemens/ at 1920 × 1080, 60 fps (FROM and TO split the frames between runs)
+AV1_D=51 H264_D=33 ./encode.sh siemens renders/siemens   # its 3D and live curves need a higher CRF to fit
+node record-siemens.cjs cover    # cover-final.png, saved as src/content/projects/siemens/cover.jpg (JPEG, quality 90)
+```
+
