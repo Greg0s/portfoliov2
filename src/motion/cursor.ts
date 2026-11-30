@@ -45,7 +45,7 @@ export function discCursor(element: HTMLElement): DiscCursor {
   let hinted: HTMLElement | null = null;
   // The comet's past places, newest first, with their time.
   const trail: { x: number; y: number; t: number }[] = [];
-  const tailDots = [...element.querySelectorAll<HTMLElement>('.comet-tail-dot')];
+  const tailDots = [...element.querySelectorAll<HTMLElement>('.trail-dot')];
   const tag = element.querySelector<HTMLElement>('.hint-tag');
 
   let frame = 0;
