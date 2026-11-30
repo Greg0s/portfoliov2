@@ -1763,6 +1763,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         pointer.pointer.clientX,
         pointer.pointer.clientY,
         !resting ? null : hovered === focus ? 'see' : sideOf(ringOrder, focus, hovered),
+        cards[hovered]?.link,
       );
     }
 

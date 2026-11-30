@@ -21,6 +21,7 @@ const { locale } = Astro.props;
 const label = t(locale);
 // The journey or the list is decided before the first paint.
 const modeScript = `(${applyJourneyMode.toString()})();`;
+const seeWords = label('card.see').split(' ');
 ---
 
 <script is:inline set:html={modeScript} />
@@ -30,16 +31,46 @@ const modeScript = `(${applyJourneyMode.toString()})();`;
     <Journey locale={locale} />
     <Contact locale={locale} />
     <div class="cursor" data-cursor data-label="see" aria-hidden="true">
-      <span data-for="see">{label('card.see')}</span>
-      <span data-for="next">
-        <svg width="30" height="30" viewBox="0 0 18 18">
-          <path d="M3 9h12M10.5 4.5L15 9l-4.5 4.5"></path>
-        </svg>
+      {/* The parts only some proposals show (`?disque=1..10`, `src/motion/cursor.ts`): the disc's own shape, the
+          comet's tail, the dot, the words round the edge. */}
+      <span class="disc-shape"></span>
+      <span class="trail">
+        {Array.from({ length: 18 }, (_, i) => (
+          <span class="trail-dot" style={`--i: ${String(i + 1)}`} />
+        ))}
       </span>
-      <span data-for="previous">
-        <svg width="30" height="30" viewBox="0 0 18 18">
-          <path d="M15 9H3M7.5 4.5L3 9l4.5 4.5"></path>
-        </svg>
+      <span class="hint-dot"></span>
+      <svg class="orbit" viewBox="0 0 112 112">
+        <defs>
+          <path id="orbit-path" d="M56 56m-43 0a43 43 0 1 1 86 0a43 43 0 1 1 -86 0"></path>
+        </defs>
+        <text textLength="268" lengthAdjust="spacing">
+          <textPath href="#orbit-path">{`${seeWords.join(' ')} • ${seeWords.join(' ')} • `}</textPath>
+        </text>
+      </svg>
+      <span class="hint-tag">
+        <span data-for="see">
+          {seeWords.map((word, i) => (
+            <>
+              <span class="word" style={`--i: ${String(i)}`}>
+                {word}
+              </span>{' '}
+            </>
+          ))}
+          <svg class="see-arrow" width="14" height="14" viewBox="0 0 14 14">
+            <path d="M4 10L10 4M5 4h5v5"></path>
+          </svg>
+        </span>
+        <span data-for="next">
+          <svg width="30" height="30" viewBox="0 0 18 18">
+            <path d="M3 9h12M10.5 4.5L15 9l-4.5 4.5"></path>
+          </svg>
+        </span>
+        <span data-for="previous">
+          <svg width="30" height="30" viewBox="0 0 18 18">
+            <path d="M15 9H3M7.5 4.5L3 9l4.5 4.5"></path>
+          </svg>
+        </span>
       </span>
     </div>
   </div>
@@ -151,14 +182,31 @@ const modeScript = `(${applyJourneyMode.toString()})();`;
 
   /* One at a time: "See the project" over the card in front, an arrow toward the next or the previous project over a
      card beside it, the ring's arrows' own (Grégoire's choice of 30 November 2026, rather than words). */
-  .cursor[data-label='see'] span:not([data-for='see']),
-  .cursor[data-label='next'] span:not([data-for='next']),
-  .cursor[data-label='previous'] span:not([data-for='previous']) {
+  .cursor[data-label='see'] .hint-tag > span:not([data-for='see']),
+  .cursor[data-label='next'] .hint-tag > span:not([data-for='next']),
+  .cursor[data-label='previous'] .hint-tag > span:not([data-for='previous']) {
     display: none;
   }
 
-  .cursor svg {
+  .hint-tag {
+    display: contents;
+  }
+
+  /* The parts only some proposals show. */
+  .disc-shape,
+  .trail,
+  .hint-dot,
+  .orbit,
+  .see-arrow {
+    display: none;
+  }
+
+  [data-for='next'] > svg,
+  [data-for='previous'] > svg {
     display: block;
+  }
+
+  .cursor svg {
     fill: none;
     stroke: currentcolor;
     stroke-width: 1.4;
@@ -169,6 +217,428 @@ const modeScript = `(${applyJourneyMode.toString()})();`;
   :global(html[data-journey='on']) .cursor:global(.on) {
     opacity: 1;
     scale: 1;
+  }
+
+  /*
+   * The disc's proposals (30 November 2026, `?disque=1..10`, `src/motion/cursor.ts`), for Grégoire to choose from.
+   */
+
+  /* 1. Soft: the disc follows the mouse with a slight lag and stretches along its way; a press sinks it. */
+  :global(html[data-journey='on'][data-disque='1']) .cursor {
+    background: none;
+  }
+
+  :global(html[data-disque='1']) .disc-shape {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #5fb3d4, #71c4cf 50%, #90d3f4);
+    transform: rotate(var(--stretch-angle, 0deg)) scale(var(--stretch-x, 1), var(--stretch-y, 1))
+      rotate(calc(-1 * var(--stretch-angle, 0deg)));
+  }
+
+  :global(html[data-journey='on'][data-disque='1']) .cursor:global(.on.pressed),
+  :global(html[data-journey='on'][data-disque='3']) .cursor:global(.on.pressed) {
+    scale: 0.86;
+    transition:
+      opacity 200ms ease,
+      scale 140ms var(--ease-ui);
+  }
+
+  /* 2. Orbit: the words turn round the disc's edge, an arrow in its middle; beside, the arrow nudges its way. */
+  :global(html[data-journey='on'][data-disque='2']) .cursor {
+    left: -56px;
+    top: -56px;
+    width: 112px;
+    height: 112px;
+    padding: 0;
+  }
+
+  :global(html[data-disque='2']) .cursor[data-label='see'] .orbit {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    animation: orbit-turn 9s linear infinite;
+  }
+
+  .orbit text {
+    fill: currentcolor;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  :global(html[data-disque='2']) .word {
+    display: none;
+  }
+
+  :global(html[data-disque='2']) .see-arrow {
+    display: block;
+    width: 26px;
+    height: 26px;
+  }
+
+  :global(html[data-disque='2']) .cursor:not([data-label='see']) svg {
+    animation: nudge 1.4s var(--ease-float) infinite;
+  }
+
+  :global(html[data-disque='2']) .cursor[data-label='previous'] svg {
+    animation-name: nudge-back;
+  }
+
+  @keyframes orbit-turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes nudge {
+    50% {
+      translate: 4px 0;
+    }
+  }
+
+  @keyframes nudge-back {
+    50% {
+      translate: -4px 0;
+    }
+  }
+
+  /* 3. Bloom: the disc springs open from the mouse with a ring of light, its words rise one by one, its arrow slides
+     in from where it points; a click sends it off, wide and fading. */
+  :global(html[data-journey='on'][data-disque='3']) .cursor {
+    scale: 0.15;
+    transition:
+      opacity 160ms ease,
+      scale 220ms var(--ease-ui);
+  }
+
+  :global(html[data-journey='on'][data-disque='3']) .cursor:global(.on) {
+    scale: 1;
+    transition:
+      opacity 160ms ease,
+      scale 620ms linear(0, 0.2 6%, 0.62 14%, 0.96 22%, 1.1 29%, 1.12 34%, 1.07 42%, 1 52%, 0.975 62%, 0.99 78%, 1);
+  }
+
+  :global(html[data-journey='on'][data-disque='3']) .cursor:global(.burst:not(.on)) {
+    scale: 1.9;
+    transition:
+      opacity 420ms ease,
+      scale 420ms var(--ease-ui);
+  }
+
+  :global(html[data-disque='3']) .disc-shape {
+    position: absolute;
+    inset: 0;
+    display: block;
+    border: 1.5px solid #90d3f4;
+    border-radius: 50%;
+    opacity: 0;
+  }
+
+  :global(html[data-disque='3']) .cursor:global(.on) .disc-shape {
+    animation: ripple 760ms var(--ease-ui) 80ms;
+  }
+
+  :global(html[data-disque='3']) .cursor:global(.on.swap) .disc-shape {
+    animation-name: ripple-again;
+  }
+
+  :global(html[data-disque='3']) .word {
+    display: inline-block;
+  }
+
+  :global(html[data-disque='3']) .cursor:global(.on) .word {
+    animation: rise 460ms var(--ease-ui) both;
+    animation-delay: calc(120ms + var(--i) * 70ms);
+  }
+
+  :global(html[data-disque='3']) .cursor:global(.on)[data-label='next'] svg {
+    animation: slide-from-left 460ms var(--ease-ui) both 60ms;
+  }
+
+  :global(html[data-disque='3']) .cursor:global(.on)[data-label='previous'] svg {
+    animation: slide-from-right 460ms var(--ease-ui) both 60ms;
+  }
+
+  :global(html[data-disque='3']) .cursor:global(.on.swap)[data-label='next'] svg {
+    animation-name: slide-from-left-again;
+  }
+
+  :global(html[data-disque='3']) .cursor:global(.on.swap)[data-label='previous'] svg {
+    animation-name: slide-from-right-again;
+  }
+
+  @keyframes ripple {
+    from {
+      opacity: 0.9;
+      scale: 1;
+    }
+
+    to {
+      opacity: 0;
+      scale: 1.75;
+    }
+  }
+
+  @keyframes ripple-again {
+    from {
+      opacity: 0.9;
+      scale: 1;
+    }
+
+    to {
+      opacity: 0;
+      scale: 1.75;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 9px;
+    }
+  }
+
+  @keyframes slide-from-left {
+    from {
+      opacity: 0;
+      translate: -16px 0;
+    }
+  }
+
+  @keyframes slide-from-left-again {
+    from {
+      opacity: 0;
+      translate: -16px 0;
+    }
+  }
+
+  @keyframes slide-from-right {
+    from {
+      opacity: 0;
+      translate: 16px 0;
+    }
+  }
+
+  @keyframes slide-from-right-again {
+    from {
+      opacity: 0;
+      translate: 16px 0;
+    }
+  }
+
+  /* 4. Glass: a frosted lens like the cards' glass, white words, a thin rim and the accent's glow. */
+  :global(html[data-journey='on'][data-disque='4']) .cursor {
+    left: -52px;
+    top: -52px;
+    width: 104px;
+    height: 104px;
+    background: rgb(255 255 255 / 9%);
+    color: var(--color-text);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 28%),
+      inset 0 1px 0 rgb(255 255 255 / 45%),
+      0 12px 32px -12px rgb(0 0 0 / 60%),
+      0 0 28px -6px var(--color-accent-glow);
+    text-shadow: 0 1px 6px rgb(0 0 0 / 45%);
+    backdrop-filter: blur(14px) saturate(1.7) brightness(0.85);
+  }
+
+  /* 5. Outline: a thin ring in the accent's gradient, turning slowly, the words in turquoise on a faint night. */
+  :global(html[data-journey='on'][data-disque='5']) .cursor {
+    background: rgb(12 12 13 / 45%);
+    color: var(--color-accent);
+    backdrop-filter: blur(3px);
+  }
+
+  :global(html[data-disque='5']) .disc-shape {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 1.5px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, #6db96e, #71c4bb, #90d3f4, #71c4bb, #6db96e);
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: orbit-turn 6s linear infinite;
+  }
+
+  /* 6. Pill: the words on one line, in a capsule of the accent, with the arrow that opens; beside, a round button. */
+  :global(html[data-journey='on'][data-disque='6']) .cursor {
+    left: 0;
+    top: 0;
+    width: auto;
+    height: 40px;
+    padding: 0 16px 0 18px;
+    border-radius: 999px;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 10px 28px -10px rgb(0 0 0 / 60%);
+  }
+
+  :global(html[data-journey='on'][data-disque='6']) .cursor:not([data-label='see']) {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+  }
+
+  :global(html[data-disque='6']) .see-arrow,
+  :global(html[data-disque='7']) .see-arrow,
+  :global(html[data-disque='8']) .see-arrow {
+    display: inline-block;
+    margin-left: 4px;
+    vertical-align: -2px;
+    stroke-width: 1.6;
+  }
+
+  :global(html[data-disque='6']) .cursor:not([data-label='see']) svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* 7. Dot and label: the mouse becomes a small dot of the accent; its label, in a dark tag, follows just behind. */
+  :global(html[data-journey='on'][data-disque='7']) .cursor,
+  :global(html[data-journey='on'][data-disque='8']) .cursor {
+    left: 0;
+    top: 0;
+    display: block;
+    width: 0;
+    height: 0;
+    padding: 0;
+    background: none;
+    color: var(--color-text);
+  }
+
+  :global(html[data-disque='7']) .hint-dot {
+    position: absolute;
+    left: -6px;
+    top: -6px;
+    display: block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #6db96e, #71c4bb 50%, #90d3f4);
+    box-shadow: 0 0 14px 2px var(--color-accent-glow);
+  }
+
+  :global(html[data-disque='7']) .hint-tag {
+    position: absolute;
+    left: 18px;
+    top: 8px;
+    display: flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgb(12 12 13 / 78%);
+    box-shadow: 0 0 0 1px var(--color-line-strong);
+    white-space: nowrap;
+    clip-path: inset(0 100% 0 0 round 999px);
+    transition: clip-path 260ms var(--ease-ui);
+  }
+
+  :global(html[data-disque='7']) .cursor:global(.on) .hint-tag {
+    clip-path: inset(0 0 0 0 round 999px);
+    transition: clip-path 520ms var(--ease-ui) 60ms;
+  }
+
+  :global(html[data-disque='7']) .cursor:not([data-label='see']) .hint-tag {
+    padding: 0 8px;
+  }
+
+  :global(html[data-disque='7']) .hint-tag svg,
+  :global(html[data-disque='8']) .hint-tag svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  :global(html[data-disque='7']) .see-arrow {
+    color: var(--color-accent);
+  }
+
+  /* 8. Comet: the mouse becomes the loading pause's comet, its tail where the mouse just was; its words beside it. */
+  :global(html[data-disque='8']) .hint-dot {
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 0 8px 3px var(--color-accent),
+      0 0 24px 8px color-mix(in srgb, var(--color-accent) 50%, transparent);
+  }
+
+  :global(html[data-disque='8']) .trail {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+  }
+
+  .trail-dot {
+    position: absolute;
+    left: -3px;
+    top: -3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 6px 1px color-mix(in srgb, var(--color-accent) 60%, transparent);
+    opacity: calc(0.9 - var(--i) * 0.046);
+    scale: calc(1 - var(--i) * 0.04);
+  }
+
+  :global(html[data-disque='8']) .hint-tag {
+    position: absolute;
+    left: 16px;
+    top: 10px;
+    display: flex;
+    align-items: center;
+    color: var(--color-accent);
+    white-space: nowrap;
+    text-shadow:
+      0 0 6px rgb(0 0 0 / 90%),
+      0 1px 12px rgb(0 0 0 / 80%);
+    filter: drop-shadow(0 0 4px rgb(0 0 0 / 70%));
+  }
+
+  /* 9. On the card: no disc, the mouse keeps its hand (`ProjectCard.astro`); beside, the ring's own arrow lights up. */
+  :global(html[data-disque='9']) .cursor {
+    display: none;
+  }
+
+  /* 10. A magnetic button: it rests on the card and leans toward the mouse (`src/motion/cursor.ts`). */
+  :global(html[data-journey='on'][data-disque='10']) .cursor {
+    left: -40px;
+    top: -40px;
+    width: 80px;
+    height: 80px;
+    padding: 10px;
+    font-size: 10px;
+    box-shadow: 0 12px 30px -10px rgb(0 0 0 / 65%);
+  }
+
+  :global(html[data-journey='on'][data-disque='10']) .cursor:not([data-label='see']) {
+    left: -32px;
+    top: -32px;
+    width: 64px;
+    height: 64px;
+  }
+
+  :global(html[data-disque='10']) .cursor:not([data-label='see']) svg {
+    width: 24px;
+    height: 24px;
   }
 
   /* The loading pause's comet (`src/scene/showcase/comet.ts`): a light and its tail along the ring's line, in the

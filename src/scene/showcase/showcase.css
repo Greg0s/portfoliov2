@@ -89,6 +89,17 @@
   }
 }
 
+/* Proposal 9 of the click hint (`?disque=9`, `src/motion/cursor.ts`): over a card beside the one in front, the ring's
+   own arrow toward it lights up, the way a click on the card turns the ring. */
+html[data-disque='9'][data-card-hint='next'] .showcase-arrow[data-way='1'],
+html[data-disque='9'][data-card-hint='previous'] .showcase-arrow[data-way='-1'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  scale: 1.08;
+  box-shadow: 0 0 24px -4px var(--color-accent-glow);
+}
+
 .showcase-arrow:active {
   scale: 0.94;
 }
