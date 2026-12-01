@@ -1,7 +1,7 @@
 // What we play? storyboard, from its repository's own script (docs/portfolio-preview.md, 1 December 2026), recorded
 // frame by frame from its built site (`BUILD_DAY=2026-11-30 pnpm run build && pnpm run preview`, port 4173).
-// Computer: the keypad (2, 6, 3), « Pick for us » and the drawn game; off camera, the drawer closes; then « music » in the
-// search and the logo back to the start. Phone: its own draw on the 3 players' page.
+// Computer: the keypad (2, 6, 3), « Pick for us » and the drawn game; off camera, the drawer closes; then the glasses
+// switch to 2D, « music » in the search, the glasses back to 3D and the logo back to the start. Phone: its own draw on the 3 players' page.
 // Usage: node record-whatweplay.cjs   (frames into frames-whatweplay/)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -59,16 +59,19 @@ const key = (n) => (p) => p.locator('.deck .pad-key', { hasText: new RegExp(`^${
 const REST = { x: 1180, y: 760 };
 // The computer's two parts, in seconds of each part. Part 1 ends on the drawn game; part 2 starts on the page without
 // its drawer (closed off camera, while the phone is on screen).
-const PART1 = { dur: 7.0, script: [
+const PART1 = { dur: 5.6, script: [
   { t: 0.5, move: key(2), dur: 0.45 }, { t: 1.0, click: true },
   { t: 1.3, move: key(6), dur: 0.4 }, { t: 1.8, click: true },
   { t: 2.1, move: key(3), dur: 0.4 }, { t: 2.6, click: true },
   { t: 3.0, move: (p) => p.locator('.ret-enter'), dur: 0.5 }, { t: 3.6, click: true },
 ] };
-const PART2 = { dur: 3.4, script: [
-  { t: 0.0, move: (p) => p.locator('.search input'), dur: 0.5 }, { t: 0.55, click: true },
-  ...[...'music'].map((ch, i) => ({ t: 0.8 + i * 0.08, type: ch })),
-  { t: 1.6, move: (p) => p.locator('.brand'), dur: 0.55 }, { t: 2.25, click: true },
+const glasses = (p) => p.locator('.sw-specs');
+const PART2 = { dur: 5.6, fade: 5.0, script: [
+  { t: 0.0, move: glasses, dur: 0.5 }, { t: 0.6, click: true },
+  { t: 1.4, move: (p) => p.locator('.search input'), dur: 0.5 }, { t: 1.95, click: true },
+  ...[...'music'].map((ch, i) => ({ t: 2.2 + i * 0.08, type: ch })),
+  { t: 2.9, move: glasses, dur: 0.5 }, { t: 3.5, click: true },
+  { t: 4.05, move: (p) => p.locator('.brand'), dur: 0.5 }, { t: 4.65, click: true },
 ] };
 
 (async () => {
@@ -79,7 +82,7 @@ const PART2 = { dur: 3.4, script: [
   await cursorEl(desk);
   await freeze(desk);
   let cur = { ...REST }, move = null, press = -9, n = 0;
-  async function part({ dur, script }, first) {
+  async function part({ dur, script, fade }, first) {
     const q = [...script];
     for (let f = 0; f < Math.round(dur * FPS); f++, n++) {
       const t = f / FPS;
@@ -93,7 +96,7 @@ const PART2 = { dur: 3.4, script: [
       // the cursor: in from its rest at the start, back to it and out at the end (the loop's seam)
       let co = 1;
       if (first) co = Math.min(1, Math.max(0, (t - 0.15) / 0.3));
-      else if (t >= 2.6) { const k = ease((t - 2.6) / 0.7); co = 1 - k; cur = { x: cur.x + (REST.x - cur.x) * k * 0.15, y: cur.y + (REST.y - cur.y) * k * 0.15 }; }
+      else if (t >= fade) { const k = ease((t - fade) / 0.6); co = 1 - k; cur = { x: cur.x + (REST.x - cur.x) * k * 0.15, y: cur.y + (REST.y - cur.y) * k * 0.15 }; }
       await desk.mouse.move(cur.x, cur.y);
       const s = t - press < 0.25 ? 1 - 0.15 * Math.sin(Math.PI * (t - press) / 0.25) : 1;
       await desk.evaluate(([x, y, s, co]) => { const c = document.getElementById('__cursor'); c.style.transform = `translate(${x - 5}px, ${y - 3}px) scale(${s})`; c.style.opacity = String(co); }, [cur.x, cur.y, s, co]);

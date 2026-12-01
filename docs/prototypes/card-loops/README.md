@@ -93,15 +93,15 @@ node record-drawn.cjs perfmanager cover  # cover-final.png, saved as src/content
 ## What we play?
 
 Filmed from its own site, following the script its repository wrote (`docs/portfolio-preview.md`): the computer picks
-2, 6 then 3 players, « Pick for us » draws a game; off camera the drawer closes, then « music » goes into the search and
-the logo brings the page back to 4 players. The phone draws its own game on the 3 players' page. A seeded
+2, 6 then 3 players, « Pick for us » draws a game; off camera the drawer closes, then the 3D glasses switch the page to
+2D, « music » goes into the search, the glasses switch back to 3D and the logo brings the page back to 4 players. The phone draws its own game on the 3 players' page. A seeded
 `Math.random` gives the same draws on every take. Build and serve What we play? first, from its repository:
 
 ```sh
 BUILD_DAY=2026-11-30 pnpm run build && pnpm run preview   # in the what-we-play repository, port 4173
-node record-whatweplay.cjs                      # frames-whatweplay/, the computer's part 2 from frame 420
-node compose.cjs A frames-whatweplay -wwp whatweplay   # 14.8 s, into alt-A-wwp/
+node record-whatweplay.cjs                      # frames-whatweplay/, the computer's part 2 from frame 336
+node compose.cjs A frames-whatweplay -wwp whatweplay   # 15.5 s, into alt-A-wwp/
 python3 close-loop.py A-wwp
-AV1_D=51 H264_D=33 ./encode.sh what-we-play alt-A-wwp-f
+AV1_D=55 H264_D=35 AV1_M=45 H264_M=30 ./encode.sh what-we-play alt-A-wwp-f
 node cover.cjs frames-whatweplay whatweplay     # cover-final.png, saved as src/content/projects/what-we-play/cover.jpg (JPEG, quality 90)
 ```

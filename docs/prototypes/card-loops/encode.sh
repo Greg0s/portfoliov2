@@ -1,7 +1,7 @@
 #!/bin/sh
 # Encodes a closed loop (alt-A-f/) into the four files a card plays: two sizes, AV1 and H.264, 600 KB at most each.
 # Usage: ./encode.sh <slug> [frames dir]   (writes into public/videos/cards/)
-# A busier loop needs a higher CRF to fit: AV1_D, H264_D, AV1_M and H264_M override the four (Siemens: AV1_D=53 H264_D=34; Obaine: AV1_D=52 H264_D=32; What we play?: AV1_D=51 H264_D=33).
+# A busier loop needs a higher CRF to fit: AV1_D, H264_D, AV1_M and H264_M override the four (Siemens: AV1_D=53 H264_D=34; Obaine: AV1_D=52 H264_D=32; What we play?: AV1_D=55 H264_D=35 AV1_M=45 H264_M=30).
 set -e
 SLUG=$1
 SRC=${2:-alt-A-f}/c_%04d.png
