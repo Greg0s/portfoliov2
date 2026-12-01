@@ -328,10 +328,10 @@ function render(t) {
   cell ??= setupCell($('c3d')); cell.resize(Math.round(b.w), Math.round(b.h)); cell.render(t);
   chart(g1, p1.w, p1.h, u);
   const al = seg(t, 5.3, 5.6); Object.assign($('alert').style, { opacity: al, right: '10px', bottom: '28px', transform: `translateY(${(1 - al) * 6}px)` });
-  // the layer viewer never waits for the camera: one layer every 4.35 s (0.35 s to stack it, 4 s to scan it), the
-  // 38th stacked at 9.15 s, while the camera is on it (it is hidden behind the robot at the loop's seam)
-  const LC = 4.35, n = Math.floor((t - 9.15) / LC), local = t - 9.15 - n * LC;
-  layers(g2, p2.w, p2.h, 38 + n, clamp((local - .35) / 4), 1 - seg(local, 0, .35));
+  // the layer viewer never waits for the camera, and takes its time: one layer every 7 s (0.35 s to stack it, 6.65 s
+  // to scan it), the 38th stacked at 9.15 s, while the camera is on it (it is hidden behind the robot at the seam)
+  const LC = 7, n = Math.floor((t - 9.15) / LC), local = t - 9.15 - n * LC;
+  layers(g2, p2.w, p2.h, 38 + n, clamp((local - .35) / (LC - .35)), 1 - seg(local, 0, .35));
   // a node dragged in, linked, and the schema checked
   const n0 = 10.4, kn = seg(t, n0, n0 + 1), cool = $('n-cool'), x = lerp(236, 132, kn), y = lerp(190, 108, kn);
   Object.assign(cool.style, { left: x + 'px', top: y + 'px', opacity: clamp((t - (n0 - .4)) / .3) });
