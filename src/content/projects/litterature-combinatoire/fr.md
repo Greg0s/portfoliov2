@@ -3,7 +3,7 @@ title: Littérature & Combinatoire
 kind: Exposition interactive
 role: Développement full-stack, maquette et vidéo
 summary: Une exposition multimédia, du site interactif aux installations, sur la littérature combinatoire.
-coverAlt: L'accueil de Combimac dans un navigateur, « Bienvenue dans le projet littérature & combinatoire », et la page des créations sur un téléphone.
+coverAlt: Les sonnets de Combimac dans un navigateur, quatorze vers tirés au hasard, avec les boutons « Remplacer » et « Conserver ».
 outcomes:
   - Un projet présenté à la Cité des sciences à Paris.
   - Un site interactif ludique pour découvrir la littérature combinatoire, validé par les membres du mouvement littéraire [OULIPO](https://oulipo.net/)

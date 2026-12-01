@@ -2,7 +2,7 @@
 // C slides, D flips, the variants shown to Grégoire on 30 November 2026), then back, with the camera. Writes alt-<V>/.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-// Usage: node compose.cjs [variant] [frames dir] [output suffix] [slug]   (slug: lyrix by default, obaine or whatweplay)
+// Usage: node compose.cjs [variant] [frames dir] [output suffix] [slug]   (slug: lyrix by default, obaine, whatweplay or combimac)
 const V = process.argv[2] || 'A', SRC = process.argv[3] || 'frames', OUT = `alt-${V}` + (process.argv[4] || '');
 const SLUG = process.argv[5] || 'lyrix';
 const FPS = 60;
@@ -48,6 +48,19 @@ const CONFIG = {
       { kind: 'desk', dur: 5.6, d0: 336, sp: 1 },
     ],
     camKeys: [[0, 640, 360, 1], [0.4, 640, 360, 1], [0.9, 640, 320, 1.25], [3.8, 640, 320, 1.25], [4.4, 640, 405, 1.1], [4.9, 640, 405, 1.1], [5.5, 640, 360, 1], [5.6, 640, 360, 1], [6.0, 700, 300, 1.2], [7.3, 700, 300, 1.2], [7.9, 640, 360, 1], [99, 640, 360, 1]],
+  },
+  // Littérature & Combinatoire: recorded by record-combimac.cjs from its live site; the computer's part 2 (the creations
+  // page) starts at frame 408
+  combimac: {
+    url: 'combimac.oulico.fr', glow: '200 196 253',
+    segs: [
+      { kind: 'desk', dur: 6.6, d0: 0, sp: 1 },
+      { kind: 'to-phone', dur: 0.8, d: 395, m: 0 },
+      { kind: 'phone', dur: 3.2, m0: 0, sp: 1 },
+      { kind: 'to-desk', dur: 0.8, d: 408, m: 191, camFrom: 1.08 },
+      { kind: 'desk', dur: 3.4, d0: 408, sp: 1 },
+    ],
+    camKeys: [[0, 640, 360, 1], [0.2, 640, 360, 1], [0.8, 640, 420, 1.15], [6.0, 640, 420, 1.15], [6.6, 640, 360, 1], [99, 640, 360, 1]],
   },
 };
 const { segs, camKeys, url, glow } = CONFIG[SLUG];

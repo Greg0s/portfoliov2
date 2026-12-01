@@ -105,3 +105,18 @@ python3 close-loop.py A-wwp
 AV1_D=55 H264_D=35 AV1_M=45 H264_M=30 ./encode.sh what-we-play alt-A-wwp-f
 node cover.cjs frames-whatweplay whatweplay     # cover-final.png, saved as src/content/projects/what-we-play/cover.jpg (JPEG, quality 90)
 ```
+
+## Littérature & Combinatoire
+
+Filmed from its live site (https://combimac.oulico.fr), its texts coming from its own API: the sonnets, « Remplacer »
+then three verses replaced one by one, « Conserver » and one verse kept while every other changes; off camera the
+creations page opens, and its filters go Vidéo, Objet, Tout. The phone generates two haikus. The sonnets answer a click
+on a verse only once a mode is chosen. The draws come from the server, so every take differs.
+
+```sh
+node record-combimac.cjs                        # frames-combimac/, the computer's part 2 from frame 408
+node compose.cjs A frames-combimac -cm combimac # 14.8 s, into alt-A-cm/
+python3 close-loop.py A-cm
+AV1_D=48 H264_D=31 ./encode.sh litterature-combinatoire alt-A-cm-f
+node cover.cjs frames-combimac combimac         # cover-final.png, saved as src/content/projects/litterature-combinatoire/cover.jpg (JPEG, quality 90)
+```
