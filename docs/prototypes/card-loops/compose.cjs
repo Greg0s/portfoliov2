@@ -36,18 +36,18 @@ const CONFIG = {
     ],
     camKeys: [[0, 640, 360, 1], [2.3, 640, 360, 1], [3.0, 640, 440, 1.2], [5.9, 640, 440, 1.2], [6.5, 640, 400, 1.12], [7.0, 640, 400, 1.12], [7.4, 640, 360, 1], [99, 640, 360, 1]],
   },
-  // What we play?: its own repository recorded the raw take (repetition-brute.mp4, 1 December 2026), the computer then
-  // the phone then the computer, with hard cuts; split into frames-wwp/ (see the README), its timeline is kept as it is
+  // What we play?: recorded by record-whatweplay.cjs from its repository's own script; the computer's part 2 starts at
+  // frame 420, after the drawer closed off camera
   whatweplay: {
     url: 'whatweplay.mintymoon.app', glow: '236 72 153',
     segs: [
-      { kind: 'desk', dur: 419 / 60, d0: 0, sp: 1 },
-      { kind: 'to-phone', dur: 0.8, d: 418, m: 0 },
-      { kind: 'phone', dur: 259 / 60, m0: 0, sp: 1 },
-      { kind: 'to-desk', dur: 0.8, d: 678, m: 258, camFrom: 1.08 },
-      { kind: 'desk', dur: 170 / 60, d0: 678, sp: 1 },
+      { kind: 'desk', dur: 7.0, d0: 0, sp: 1 },
+      { kind: 'to-phone', dur: 0.8, d: 419, m: 0 },
+      { kind: 'phone', dur: 2.8, m0: 0, sp: 1 },
+      { kind: 'to-desk', dur: 0.8, d: 420, m: 167, camFrom: 1.08 },
+      { kind: 'desk', dur: 3.4, d0: 420, sp: 1 },
     ],
-    camKeys: [[0, 640, 360, 1], [0.6, 640, 360, 1], [1.3, 640, 320, 1.2], [5.3, 640, 320, 1.2], [5.9, 640, 430, 1.2], [6.2, 640, 430, 1.2], [6.95, 640, 360, 1], [99, 640, 360, 1]],
+    camKeys: [[0, 640, 360, 1], [0.4, 640, 360, 1], [0.9, 640, 320, 1.25], [3.8, 640, 320, 1.25], [4.4, 640, 405, 1.1], [6.4, 640, 405, 1.1], [7.0, 640, 360, 1], [99, 640, 360, 1]],
   },
 };
 const { segs, camKeys, url, glow } = CONFIG[SLUG];

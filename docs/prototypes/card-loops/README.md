@@ -92,16 +92,16 @@ node record-drawn.cjs perfmanager cover  # cover-final.png, saved as src/content
 
 ## What we play?
 
-Its own repository recorded a raw take from the app (`repetition-brute.mp4`, 960 × 748 at 60 fps, sent by Grégoire on
-1 December 2026): the computer (frames 0 to 418), the phone (419 to 677, in the middle of the picture) and the computer
-again (678 to 847), with hard cuts. Split it into `frames-wwp/` with the computer's frames at their own numbers and the
-phone cropped to its screen, then edit it like the others:
+Filmed from its own site, following the script its repository wrote (`docs/portfolio-preview.md`): the computer picks
+2, 6 then 3 players, « Pick for us » draws a game; off camera the drawer closes, then « music » goes into the search and
+the logo brings the page back to 4 players. The phone draws its own game on the 3 players' page. A seeded
+`Math.random` gives the same draws on every take. Build and serve What we play? first, from its repository:
 
 ```sh
-mkdir -p raw frames-wwp && ffmpeg -i repetition-brute.mp4 raw/f_%04d.png
-# d_<n>.png = raw/f_<n+1>.png for n in 0-418 and 678-847; m_<k>.png = raw/f_<420+k>.png cropped to 328 × 714 at (316, 17)
-node compose.cjs A frames-wwp -wwp whatweplay   # 15.7 s, into alt-A-wwp/
+BUILD_DAY=2026-11-30 pnpm run build && pnpm run preview   # in the what-we-play repository, port 4173
+node record-whatweplay.cjs                      # frames-whatweplay/, the computer's part 2 from frame 420
+node compose.cjs A frames-whatweplay -wwp whatweplay   # 14.8 s, into alt-A-wwp/
 python3 close-loop.py A-wwp
-AV1_D=48 H264_D=31 ./encode.sh what-we-play alt-A-wwp-f
-node cover.cjs frames-wwp whatweplay            # cover-final.png, saved as src/content/projects/what-we-play/cover.jpg (JPEG, quality 90)
+AV1_D=51 H264_D=33 ./encode.sh what-we-play alt-A-wwp-f
+node cover.cjs frames-whatweplay whatweplay     # cover-final.png, saved as src/content/projects/what-we-play/cover.jpg (JPEG, quality 90)
 ```
