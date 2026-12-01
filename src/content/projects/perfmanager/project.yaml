@@ -6,3 +6,4 @@ links:
 cover: ./cover.jpg
 colors: ['#38a89f', '#4cb7a6']
 button: false
+loop: true

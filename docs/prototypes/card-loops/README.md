@@ -73,3 +73,19 @@ python3 close-loop.py A-obaine
 AV1_D=52 H264_D=32 ./encode.sh obaine alt-A-obaine-f
 node cover.cjs frames-obaine obaine               # cover-final.png, saved as src/content/projects/obaine/cover.jpg (JPEG, quality 90)
 ```
+
+## Perfmanager
+
+Only the screenshots already public may be shown, so `perfmanager.html` edits them into the app's own frame from its
+time: the "Revue de direction" screenshot is the frame, a drawn cursor clicks the sidebar, and each page slides in where
+the content was (the process map, an indicator whose chart draws itself, a project whose figures count up, the
+documentation), then back to the review: the last frame is the first, no cross-fade. The camera moves in gently on the
+chart and the figures only; people's names are blurred. The screenshots stay out of the repository: copy them from
+Grégoire into `.design-assets/perfmanager/` (`qualite_3.jpg`, `qualite_1.png`, `metrologie_6.png`, `projet_2.png`,
+`qualite_7.png`).
+
+```sh
+node record-drawn.cjs perfmanager        # renders/perfmanager/, 13.2 s
+./encode.sh perfmanager renders/perfmanager
+node record-drawn.cjs perfmanager cover  # cover-final.png, saved as src/content/projects/perfmanager/cover.jpg (JPEG, quality 90)
+```
