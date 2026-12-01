@@ -49,18 +49,18 @@ const CONFIG = {
     ],
     camKeys: [[0, 640, 360, 1], [0.4, 640, 360, 1], [0.9, 640, 320, 1.25], [3.8, 640, 320, 1.25], [4.4, 640, 405, 1.1], [4.9, 640, 405, 1.1], [5.5, 640, 360, 1], [5.6, 640, 360, 1], [6.0, 700, 300, 1.2], [7.3, 700, 300, 1.2], [7.9, 640, 360, 1], [99, 640, 360, 1]],
   },
-  // Littérature & Combinatoire: recorded by record-combimac.cjs from its live site; the computer's part 2 (the creations
-  // page) starts at frame 408
+  // Littérature & Combinatoire: recorded by record-combimac.cjs from its live site; the sonnets (frames 0 to 131), the
+  // tale (132 to 299, softened by dissolve.py) and the bristols from frame 300
   combimac: {
     url: 'combimac.oulico.fr', glow: '200 196 253',
     segs: [
-      { kind: 'desk', dur: 6.6, d0: 0, sp: 1 },
-      { kind: 'to-phone', dur: 0.8, d: 395, m: 0 },
-      { kind: 'phone', dur: 3.2, m0: 0, sp: 1 },
-      { kind: 'to-desk', dur: 0.8, d: 408, m: 191, camFrom: 1.08 },
-      { kind: 'desk', dur: 3.4, d0: 408, sp: 1 },
+      { kind: 'desk', dur: 5.0, d0: 0, sp: 1 },
+      { kind: 'to-phone', dur: 0.8, d: 299, m: 0 },
+      { kind: 'phone', dur: 2.8, m0: 0, sp: 1 },
+      { kind: 'to-desk', dur: 0.8, d: 300, m: 167, camFrom: 1.08 },
+      { kind: 'desk', dur: 4.2, d0: 300, sp: 1 },
     ],
-    camKeys: [[0, 640, 360, 1], [0.2, 640, 360, 1], [0.8, 640, 420, 1.15], [6.0, 640, 420, 1.15], [6.6, 640, 360, 1], [99, 640, 360, 1]],
+    camKeys: [[0, 640, 360, 1], [99, 640, 360, 1]],
   },
 };
 const { segs, camKeys, url, glow } = CONFIG[SLUG];

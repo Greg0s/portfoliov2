@@ -108,15 +108,18 @@ node cover.cjs frames-whatweplay whatweplay     # cover-final.png, saved as src/
 
 ## Littérature & Combinatoire
 
-Filmed from its live site (https://combimac.oulico.fr), its texts coming from its own API: the sonnets, « Remplacer »
-then three verses replaced one by one, « Conserver » and one verse kept while every other changes; off camera the
-creations page opens, and its filters go Vidéo, Objet, Tout. The phone generates two haikus. The sonnets answer a click
-on a verse only once a mode is chosen. The draws come from the server, so every take differs.
+Filmed from its live site (https://combimac.oulico.fr), its texts coming from its own API, on Grégoire's script of
+1 December 2026: the sonnets, « Conserver » and one verse kept while every other changes; a tale, two choices picked; the
+phone generates two narrations; then the bristols, shuffled 18 times off camera so that words already cross the page,
+and clicked four times on camera. The sonnets answer a click on a verse only once a mode is chosen; the bristols' page
+sends every click to the exhibition's screens, so the recording blocks its Socket.io library. The draws come from the
+server, so every take differs.
 
 ```sh
-node record-combimac.cjs                        # frames-combimac/, the computer's part 2 from frame 408
-node compose.cjs A frames-combimac -cm combimac # 14.8 s, into alt-A-cm/
+node record-combimac.cjs                        # frames-combimac/: sonnets 0-131, tale 132-299, bristols from 300
+node compose.cjs A frames-combimac -cm combimac # 13.6 s, into alt-A-cm/
+python3 dissolve.py A-cm 132 18                 # 0.3 s dissolve from the sonnets into the tale
 python3 close-loop.py A-cm
-AV1_D=48 H264_D=31 ./encode.sh litterature-combinatoire alt-A-cm-f
+AV1_D=45 H264_D=29 ./encode.sh litterature-combinatoire alt-A-cm-f
 node cover.cjs frames-combimac combimac         # cover-final.png, saved as src/content/projects/litterature-combinatoire/cover.jpg (JPEG, quality 90)
 ```

@@ -1,7 +1,8 @@
 // Littérature & Combinatoire (Combimac) storyboard, recorded frame by frame from its live site (https://combimac.oulico.fr,
-// public texts from its own API). Computer: the sonnets, three verses replaced one by one, then « Conserver » keeps one
-// verse and every other changes at once; off camera, the creations page opens; then its filters (Vidéo, Objet, Tout).
-// Phone: the haikus, generated twice (each answer slides out and back in, 1.5 s).
+// public texts from its own API). Computer: the sonnets, « Conserver » and one verse kept while every other changes;
+// then a tale whose reader picks two choices. Phone: a narration, generated twice. Computer again: the bristols, already
+// shuffled for a while off camera, words flying behind while the central bristol is clicked (Grégoire's script of
+// 1 December 2026).
 // Usage: node record-combimac.cjs   (frames into frames-combimac/)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -18,7 +19,14 @@ function tracker(p) {
   p.on('requestfailed', () => n--);
   return async () => { await p.waitForTimeout(80); for (let i = 0; n > 0 && i < 100; i++) await p.waitForTimeout(50); await p.waitForTimeout(60); };
 }
-async function open(ctx, url) {
+async function newContext(b, opts) {
+  const ctx = await b.newContext({ locale: 'fr-FR', ...opts });
+  // The bristols page sends every click to the exhibition's screens through Socket.io: without its library, no click
+  // leaves the recording.
+  await ctx.route('https://cdn.socket.io/**', (r) => r.abort());
+  return ctx;
+}
+async function open(ctx, url, prep) {
   const p = await ctx.newPage();
   const idle = tracker(p);
   await p.clock.install();
@@ -26,6 +34,7 @@ async function open(ctx, url) {
   await p.evaluate(() => document.fonts.ready);
   for (let i = 0; i < 4; i++) { await p.clock.runFor(500); await p.waitForTimeout(150); }
   await idle();
+  if (prep) await prep(p, idle);
   await freeze(p);
   return { p, idle };
 }
@@ -48,32 +57,45 @@ async function cursorEl(p) {
 }
 
 const verse = (n) => (p) => p.locator(`#line${n}`);
-const filter = (name) => (p) => p.locator('#myBtnContainer button, .btn', { hasText: name }).first();
+const bristol = (p) => p.locator('#button');
+// The tale's choices take the ids of their texts once loaded: they are found by their place.
+// The bristols' long start, off camera: 18 bristols shuffled over about 13 s, so that words already cross the page
+// at every height when the recording starts.
+async function shuffle(p, idle) {
+  for (let i = 0; i < 18; i++) {
+    await p.locator('#button').click();
+    await idle();
+    await p.clock.runFor(100);
+    await p.waitForTimeout(620);
+  }
+}
 const REST = { x: 1180, y: 900 };
-// The computer's two parts, in seconds of each part
-const PART1 = { url: '/pages/sonnets.html', dur: 6.8, script: [
-  // the page needs a mode before a verse answers a click: « Remplacer » first
-  { t: 0.2, move: (p) => p.locator('#replace'), dur: 0.5 }, { t: 0.8, click: true },
-  { t: 1.1, move: verse(2), dur: 0.45 }, { t: 1.65, click: true },
-  { t: 2.0, move: verse(7), dur: 0.4 }, { t: 2.5, click: true },
-  { t: 2.85, move: verse(10), dur: 0.4 }, { t: 3.35, click: true },
-  { t: 3.75, move: (p) => p.locator('#keep'), dur: 0.5 }, { t: 4.35, click: true },
-  { t: 4.7, move: verse(6), dur: 0.5 }, { t: 5.3, click: true },
-] };
-const PART2 = { url: '/pages/creations.html', dur: 3.4, fade: 2.8, script: [
-  { t: 0.1, move: filter('Vidéo'), dur: 0.45 }, { t: 0.6, click: true },
-  { t: 0.95, move: filter('Objet'), dur: 0.4 }, { t: 1.4, click: true },
-  { t: 1.75, move: filter('Tout'), dur: 0.4 }, { t: 2.2, click: true },
-] };
-const PHONE = { dur: 3.2, taps: [0.3, 1.6] };
+// The computer's parts, in seconds of each part; the first two follow each other (a short dissolve in compose)
+const PARTS = [
+  { url: '/pages/sonnets.html', dur: 2.2, cursorIn: true, script: [
+    { t: 0.1, move: (p) => p.locator('#keep'), dur: 0.5 }, { t: 0.7, click: true },
+    { t: 0.95, move: verse(6), dur: 0.45 }, { t: 1.45, click: true },
+  ] },
+  { url: '/pages/tales.html', dur: 2.8, script: [
+    { t: 0.1, move: (p) => p.locator('.option:visible').first(), dur: 0.5 }, { t: 0.7, click: true },
+    { t: 1.3, move: (p) => p.locator('.option:visible').last(), dur: 0.5 }, { t: 1.9, click: true },
+  ] },
+  { url: '/pages/bristols.html', prep: shuffle, dur: 4.2, fade: 3.5, script: [
+    { t: 0.1, move: bristol, dur: 0.45 }, { t: 0.65, click: true },
+    { t: 1.45, click: true }, { t: 2.25, click: true }, { t: 3.05, click: true },
+  ] },
+];
+const PHONE = { url: '/pages/narrations.html', dur: 2.8, taps: [0.4, 1.6] };
 
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1121 }, deviceScaleFactor: 1.5, locale: 'fr-FR' });
+  const ctx = await newContext(b, { viewport: { width: 1440, height: 1121 }, deviceScaleFactor: 1.5 });
   let cur = { ...REST }, n = 0;
-  async function part({ url, dur, script, fade }, first) {
-    const { p, idle } = await open(ctx, url);
+  const starts = [];
+  for (const { url, prep, dur, script, fade, cursorIn } of PARTS) {
+    starts.push(n);
+    const { p, idle } = await open(ctx, url, prep);
     await cursorEl(p);
     const q = [...script];
     let move = null, press = -9;
@@ -86,8 +108,8 @@ const PHONE = { dur: 3.2, taps: [0.3, 1.6] };
       }
       if (move) { const k = ease((t - move.t0) / move.dur); cur = { x: move.from.x + (move.to.x - move.from.x) * k, y: move.from.y + (move.to.y - move.from.y) * k }; if (k >= 1) move = null; }
       let co = 1;
-      if (first) co = Math.min(1, Math.max(0, (t - 0.1) / 0.3));
-      else if (t >= fade) { const k = ease((t - fade) / 0.6); co = 1 - k; }
+      if (cursorIn) co = Math.min(1, Math.max(0, (t - 0.05) / 0.3));
+      else if (fade && t >= fade) co = 1 - ease((t - fade) / 0.6);
       await p.mouse.move(cur.x, cur.y);
       const s = t - press < 0.25 ? 1 - 0.15 * Math.sin(Math.PI * (t - press) / 0.25) : 1;
       await p.evaluate(([x, y, s, co]) => { const c = document.getElementById('__cursor'); c.style.transform = `translate(${x - 5}px, ${y - 3}px) scale(${s})`; c.style.opacity = String(co); }, [cur.x, cur.y, s, co]);
@@ -97,13 +119,10 @@ const PHONE = { dur: 3.2, taps: [0.3, 1.6] };
     }
     await p.close();
   }
-  await part(PART1, true);
-  const split = n;
-  await part(PART2, false);
-  console.log('desk frames', n, 'part 2 from', split);
-  // ---- phone: the haikus, generated twice
-  const pctx = await b.newContext({ viewport: { width: 376, height: 822 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'fr-FR' });
-  const { p: phone, idle } = await open(pctx, '/pages/haikus.html');
+  console.log('desk frames', n, 'parts from', starts.join(', '));
+  // ---- phone: a narration, generated twice
+  const pctx = await newContext(b, { viewport: { width: 376, height: 822 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const { p: phone, idle } = await open(pctx, PHONE.url);
   await phone.evaluate(() => {
     const r = document.createElement('div'); r.id = '__tap';
     Object.assign(r.style, { position: 'fixed', zIndex: 99999, width: '44px', height: '44px', margin: '-22px 0 0 -22px', borderRadius: '50%', background: 'rgb(0 0 0 / 22%)', boxShadow: '0 0 0 2px rgb(255 255 255 / 60%)', pointerEvents: 'none', opacity: '0' });
