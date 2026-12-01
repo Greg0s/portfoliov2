@@ -739,6 +739,9 @@ test('back from a case study, the live office comes back at once, without being 
   await page.addInitScript(() => {
     sessionStorage.setItem('portfolio:slow', 'planet');
   });
+  // The card in front would play its loop, decoded in software on the CI's machines, next to a software WebGL: the two
+  // share too few cores, and the office then misses the minute it is given. The loops are not what this test checks.
+  await page.route('**/videos/cards/**', (route) => route.abort());
   await page.goto('./?office=live&lite=0#lyrix');
   await expectAnchor(page, RING);
   await expect.poll(() => marks(page, 'journey:office-ready'), { timeout: 60_000 }).toBe(1);
