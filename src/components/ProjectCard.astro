@@ -284,6 +284,11 @@ const href = withBase(pathFor({ id: 'project', slug }, locale));
     opacity: inherit;
   }
 
+  /* The disc stands for the mouse over a card beside the one in front too (`src/motion/cursor.ts`). */
+  :global(html[data-disc]) .card {
+    cursor: none;
+  }
+
   :global(html[data-journey='on']) .pill {
     display: inline-flex;
     opacity: 0;

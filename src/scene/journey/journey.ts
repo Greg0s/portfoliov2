@@ -43,6 +43,7 @@ import {
 } from './snap';
 import { ambientClock } from '../../motion/ambient';
 import { discCursor } from '../../motion/cursor';
+import { sideOf } from '../../lib/ring';
 import { drift, swing } from '../../motion/float';
 import { isMenuOpen } from '../../motion/menu';
 import { followPointer, tiltToward } from '../../motion/tilt';
@@ -274,6 +275,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     if (!place || !float || !spin || !shade || !link) return [];
     return [{ item, place, float, spin, shade, link, cartel: item.querySelector<HTMLElement>('.cartel') }];
   });
+  /** The cards' indices round the ring, to tell which way one lies from the one in front. */
+  const ringOrder = cards.map((_, i) => i);
 
   // The fragments the journey answers, by anchor: the opening, the first project, each project, the contact.
   const fragmentAnchor = new Map<string, number>();
@@ -1757,13 +1760,14 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       }
     }
 
-    // The click hint over the sharp card.
+    // The click hint: over the sharp card, it opens it; over a card beside it, it brings it in front, the shorter way
+    // round the ring.
     if (cursor) {
-      const lit = cards[focus];
+      const resting = !view.mobile && cards[focus] !== undefined && cards[hovered] !== undefined && diving < 0;
       cursor.update(
         pointer.pointer.clientX,
         pointer.pointer.clientY,
-        !view.mobile && lit !== undefined && hovered === focus && diving < 0,
+        !resting ? null : hovered === focus ? 'see' : sideOf(ringOrder, focus, hovered),
       );
     }
 
@@ -2368,6 +2372,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     canvasAhead = null;
     stopTick();
     stopComet();
+    cursor?.update(0, 0, null);
     stopGlideTick();
     holdWhileTurning(false);
     endGlide();
