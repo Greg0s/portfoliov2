@@ -89,3 +89,19 @@ node record-drawn.cjs perfmanager        # renders/perfmanager/, 13.2 s
 ./encode.sh perfmanager renders/perfmanager
 node record-drawn.cjs perfmanager cover  # cover-final.png, saved as src/content/projects/perfmanager/cover.jpg (JPEG, quality 90)
 ```
+
+## What we play?
+
+Its own repository recorded a raw take from the app (`repetition-brute.mp4`, 960 × 748 at 60 fps, sent by Grégoire on
+1 December 2026): the computer (frames 0 to 418), the phone (419 to 677, in the middle of the picture) and the computer
+again (678 to 847), with hard cuts. Split it into `frames-wwp/` with the computer's frames at their own numbers and the
+phone cropped to its screen, then edit it like the others:
+
+```sh
+mkdir -p raw frames-wwp && ffmpeg -i repetition-brute.mp4 raw/f_%04d.png
+# d_<n>.png = raw/f_<n+1>.png for n in 0-418 and 678-847; m_<k>.png = raw/f_<420+k>.png cropped to 328 × 714 at (316, 17)
+node compose.cjs A frames-wwp -wwp whatweplay   # 15.7 s, into alt-A-wwp/
+python3 close-loop.py A-wwp
+AV1_D=48 H264_D=31 ./encode.sh what-we-play alt-A-wwp-f
+node cover.cjs frames-wwp whatweplay            # cover-final.png, saved as src/content/projects/what-we-play/cover.jpg (JPEG, quality 90)
+```
