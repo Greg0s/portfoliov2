@@ -2,7 +2,7 @@
 // C slides, D flips, the variants shown to Grégoire on 30 November 2026), then back, with the camera. Writes alt-<V>/.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-// Usage: node compose.cjs [variant] [frames dir] [output suffix] [slug]   (slug: lyrix by default, obaine, whatweplay or combimac)
+// Usage: node compose.cjs [variant] [frames dir] [output suffix] [slug]   (slug: lyrix by default, obaine, whatweplay, combimac or sncf)
 const V = process.argv[2] || 'A', SRC = process.argv[3] || 'frames', OUT = `alt-${V}` + (process.argv[4] || '');
 const SLUG = process.argv[5] || 'lyrix';
 const FPS = 60;
@@ -61,6 +61,19 @@ const CONFIG = {
       { kind: 'desk', dur: 4.2, d0: 300, sp: 1 },
     ],
     camKeys: [[0, 640, 360, 1], [99, 640, 360, 1]],
+  },
+  // SNCF Wrapped: recorded by record-sncf.cjs from its own app and a fictional export; the computer's part 2 (the map of
+  // France, then the share card) starts at frame 396
+  sncf: {
+    url: 'sncfwrapped.mintymoon.app', glow: '128 216 248',
+    segs: [
+      { kind: 'desk', dur: 5.6, d0: 0, sp: 1 },
+      { kind: 'to-phone', dur: 0.8, d: 335, m: 0 },
+      { kind: 'phone', dur: 2.8, m0: 0, sp: 1 },
+      { kind: 'to-desk', dur: 0.8, d: 396, m: 167, camFrom: 1.08 },
+      { kind: 'desk', dur: 5.0, d0: 396, sp: 1 },
+    ],
+    camKeys: [[0, 640, 360, 1], [1.0, 640, 360, 1], [1.5, 640, 360, 1.2], [2.9, 640, 360, 1.2], [3.4, 640, 360, 1], [8.9, 640, 360, 1], [9.4, 800, 400, 1.15], [10.9, 800, 400, 1.15], [11.5, 640, 360, 1], [99, 640, 360, 1]],
   },
 };
 const { segs, camKeys, url, glow } = CONFIG[SLUG];

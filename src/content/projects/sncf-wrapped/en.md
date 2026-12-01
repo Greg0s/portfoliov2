@@ -3,7 +3,7 @@ title: SNCF Wrapped
 kind: Personalised data recap
 role: Concept, design and development
 summary: Personal project presenting your train travel data, told screen by screen.
-coverAlt: The SNCF Wrapped home in a browser, “Le palmarès de vos années de voyage”, and its pink card to share on a phone.
+coverAlt: 'The SNCF Wrapped home in a browser, “Tes trajets ont des choses à dire”, and a sample recap: 31,144 km, three quarters of the way round the Earth.'
 outcomes:
   - A complete wrapped that stages the raw data
   - Full respect for privacy

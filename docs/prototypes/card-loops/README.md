@@ -123,3 +123,19 @@ python3 close-loop.py A-cm
 AV1_D=45 H264_D=29 ./encode.sh litterature-combinatoire alt-A-cm-f
 node cover.cjs frames-combimac combimac         # cover-final.png, saved as src/content/projects/litterature-combinatoire/cover.jpg (JPEG, quality 90)
 ```
+
+## SNCF Wrapped
+
+Filmed from its own app run locally, with a fictional export made by its own script (the `lyon` profile): the landing,
+« Voir mon récap », the file chosen in the import sheet, the 2026 recap and the kilometres; the phone, what it cost (the
+months' bars) and the destinations; then « Ta France, version rails », whose map draws itself, and the terminus's share
+card going Story, 4:5, Carré. Never a real export: it holds its owner's identity, address and phone number.
+
+```sh
+npm ci && npm run sample -- lyon.csv --profile lyon && npx vite --port 5173   # in the sncf-wrapped repository
+SNCF_CSV=<path to lyon.csv> node record-sncf.cjs  # frames-sncf/, the computer's part 2 from frame 396
+node compose.cjs A frames-sncf -sn sncf           # 15 s, into alt-A-sn/
+python3 close-loop.py A-sn
+./encode.sh sncf-wrapped alt-A-sn-f
+node cover.cjs frames-sncf sncf                   # cover-final.png, saved as src/content/projects/sncf-wrapped/cover.jpg (JPEG, quality 90)
+```

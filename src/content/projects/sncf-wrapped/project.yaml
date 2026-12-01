@@ -1,4 +1,5 @@
 order: 7
+loop: true
 year: 2026
 stack: [React, TypeScript, Vite, PapaParse, Vitest]
 links:
