@@ -6,8 +6,8 @@
  * windows shrink back 0.6 s after the mouse leaves the links. On desktop, the visitor can also click: every icon of the
  * taskbar opens its app (office spec §6, « Les logiciels », Grégoire's ask of 2 December 2026), each in its own window, several at once;
  * a click on the icon of the window in front minimizes it, on another one brings it to the front. Firefox's tabs bring
- * their page to the front. Firefox's and Thunderbird's minimize and close buttons send them back to the taskbar
- * (Grégoire's choice, 26 November 2026); the other apps' close button closes them. A hover still takes over, and once
+ * their page to the front. The minimize button sends a window back to the taskbar, the close button closes its app,
+ * Firefox and Thunderbird included (Grégoire's choice of 2 December 2026, replacing that of 26 November). A hover still takes over, and once
  * the mouse leaves the links the screen goes back to the bare desktop, whatever was clicked before (his choice of the
  * same day): the open apps wait in the taskbar. The apps load on demand (`apps/`), each on its icon's first hover. With
  * every app open at once, Windows gives up: the windows stop answering, then the blue screen, and the PC restarts on
@@ -479,14 +479,17 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     } else if (tab && PAGES.includes(tab)) {
       chosen = tab;
       show(tab);
-    } else if (button === 'minimize' || (button === 'close' && (winName === 'firefox' || winName === 'mail'))) {
+    } else if (button === 'minimize' || button === 'close') {
       if (winName === 'firefox' || winName === 'mail') {
         chosen = '';
         open = '';
       }
       present(winName, false);
-    } else if (button === 'close') {
-      closeApp(winName);
+      // The close button closes every app, Firefox and Thunderbird too (Grégoire's choice, 2 December 2026).
+      if (button === 'close' && (winName === 'firefox' || winName === 'mail')) {
+        running.delete(winName);
+        refresh();
+      } else if (button === 'close') closeApp(winName);
     }
   };
   // A click in a window behind the others brings it to the front.

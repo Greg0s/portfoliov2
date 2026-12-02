@@ -106,13 +106,15 @@ test.describe('on desktop', () => {
     await desktop.locator('[data-app="firefox"]').dispatchEvent('click');
     await expect(desktop).toHaveAttribute('data-open', '');
 
-    // The windows' minimize and close buttons send them back to the taskbar.
-    await desktop.locator('[data-app="firefox"]').dispatchEvent('click');
-    await desktop.locator('.firefox [data-window="close"]').dispatchEvent('click');
-    await expect(desktop).toHaveAttribute('data-open', '');
+    // Minimize sends a window back to the taskbar, its app still open; close closes it.
     await desktop.locator('[data-app="mail"]').dispatchEvent('click');
     await desktop.locator('.mail [data-window="minimize"]').dispatchEvent('click');
     await expect(desktop).toHaveAttribute('data-open', '');
+    await expect(desktop.locator('[data-app="mail"]')).toHaveAttribute('data-running', '');
+    await desktop.locator('[data-app="firefox"]').dispatchEvent('click');
+    await desktop.locator('.firefox [data-window="close"]').dispatchEvent('click');
+    await expect(desktop).toHaveAttribute('data-open', '');
+    await expect(desktop.locator('[data-app="firefox"]')).not.toHaveAttribute('data-running');
     expect(errors).toEqual([]);
   });
 

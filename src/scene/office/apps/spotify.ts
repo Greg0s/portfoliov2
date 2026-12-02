@@ -4,7 +4,7 @@
  * a track puts it in the player, on a playlist of the library opens it.
  */
 import './spotify.css';
-import { PLAYLISTS, type Playlist } from './spotify-data';
+import { PLAYLISTS, type Playlist, type Track } from './spotify-data';
 import { escape, frame } from './frame';
 import type { MountApp } from './types';
 
@@ -15,10 +15,8 @@ const TEXT = {
     playlists: 'Playlists',
     playlist: 'Playlist',
     publicPlaylist: 'Playlist publique',
-    by: 'Grégoire',
-    tracks: (count: number, duration: string) => `${String(count)} titres, ${duration}`,
+    tracks: (count: number, duration: string) => `${String(count)} titres, environ ${duration}`,
     title: 'Titre',
-    album: 'Album',
   },
   en: {
     search: 'What do you want to play?',
@@ -26,10 +24,8 @@ const TEXT = {
     playlists: 'Playlists',
     playlist: 'Playlist',
     publicPlaylist: 'Public Playlist',
-    by: 'Grégoire',
-    tracks: (count: number, duration: string) => `${String(count)} songs, ${duration}`,
+    tracks: (count: number, duration: string) => `${String(count)} songs, about ${duration}`,
     title: 'Title',
-    album: 'Album',
   },
 };
 
@@ -39,24 +35,28 @@ const seconds = (duration: string): number => {
 };
 const clock = (total: number): string =>
   `${String(Math.floor(total / 60))}:${String(Math.floor(total % 60)).padStart(2, '0')}`;
+/** The whole playlist's length, from the tracks shown and its count. */
 const length = (playlist: Playlist, locale: 'fr' | 'en'): string => {
-  const total = playlist.tracks.reduce((sum, track) => sum + seconds(track.duration), 0);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.round((total % 3600) / 60);
+  const shown = playlist.tracks.reduce((sum, track) => sum + seconds(track.duration), 0);
+  const total = (shown / Math.max(1, playlist.tracks.length)) * (playlist.count ?? playlist.tracks.length);
+  const rounded = Math.round(total / 60);
+  const hours = Math.floor(rounded / 60);
+  const minutes = rounded % 60;
+  if (hours && !minutes) return `${String(hours)} h`;
   if (locale === 'fr') return hours ? `${String(hours)} h ${String(minutes)} min` : `${String(minutes)} min`;
   return hours ? `${String(hours)} hr ${String(minutes)} min` : `${String(minutes)} min`;
 };
-const cover = (
-  playlist: { cover?: string | undefined; colors: [string, string] },
-  asset: (path: string) => string,
-): string =>
-  playlist.cover
-    ? `background-image: url(${asset(playlist.cover)})`
-    : `background-image: linear-gradient(135deg, ${playlist.colors[0]}, ${playlist.colors[1]})`;
+const cover = (colors: readonly [string, string]): string =>
+  `background-image: linear-gradient(135deg, ${colors[0]}, ${colors[1]})`;
+/** A track's cover: a gradient of its own, drawn from its title. */
+const trackCover = (track: Track): string => {
+  let hash = 0;
+  for (const char of track.title + track.artist) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
+  return cover([`hsl(${String(hash)} 62% 52%)`, `hsl(${String((hash + 70) % 360)} 55% 28%)`]);
+};
 
 export const mount: MountApp = (context) => {
   const text = TEXT[context.locale];
-  const asset = (path: string): string => context.asset(path);
   const { element, body } = frame({
     name: 'spotify',
     rect: [0, 0, 1280, 752],
@@ -111,9 +111,9 @@ export const mount: MountApp = (context) => {
     if (!lists) return;
     lists.innerHTML = PLAYLISTS.map(
       (playlist, index) => `
-      <div class="sp-list${index === open ? ' on' : ''}" data-sp-list="${String(index)}">
-        <span class="sp-cover" style="${cover(playlist, asset)}"></span>
-        <span><b class="${index === playingList ? 'green' : ''}">${escape(playlist.name)}</b><small>${text.playlist} • ${text.by}</small></span>
+      <div class="sp-list${index === open ? ' on' : ''}"${playlist.tracks.length ? ` data-sp-list="${String(index)}"` : ''}>
+        <span class="sp-cover" style="${cover(playlist.colors)}"></span>
+        <span><b class="${index === playingList ? 'green' : ''}">${escape(playlist.name)}</b><small>${text.playlist} • ${escape(playlist.owner)}</small></span>
       </div>`,
     ).join('');
   };
@@ -123,24 +123,23 @@ export const mount: MountApp = (context) => {
     view.style.setProperty('--tint', playlist.colors[0]);
     view.innerHTML = `
       <div class="sp-head">
-        <span class="sp-cover big" style="${cover(playlist, asset)}"></span>
+        <span class="sp-cover big" style="${cover(playlist.colors)}"></span>
         <div>
           <small>${text.publicPlaylist}</small>
           <h1>${escape(playlist.name)}</h1>
           ${playlist.description ? `<p>${escape(playlist.description)}</p>` : ''}
-          <span class="sp-meta"><b>${text.by}</b> • ${text.tracks(playlist.tracks.length, length(playlist, context.locale))}</span>
+          <span class="sp-meta"><b>${escape(playlist.owner)}</b> • ${text.tracks(playlist.count ?? playlist.tracks.length, length(playlist, context.locale))}</span>
         </div>
       </div>
       <div class="sp-actions"><span class="sp-big-play" data-sp-big>${isPlaying && open === playingList ? '❚❚' : '▶'}</span><span>⤮</span><span>⊕</span><span>⋯</span></div>
       <div class="sp-table">
-        <div class="sp-row sp-row-head"><span>#</span><span>${text.title}</span><span>${text.album}</span><span>◷</span></div>
+        <div class="sp-row sp-row-head"><span>#</span><span>${text.title}</span><span>◷</span></div>
         ${playlist.tracks
           .map(
             (track, index) => `
           <div class="sp-row${index === playing && open === playingList ? ' on' : ''}" data-sp-track="${String(index)}">
             <span>${index === playing && open === playingList ? (isPlaying ? '<i class="sp-eq"><b></b><b></b><b></b></i>' : '▶') : String(index + 1)}</span>
-            <span class="sp-track"><span class="sp-cover small" style="${cover({ cover: track.cover, colors: track.colors ?? playlist.colors }, asset)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span></span>
-            <span>${escape(track.album)}</span>
+            <span class="sp-track"><span class="sp-cover small" style="${trackCover(track)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span></span>
             <span>${track.duration}</span>
           </div>`,
           )
@@ -152,7 +151,7 @@ export const mount: MountApp = (context) => {
     const playlist = PLAYLISTS[playingList];
     if (!track || !playlist) return;
     if (now)
-      now.innerHTML = `<span class="sp-cover mid" style="${cover({ cover: track.cover, colors: track.colors ?? playlist.colors }, asset)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span><span class="sp-liked">✓</span>`;
+      now.innerHTML = `<span class="sp-cover mid" style="${trackCover(track)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span><span class="sp-liked">✓</span>`;
     if (play) play.textContent = isPlaying ? '❚❚' : '▶';
     const total = seconds(track.duration);
     if (atNode) atNode.textContent = clock(at);

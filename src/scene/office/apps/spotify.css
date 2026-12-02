@@ -239,7 +239,7 @@
 
 .sp-row {
   display: grid;
-  grid-template-columns: 30px 4fr 3fr 60px;
+  grid-template-columns: 30px 1fr 60px;
   align-items: center;
   gap: 16px;
   height: 56px;
@@ -264,16 +264,20 @@
   background: none;
 }
 
-.sp-row span:first-child {
+.sp-row > span:first-child {
   text-align: right;
 }
 
-.sp-row span:last-child {
+.sp-row {
+  padding-right: 120px;
+}
+
+.sp-row > span:last-child {
   text-align: right;
 }
 
 .sp-row.on b,
-.sp-row.on span:first-child {
+.sp-row.on > span:first-child {
   color: #1ed760;
 }
 
