@@ -22,7 +22,10 @@ async function open(b, opts) {
   for (let i = 0; i < 8; i++) { await p.clock.runFor(500); await p.waitForTimeout(120); }
   return p;
 }
+// The page's own clock stops between frames: its scripted glides and counters (requestAnimationFrame and
+// performance.now) move only as frames are taken, instead of finishing in real time while the frames are saved.
 async function freeze(p) {
+  await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 50);
   const cdp = await p.context().newCDPSession(p);
   await cdp.send('Animation.enable');
   await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
@@ -49,12 +52,14 @@ const PART1 = { dur: 6.6, cursorIn: true, script: [
   { t: 0.3, move: (p) => p.locator('.stops-btn:visible').first(), dur: 0.5 }, { t: 0.9, click: true },
   { t: 1.25, move: (p) => p.locator('.drop-btn'), dur: 0.45 }, { t: 1.8, click: true, file: true },
   { t: 2.3, move: (p) => p.locator('.sheet-cta'), dur: 0.45 }, { t: 2.85, click: true },
-  { t: 3.8, move: next, dur: 0.5 }, { t: 4.4, click: true },
+  { t: 3.35, move: next, dur: 0.5 }, { t: 3.9, click: true },
 ] };
+// Ends on « Quitter », back to the landing the loop starts from.
 const PART2 = { dur: 5.0, fade: 4.4, script: [
-  { t: 1.0, move: next, dur: 0.5 }, { t: 1.6, click: true },
-  { t: 2.9, move: (p) => p.locator('.w-toggle button', { hasText: '4:5' }), dur: 0.4 }, { t: 3.4, click: true },
-  { t: 3.65, move: (p) => p.locator('.w-toggle button', { hasText: 'Carré' }), dur: 0.35 }, { t: 4.05, click: true },
+  { t: 0.9, move: next, dur: 0.45 }, { t: 1.4, click: true },
+  { t: 2.45, move: (p) => p.locator('.w-toggle button', { hasText: '4:5' }), dur: 0.4 }, { t: 2.9, click: true },
+  { t: 3.1, move: (p) => p.locator('.w-toggle button', { hasText: 'Carré' }), dur: 0.3 }, { t: 3.45, click: true },
+  { t: 3.6, move: (p) => p.getByRole('button', { name: 'Quitter le récap' }), dur: 0.4 }, { t: 4.05, click: true },
 ] };
 const PHONE = { dur: 2.8, taps: [1.3] };
 

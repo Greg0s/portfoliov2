@@ -3,7 +3,7 @@ loop: true
 year: 2026
 stack: [React, TypeScript, Vite, PapaParse, Vitest]
 links:
-  live: https://greg0s.github.io/sncf-wrapped/
+  live: https://sncfwrapped.mintymoon.app/
   code: https://github.com/Greg0s/sncf-wrapped
 cover: ./cover.jpg
 colors: ['#80d8f8', '#68c4f2']
