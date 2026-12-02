@@ -52,8 +52,11 @@ const projects = defineCollection({
         colors: z.tuple([hex, hex]),
         /** The facts show a button to the main link; false for a project with none (every link is then a plain link). */
         button: z.boolean().default(true),
-        /** The card's muted video loop, added at step 9. */
-        loop: z.string().optional(),
+        /**
+         * The card's muted video loop (main spec §7.3): `public/videos/cards/<slug>-{desktop,mobile}-{av1,h264}.mp4`,
+         * played by the card in front only (`src/scene/journey/card-loops.ts`). Its first frame is the cover.
+         */
+        loop: z.boolean().default(false),
         /**
          * A recommendation letter, published as `public/letters/<slug>-<locale>.pdf` (its translation, then the
          * original), linked from the case study's facts.

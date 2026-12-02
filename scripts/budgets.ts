@@ -110,6 +110,8 @@ const perFile: { dir: string; pattern: RegExp; limit: number; label: string }[] 
   { dir: 'images/wall', pattern: /\.(?:avif|webp|jpe?g|png)$/, limit: 40 * KB, label: 'wall image' },
   // The office still, one picture per moment and framing, until the live office or its layers take over.
   { dir: 'images/office', pattern: /office-[^/]+\.(?:avif|webp)$/, limit: 200 * KB, label: 'office still' },
+  // The cards' video loops, one file per size and codec: a visitor loads one of each card near the front.
+  { dir: 'videos/cards', pattern: /\.mp4$/, limit: 600 * KB, label: 'card loop' },
 ];
 for (const { dir, pattern, limit, label } of perFile) {
   for (const file of listFiles(join(dist, dir)).filter((path) => pattern.test(path))) {

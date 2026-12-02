@@ -3,7 +3,7 @@ title: What we play?
 kind: Hub de jeux en ligne
 role: Conception, design et développement
 summary: Trouver un jeu en ligne à plusieurs, dans une interface colorée et dynamique.
-coverAlt: L'accueil de What we play? dans un navigateur, « À quoi on joue à 6 ? » et ses filtres de jeux, et le même écran sur un téléphone.
+coverAlt: L'accueil de What we play? dans un navigateur, « What do we play with 4? », le pavé du nombre de joueurs, les filtres et les premiers jeux.
 outcomes:
   - Un site mis à jour régulièrement.
   - Une identité graphique unique.

@@ -3,7 +3,7 @@ title: SNCF Wrapped
 kind: Bilan personnalisé de données
 role: Conception, design et développement
 summary: Projet perso présentant vos données de voyage en train, racontées écran par écran.
-coverAlt: L'accueil de SNCF Wrapped dans un navigateur, « Le palmarès de vos années de voyage », et sa carte à partager rose sur un téléphone.
+coverAlt: "L'accueil de SNCF Wrapped dans un navigateur, « Tes trajets ont des choses à dire », et un exemple de récap : 31 144 km, les trois quarts du tour de la Terre."
 outcomes:
   - Un wrapped complet mettant en scène les données brutes
   - Un respect total de la confidentialité

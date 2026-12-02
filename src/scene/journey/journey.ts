@@ -71,6 +71,7 @@ import { blurFilter } from './blur';
 import { coverTop } from '../../lib/cover';
 import { createShowcase } from '../showcase/showcase';
 import { holdStill } from '../rest';
+import { cardLoops } from './card-loops';
 import {
   hasKept,
   keepOffice,
@@ -263,6 +264,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   const cursorElement = root.querySelector<HTMLElement>('[data-cursor]');
   const cursor = cursorElement ? discCursor(cursorElement) : null;
 
+  /** The cards' video loops: the card in front plays its own (`card-loops.ts`). */
+  const loops = cardLoops(root);
   const cards: CardParts[] = [...root.querySelectorAll<HTMLElement>('[data-project]')].flatMap((item) => {
     const place = item.querySelector<HTMLElement>('.place');
     const float = item.querySelector<HTMLElement>('.float');
@@ -1538,6 +1541,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       set(parts.cartel, 'opacity', shown.toFixed(3));
       set(parts.cartel, 'transform', view.mobile ? 'none' : 'translate(0, -50%)');
     });
+    // Only the card in front plays its loop, and not while it dives (it becomes the case study's cover).
+    loops.front(diving < 0 ? focus : -1);
     return { x: ring.cx, y: ring.cy, diameter: ring.planet };
   }
 
@@ -2391,6 +2396,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     root.removeEventListener('click', onClick, true);
     root.removeEventListener('pointerover', onOver);
     setJourney(null);
+    loops.stop();
     showcase.stop(keep);
     stars?.dispose();
     if (keep && renderer) keepRenderer(renderer);

@@ -1,0 +1,8 @@
+{
+  "name": "card-loops",
+  "private": true,
+  "description": "Records the cards' video loops frame by frame from the projects' own apps, and edits them into the covers' frame.",
+  "devDependencies": {
+    "playwright": "1.56.1"
+  }
+}

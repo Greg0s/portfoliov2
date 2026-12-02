@@ -3,7 +3,7 @@ title: Siemens
 kind: Outils pour l’industrie
 role: Conception et développement front-end
 summary: Faciliter la configuration et le monitoring en direct de processus industriels d’impression 3D.
-coverAlt: "Le tableau de bord de Siemens dans un navigateur : courbes de capteurs de deux salles, carte de chaleur d'un compteur et simulation des couches d'une pièce."
+coverAlt: "Illustration d'une cellule d'impression 3D métal : un bras robotisé dépose un cordon de soudure brûlant sur un mur de métal, couche après couche."
 outcomes:
   - Outil de configuration nodal pour création de fichiers à structure complexe adopté par l’équipe
   - Extension de l’interface de suivi en direct à un nouveau procédé d’impression (SLM).

@@ -42,6 +42,20 @@ const href = withBase(pathFor({ id: 'project', slug }, locale));
             fetchpriority="low"
             style={data.coverFocus ? `object-position: ${data.coverFocus}` : undefined}
           />
+          {data.loop && (
+            <video
+              class="loop"
+              data-loop={slug}
+              data-base={withBase('/')}
+              muted
+              loop
+              playsinline
+              disablepictureinpicture
+              preload="none"
+              aria-hidden="true"
+              tabindex="-1"
+            />
+          )}
           <span class="visually-hidden">
             {label('card.see')} : {text.data.title}
           </span>
@@ -109,6 +123,23 @@ const href = withBase(pathFor({ id: 'project', slug }, locale));
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  /* The card's loop (`src/scene/journey/card-loops.ts`): over the cover, whose picture is its first frame, shown only
+     while it plays in the card in front. */
+  .card video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms var(--ease-ui);
+  }
+
+  .card video:global(.on) {
+    opacity: 1;
   }
 
   /* On phones, without hover: a round arrow in the card's corner, that says it opens. */

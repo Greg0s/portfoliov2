@@ -7,3 +7,4 @@ cover: ./cover.jpg
 colors: ['#13b5bd', '#2dc5cf']
 button: false
 letter: true
+loop: true

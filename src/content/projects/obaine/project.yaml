@@ -5,3 +5,4 @@ links:
   gallery: https://www.behance.net/gallery/241600003/Obaine
 cover: ./cover.jpg
 colors: ['#ee5373', '#f26b88']
+loop: true

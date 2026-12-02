@@ -7,3 +7,4 @@ links:
 cover: ./cover.jpg
 colors: ['#ec6a2c', '#f2843f']
 band: true
+loop: true

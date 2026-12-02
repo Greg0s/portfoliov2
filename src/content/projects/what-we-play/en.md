@@ -3,7 +3,7 @@ title: What we play?
 kind: Online game hub
 role: Concept, design and development
 summary: Find an online game to play together, in a colourful, lively interface.
-coverAlt: The What we play? home in a browser, “À quoi on joue à 6 ?” and its game filters, and the same screen on a phone.
+coverAlt: The What we play? home in a browser, “What do we play with 4?”, the player count pad, the filters and the first games.
 outcomes:
   - A regularly updated site.
   - A unique visual identity.

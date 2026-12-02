@@ -1,0 +1,348 @@
+<!doctype html>
+<!--
+  Siemens card loop (15 s, seamless): no capture of the real tool may be shown, so this page draws a generic
+  monitoring dashboard ("Process Monitor", no brand) and a 3D robot cell, labelled as an illustration.
+  The robot deposits metal for 2 s, its view shrinks into the dashboard's "Digital twin" panel, the camera visits the
+  live sensors (an alert), the layer viewer (a layer scanned, then stacked) and the node configuration (a node dragged
+  in, the schema turns valid), then the panel grows back into the robot: the last frame is the first.
+  Everything is a function of `render(t)`, t in seconds; record-siemens.cjs serves the repository root and screenshots it.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1280px; height: 720px; overflow: hidden; background: #0b0d0e; font-family: Inter, system-ui, sans-serif; color: #dfe6ea; }
+#stage { position: absolute; inset: 0; transform-origin: 0 0; }
+.glow { position: absolute; inset: 0; background: radial-gradient(ellipse 40% 36% at 50% 44%, rgb(19 181 189 / 22%), transparent 72%), radial-gradient(ellipse 80% 70% at 50% 30%, #141819, #0b0d0e 75%); filter: blur(10px); }
+.win { position: absolute; left: 210px; top: 85px; width: 860px; height: 700px; border-radius: 11px; overflow: hidden; background: #111518;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 20px 60px rgb(0 0 0 / 65%), 0 5px 15px rgb(0 0 0 / 45%), 0 0 130px 15px rgb(19 181 189 / 10%); }
+.bar { position: absolute; left: 0; right: 0; top: 0; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: #1a1e21; border-bottom: 1px solid rgb(255 255 255 / 6%); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: rgb(255 255 255 / 16%); }
+.url { margin-left: 14px; flex: 0 1 280px; height: 16px; border-radius: 8px; background: rgb(255 255 255 / 6%); color: rgb(243 243 241 / 50%); font-size: 9px; display: flex; align-items: center; justify-content: center; }
+.screen { position: absolute; left: 0; right: 0; top: 28px; bottom: 0; overflow: hidden; background: #0d1114; }
+.app { position: absolute; inset: 0; }
+.top { position: absolute; left: 0; right: 0; top: 0; height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid rgb(255 255 255 / 6%); background: #12171a; font-size: 10.5px; }
+.logo { width: 16px; height: 16px; border-radius: 4px; background: linear-gradient(135deg, #13b5bd, #2dc5cf); }
+.top b { font-weight: 600; letter-spacing: .02em; }
+.top .muted { color: #7f8b92; }
+.live { margin-left: auto; display: flex; align-items: center; gap: 6px; color: #9fb0b8; font-size: 9.5px; }
+.live i { width: 6px; height: 6px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+.side { position: absolute; left: 0; top: 30px; bottom: 0; width: 118px; border-right: 1px solid rgb(255 255 255 / 6%); background: #101417; padding: 10px 8px; font-size: 9.5px; color: #8d989e; }
+.side div { padding: 5px 8px; border-radius: 5px; margin-bottom: 2px; }
+.side .on { background: rgb(19 181 189 / 14%); color: #5fd6dc; }
+.grid { position: absolute; left: 118px; right: 0; top: 30px; bottom: 0; padding: 10px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 268px 268px; gap: 10px; }
+.panel { position: relative; background: #151b1f; border: 1px solid rgb(255 255 255 / 6%); border-radius: 8px; overflow: hidden; }
+.ph { position: absolute; left: 10px; top: 8px; right: 10px; display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 600; z-index: 2; }
+.ph span { font-weight: 400; color: #7f8b92; }
+.ph .r { margin-left: auto; font-weight: 500; color: #9fb0b8; font-family: 'JetBrains Mono', monospace; font-size: 9px; }
+.panel canvas { position: absolute; left: 0; top: 0; }
+.chip { position: absolute; z-index: 3; font-size: 9.5px; font-weight: 600; padding: 4px 8px; border-radius: 12px; white-space: nowrap; }
+.alert { background: rgb(255 77 79 / 18%); color: #ff8a8c; border: 1px solid rgb(255 77 79 / 50%); }
+.ok { background: rgb(61 220 132 / 14%); color: #6ff0a6; border: 1px solid rgb(61 220 132 / 45%); }
+.node { position: absolute; z-index: 2; width: 90px; border-radius: 7px; background: #1d252a; border: 1px solid rgb(255 255 255 / 10%); font-size: 9px; overflow: hidden; }
+.node .h { padding: 5px 6px; font-weight: 600; color: #e7eef1; }
+.node .b { padding: 4px 6px 6px; color: #84929a; font-family: 'JetBrains Mono', monospace; font-size: 8px; line-height: 1.5; border-top: 1px solid rgb(255 255 255 / 6%); }
+.node.new { border-color: rgb(19 181 189 / 70%); box-shadow: 0 0 18px rgb(19 181 189 / 35%); }
+.cursor { position: absolute; z-index: 9; width: 14px; height: 20px; pointer-events: none; }
+#hero { position: absolute; z-index: 5; overflow: hidden; background: #0d1114; }
+#hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#twinHead { position: absolute; z-index: 7; display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 600; }
+#twinHead span { font-weight: 400; color: #7f8b92; }
+#twinHead .r { margin-left: auto; font-weight: 500; color: #9fb0b8; font-family: 'JetBrains Mono', monospace; font-size: 9px; }
+.label { position: absolute; z-index: 7; right: 10px; bottom: 8px; font-size: 8.5px; color: rgb(255 255 255 / 40%); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow"></div>
+  <div class="win">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">monitoring.local / cell-2</span></div>
+    <div class="screen" id="screen">
+      <div class="app" id="app">
+        <div class="top"><span class="logo"></span><b>Process Monitor</b><span class="muted">Cell 2 · Build #148</span><span class="live"><i></i>LIVE <span id="clock">14:02:11</span></span></div>
+        <div class="side">
+          <div class="on">Live monitoring</div><div>Layer viewer</div><div>Configuration</div><div>Builds</div><div>Alerts</div><div>Sensors</div>
+        </div>
+        <div class="grid">
+          <div class="panel" id="p1"><div class="ph">Arc sensors <span>last 30 s</span></div><canvas id="c1"></canvas><div class="chip alert" id="alert" style="opacity:0">⚠ Layer 37 · interpass 412 °C</div></div>
+          <div class="panel" id="p2"><div class="ph">Layer viewer <span>top view, temperature</span></div><canvas id="c2"></canvas></div>
+          <div class="panel" id="p3"><div class="ph">Process configuration <span>build-148.json</span></div><svg id="links" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;z-index:1"></svg><div id="nodes"></div><div class="chip ok" id="valid" style="opacity:0;right:10px;bottom:10px">✓ Schema valid</div></div>
+          <div class="panel" id="p4"></div>
+        </div>
+      </div>
+      <div id="hero"><canvas id="c3d"></canvas><div class="label">Illustration</div></div>
+      <div id="twinHead">Digital twin <span>robot cell</span><span class="r">LIVE</span></div>
+    </div>
+  </div>
+  <svg class="cursor" id="cursor" viewBox="0 0 14 20" style="display:none"><path d="M1 1 L1 16 L5 12 L8 19 L10.5 18 L7.5 11 L13 11 Z" fill="#fff" stroke="#111" stroke-width="1.2"/></svg>
+</div>
+<script type="module">
+import * as THREE from '/node_modules/three/build/three.module.js';
+const DUR = 15; // the loop: every periodic motion divides it
+const TAU = Math.PI * 2;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const lerp = (a, b, k) => a + (b - a) * k;
+const seg = (t, a, b) => ease((t - a) / (b - a));
+function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function noise(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(hash(i), hash(i + 1), u) * 2 - 1; }
+function fbm(x) { return noise(x) * .6 + noise(x * 2.7 + 9) * .3 + noise(x * 7.3 + 3) * .15; }
+/** A flicker that repeats every DUR seconds. */
+const flicker = (t, k) => .5 * Math.sin(TAU * 113 * t / DUR + k) + .3 * Math.sin(TAU * 271 * t / DUR + 2 * k) + .2 * Math.sin(TAU * 457 * t / DUR + 3 * k);
+function hiDPI(c, w, h) { const r = devicePixelRatio; c.width = w * r; c.height = h * r; c.style.width = w + 'px'; c.style.height = h + 'px'; const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); return g; }
+
+const P = (id) => { const e = $(id); return { w: e.clientWidth, h: e.clientHeight }; };
+const p1 = P('p1'), p2 = P('p2');
+const g1 = hiDPI($('c1'), p1.w, p1.h), g2 = hiDPI($('c2'), p2.w, p2.h);
+
+// ----- live sensors (process time u, seconds) -----
+let SPIKE = 0;
+const SIG = [
+  { name: 'Current', unit: 'A', color: '#2dc5cf', f: (u) => 162 + 10 * fbm(u * .9) + 4 * Math.sin(u * 2.1) },
+  { name: 'Voltage', unit: 'V', color: '#8b7cff', f: (u) => 150 + 7 * fbm(u * 1.3 + 40) },
+  { name: 'Interpass', unit: '°C', color: '#ffb547', f: (u) => 150 + 22 * fbm(u * .25 + 7) + 40 * Math.exp(-Math.pow((u - SPIKE) / 2.2, 2)) },
+];
+function chart(g, w, h, u) {
+  g.clearRect(0, 0, w, h);
+  const L = 34, R = 10, T = 44, B = 22, span = 30;
+  const x = (uu) => L + (uu - (u - span)) / span * (w - L - R);
+  const y = (v) => T + (1 - (v - 110) / 100) * (h - T - B);
+  g.font = '9px Inter'; g.fillStyle = '#5f6b72'; g.strokeStyle = 'rgb(255 255 255 / 6%)'; g.lineWidth = 1;
+  for (let v = 120; v <= 200; v += 20) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w - R, y(v)); g.stroke(); g.fillText(String(v), 8, y(v) + 3); }
+  for (let k = Math.ceil((u - span) / 5) * 5; k <= u; k += 5) g.fillText(`${Math.round(k - u)}s`, x(k) - 8, h - 7);
+  g.strokeStyle = 'rgb(255 77 79 / 55%)'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(L, y(185)); g.lineTo(w - R, y(185)); g.stroke(); g.setLineDash([]);
+  for (const s of SIG) {
+    g.strokeStyle = s.color; g.lineWidth = 1.6; g.beginPath();
+    for (let i = 0; i <= 260; i++) { const uu = u - span + span * i / 260; const v = s.f(uu); i ? g.lineTo(x(uu), y(v)) : g.moveTo(x(uu), y(v)); }
+    g.stroke();
+    g.fillStyle = s.color; g.beginPath(); g.arc(x(u), y(s.f(u)), 2.6, 0, 7); g.fill();
+  }
+  let lx = L;
+  for (const s of SIG) { g.fillStyle = s.color; g.fillRect(lx, 28, 7, 7); g.fillStyle = '#aab6bc'; const txt = `${s.name} ${s.f(u).toFixed(0)} ${s.unit}`; g.fillText(txt, lx + 11, 35); lx += g.measureText(txt).width + 24; }
+}
+
+// ----- layer viewer: a part's cross-section, scanned line by line, coloured by temperature -----
+const GW = 56, GH = 34;
+function inside(i, j, layer) {
+  const ax = i - GW / 2 + .5, ay = j - GH / 2 + .5, rx = 24, ry = 14, r = 5;
+  const qx = Math.abs(ax) - (rx - r), qy = Math.abs(ay) - (ry - r);
+  if (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) > r) return false;
+  const hole = (hx, hy, hr) => Math.hypot(ax - hx, ay - hy) < hr;
+  if (hole(-14, 0, 4.2 + .3 * (layer % 2)) || hole(14, 0, 4.2)) return false;
+  return !(Math.abs(ax) < 5 && Math.abs(ay) < 1.6 + (layer % 2) * .4);
+}
+const ORDER = []; for (let j = 0; j < GH; j++) for (let k = 0; k < GW; k++) ORDER.push([j % 2 ? GW - 1 - k : k, j]);
+function heat(x) { // 0 cold .. 1 hot
+  const stops = [[0, [32, 46, 58]], [.35, [92, 40, 120]], [.6, [214, 70, 60]], [.82, [255, 170, 60]], [1, [255, 245, 210]]];
+  for (let k = 1; k < stops.length; k++) if (x <= stops[k][0]) { const [a, ca] = stops[k - 1], [b, cb] = stops[k]; const m = (x - a) / (b - a); return ca.map((c, n) => Math.round(lerp(c, cb[n], m))); }
+  return stops.at(-1)[1];
+}
+function layers(g, w, h, layer, prog, drop) {
+  g.clearRect(0, 0, w, h);
+  const cell = 4.6, ox = 14, oy = 44 + (h - 44 - GH * cell) / 2 - 4;
+  g.fillStyle = 'rgb(255 255 255 / 3%)'; g.fillRect(ox - 4, oy - 4, GW * cell + 8, GH * cell + 8);
+  const n = Math.floor(prog * ORDER.length);
+  for (let k = 0; k < ORDER.length; k++) {
+    const [i, j] = ORDER[k]; if (!inside(i, j, layer)) continue;
+    const col = k < n ? heat(clamp(1 - (n - k) / ORDER.length * 1.6)) : [30, 38, 44];
+    g.fillStyle = `rgb(${col})`; g.fillRect(ox + i * cell, oy + j * cell, cell - .6, cell - .6);
+  }
+  if (prog > 0 && prog < 1) { const [i, j] = ORDER[Math.min(n, ORDER.length - 1)]; g.fillStyle = '#fff'; g.shadowColor = '#ffd27a'; g.shadowBlur = 12; g.beginPath(); g.arc(ox + i * cell + 2, oy + j * cell + 2, 3, 0, 7); g.fill(); g.shadowBlur = 0; }
+  const sx = ox + GW * cell + 26, sw = w - sx - 16, base = oy + GH * cell, count = 12;
+  for (let k = 0; k < count; k++) {
+    const top = k === count - 1, yy = base - k * 11 - (top ? drop : 0) * 30;
+    g.globalAlpha = top ? 1 - drop : 1; const hot = top ? .9 : k === count - 2 ? .45 : 0;
+    g.fillStyle = `rgb(${hot ? heat(hot) : [52 + k * 4, 70 + k * 4, 82 + k * 4]})`;
+    g.beginPath(); g.moveTo(sx + 14, yy - 14); g.lineTo(sx + sw, yy - 14); g.lineTo(sx + sw - 14, yy); g.lineTo(sx, yy); g.closePath(); g.fill();
+    g.fillStyle = 'rgb(0 0 0 / 35%)'; g.fillRect(sx, yy, sw - 14, 3);
+  }
+  g.globalAlpha = 1;
+  g.font = '600 22px Inter'; g.fillStyle = '#e7eef1'; g.fillText(String(layer), sx + 2, oy + 14); const lw = g.measureText(String(layer)).width;
+  g.font = '9px Inter'; g.fillStyle = '#7f8b92'; g.fillText('/ 60', sx + 6 + lw, oy + 13);
+}
+
+// ----- node configuration -----
+// three columns and three rows inside the panel (354 × 266); the new node lands in the very middle, where it reads
+// even on a small card, and its two links are drawn in the middle too
+const NODES = [
+  { id: 'wire', x: 8, y: 34, h: 'Wire feeder', b: 'alloy: ER70S-6<br>feed: 6.2 m/min' },
+  { id: 'arc', x: 8, y: 108, h: 'Arc source', b: 'mode: CMT<br>current: 160 A' },
+  { id: 'cam', x: 8, y: 182, h: 'Thermal camera', b: 'rate: 10 Hz<br>range: 600 °C' },
+  { id: 'path', x: 132, y: 34, h: 'Robot path', b: 'pattern: zigzag<br>speed: 8 mm/s' },
+  { id: 'job', x: 256, y: 108, h: 'Build job', b: 'layers: 60<br>height: 1.8 mm' },
+  { id: 'cool', x: 132, y: 108, h: 'Interlayer cooling', b: 'max: 180 °C<br>wait: auto', isNew: true },
+];
+const LINKS = [['wire', 'path', 13], ['arc', 'path', 13], ['path', 'job', 13]];
+const NEW_LINKS = [['cam', 'cool', 13], ['cool', 'job', 38]]; // drawn one after the other
+for (const n of NODES) { const d = document.createElement('div'); d.className = 'node' + (n.isNew ? ' new' : ''); d.id = 'n-' + n.id; d.innerHTML = `<div class="h">${n.h}</div><div class="b">${n.b}</div>`; d.style.left = n.x + 'px'; d.style.top = n.y + 'px'; $('nodes').appendChild(d); }
+const port = (n, out, dy) => { const e = $('n-' + n); return { x: e.offsetLeft + (out ? e.offsetWidth : 0), y: e.offsetTop + dy }; };
+const curve = (A, B) => `M${A.x},${A.y} C${A.x + 22},${A.y} ${B.x - 22},${B.y} ${B.x},${B.y}`;
+function drawLinks(extra) {
+  let s = '';
+  for (const [a, b, dy] of LINKS) { const A = port(a, true, 13), B = port(b, false, dy); s += `<path d="${curve(A, B)}" fill="none" stroke="#4a5860" stroke-width="1.6"/><circle cx="${B.x}" cy="${B.y}" r="2.6" fill="#6d7d86"/>`; }
+  // the new links: the thermal camera into the new node, then the new node into the build job's second input
+  NEW_LINKS.forEach(([a, b, dy], i) => {
+    const k = clamp(extra * 2 - i); if (k <= 0) return;
+    const A = port(a, true, 13), B = port(b, false, dy);
+    s += `<path d="${curve(A, B)}" fill="none" stroke="#2dc5cf" stroke-width="1.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - k}"/>`;
+    if (k >= 1) s += `<circle cx="${B.x}" cy="${B.y}" r="2.6" fill="#2dc5cf"/>`;
+  });
+  $('links').innerHTML = s;
+}
+
+// ----- the robot cell: periodic, so that the loop's last frame is its first -----
+const PASS = DUR / 8; // one torch pass along the wall; four back-and-forths per loop
+const X = .48, LAY = 15, LH = .026, N_PER = 74;
+const torchX = (t) => -X * Math.cos(TAU * t / (2 * PASS));
+/** Seconds since the torch last passed over x, at time t. */
+function since(x, t) {
+  const p = 2 * PASS, a = Math.acos(clamp(-x / X, -1, 1)) / TAU;
+  let best = -Infinity;
+  for (let n = Math.floor(t / p) - 1; n <= Math.floor(t / p); n++) for (const ph of [a, 1 - a]) { const tau = (n + ph) * p; if (tau <= t && tau > best) best = tau; }
+  return t - best;
+}
+let cell = null;
+function setupCell(canvas) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(devicePixelRatio); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#0d1114'); scene.fog = new THREE.Fog('#0d1114', 3.6, 8);
+  const cam = new THREE.PerspectiveCamera(32, 1, .05, 40);
+  scene.add(new THREE.HemisphereLight('#a9d2da', '#0e1215', .6));
+  const key = new THREE.DirectionalLight('#eef6ff', 1.5); key.position.set(1.6, 3.2, 2.2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: .5, far: 8 }); key.shadow.bias = -.0005; scene.add(key);
+  const rim = new THREE.DirectionalLight('#13b5bd', 2.2); rim.position.set(-2.5, 1.8, -2.6); scene.add(rim);
+  const arc = new THREE.PointLight('#ff9a3c', 3, 2.2, 1.5); scene.add(arc);
+  const mat = (color, metalness, roughness) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+  const white = mat('#e6e9ea', .15, .45), teal = mat('#13b5bd', .25, .4), dark = mat('#262d31', .55, .45), steel = mat('#5d666b', .85, .38), copper = mat('#c57a3c', .8, .3);
+  const add = (geo, m, shadow = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = shadow; o.receiveShadow = true; scene.add(o); return o; };
+  // the table and its build plate
+  add(new THREE.BoxGeometry(2.8, .5, 1.8), mat('#1a2024', .3, .8), false).position.set(0, -.31, -.1);
+  add(new THREE.BoxGeometry(1.4, .05, .45), steel).position.set(0, -.035, 0);
+  // the wall, layer by layer: one bead per instance
+  const bead = new THREE.SphereGeometry(1, 14, 8); bead.scale(.024, .0165, .021);
+  const wall = new THREE.InstancedMesh(bead, mat('#ffffff', .75, .42), N_PER * LAY); wall.castShadow = wall.receiveShadow = true; scene.add(wall);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), col = new THREE.Color();
+  const beadAt = (L, i) => { const x = lerp(-X, X, (i + .5) / N_PER); return v3.set(x, L * LH + .012, .003 * Math.sin(i * 1.7 + L * 3.1)); };
+  for (let L = 0, k = 0; L < LAY; L++) for (let i = 0; i < N_PER; i++, k++) {
+    s3.set(1, 1 + .05 * Math.sin(i * .9 + L), 1 + .04 * Math.sin(L * 2.3)); m4.compose(beadAt(L, i), q, s3); wall.setMatrixAt(k, m4);
+    const tint = .3 + .04 * Math.sin(L * 1.3) + .03 * hash(L * 97 + i); col.setRGB(tint * 1.04, tint, tint * .97); wall.setColorAt(k, col);
+  }
+  // the heat: an additive copy of the two top layers, brighter where the torch just passed
+  const glowGeo = bead.clone(); glowGeo.scale(1.12, 1.12, 1.12);
+  const glow = new THREE.InstancedMesh(glowGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), N_PER * 2); scene.add(glow);
+  for (let L = LAY - 2, k = 0; L < LAY; L++) for (let i = 0; i < N_PER; i++, k++) { m4.compose(beadAt(L, i), q, s3.set(1, 1, 1)); glow.setMatrixAt(k, m4); glow.setColorAt(k, col.setRGB(0, 0, 0)); }
+  // the robot: base, turret, shoulder, upper arm, elbow, forearm, wrist, torch
+  const yUp = new THREE.Vector3(0, 1, 0);
+  const cyl = (rt, rb, m) => add(new THREE.CylinderGeometry(rt, rb, 1, 32), m);
+  const between = (o, a, b) => { const d = new THREE.Vector3().subVectors(b, a); o.position.copy(a).addScaledVector(d, .5); o.scale.set(1, d.length(), 1); o.quaternion.setFromUnitVectors(yUp, d.normalize()); };
+  const along = (o, at, axis, len) => { o.position.copy(at); o.scale.set(1, len, 1); o.quaternion.setFromUnitVectors(yUp, axis); };
+  const BASE = new THREE.Vector3(0, -.01, -.5);
+  const base = cyl(.17, .19, dark); base.position.copy(BASE).add(new THREE.Vector3(0, .04, 0)); base.scale.y = .08;
+  const turret = cyl(.11, .13, white);
+  const shoulderHub = cyl(.085, .085, teal), elbowHub = cyl(.065, .065, teal);
+  const upper = cyl(.05, .062, white), fore = cyl(.036, .046, white);
+  const wrist = add(new THREE.SphereGeometry(.048, 24, 16), dark);
+  const neck = cyl(.02, .024, dark), ring = cyl(.03, .03, teal), nozzle = cyl(.008, .019, copper);
+  const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.22, 'rgba(255,214,150,.75)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(flare);
+  const SPARKS = 110, LIFE = DUR / 32;
+  const sparkGeo = new THREE.BufferGeometry(); sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3));
+  scene.add(new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: '#ffc477', size: .011, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+  const TOP = (LAY - 1) * LH + .03;
+  return {
+    resize(w, h) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
+    render(t) {
+      t = ((t % DUR) + DUR) % DUR;
+      const tip = new THREE.Vector3(torchX(t), TOP, 0);
+      // heat of the two top layers
+      for (let L = LAY - 2, k = 0; L < LAY; L++) for (let i = 0; i < N_PER; i++, k++) {
+        const x = lerp(-X, X, (i + .5) / N_PER), age = since(x, t) + (L < LAY - 1 ? 2 * PASS : 0);
+        const h = Math.exp(-age / (L < LAY - 1 ? 2.2 : 1.1)) * (L < LAY - 1 ? .5 : 1);
+        glow.setColorAt(k, col.setRGB(h, .42 * h * h, .1 * h * h * h));
+      }
+      glow.instanceColor.needsUpdate = true;
+      // the arm reaches the torch's wrist: yaw, then a two-link solution in its vertical plane
+      const sh = BASE.clone().add(new THREE.Vector3(0, .42, 0)), wr = tip.clone().add(new THREE.Vector3(0, .2, -.06));
+      const A = .55, B = .5, d = new THREE.Vector3().subVectors(wr, sh), dist = Math.min(d.length(), A + B - 1e-3);
+      const dirH = new THREE.Vector3(d.x, 0, d.z).normalize(), side = new THREE.Vector3().crossVectors(dirH, yUp).normalize();
+      const up = Math.atan2(d.y, Math.hypot(d.x, d.z)) + Math.acos((A * A + dist * dist - B * B) / (2 * A * dist));
+      const el = sh.clone().addScaledVector(dirH, Math.cos(up) * A).add(new THREE.Vector3(0, Math.sin(up) * A, 0));
+      between(turret, BASE.clone().add(new THREE.Vector3(0, .08, 0)), sh.clone().add(new THREE.Vector3(0, -.02, 0)));
+      turret.rotation.y = Math.atan2(d.x, d.z);
+      along(shoulderHub, sh, side, .17); along(elbowHub, el, side, .13);
+      between(upper, sh, el); between(fore, el, wr); wrist.position.copy(wr);
+      const tipTop = tip.clone().add(new THREE.Vector3(0, .07, -.012));
+      between(neck, wr, tipTop); between(ring, wr.clone().lerp(tipTop, .45), wr.clone().lerp(tipTop, .62)); between(nozzle, tipTop, tip.clone().add(new THREE.Vector3(0, .012, 0)));
+      // the arc: light, flare and sparks
+      const fl = 1 + .22 * flicker(t, 0);
+      arc.position.copy(tip).add(new THREE.Vector3(0, .03, .06)); arc.intensity = 2.8 * fl;
+      flare.position.copy(tip).add(new THREE.Vector3(0, .006, .012)); flare.scale.setScalar(.17 * fl);
+      const pos = sparkGeo.attributes.position.array;
+      for (let i = 0; i < SPARKS; i++) {
+        const ph = hash(i) * LIFE, age = (t + ph) % LIFE, born = t - age, gen = Math.floor((t + ph) / LIFE) % 32, s = hash(i * 3.3 + gen * 17.1);
+        const vx = (hash(i + s * 9) - .5) * 1.3, vy = .35 + hash(i * 7 + s) * .8, vz = (hash(i * 5 + s * 3) - .1) * .9, ox = torchX(born);
+        pos[i * 3] = ox + vx * age; pos[i * 3 + 1] = TOP - .01 + vy * age - 4.9 * age * age; pos[i * 3 + 2] = vz * age;
+      }
+      sparkGeo.attributes.position.needsUpdate = true;
+      const az = -.5 + .05 * Math.sin(TAU * t / DUR), rad = 2.45;
+      cam.position.set(Math.sin(az) * rad, 1.02, Math.cos(az) * rad); cam.lookAt(0, .4, -.24);
+      r.render(scene, cam);
+    },
+  };
+}
+
+// ----- the camera over the stage, and the morph between the full window and the twin's panel -----
+let zoom = 1;
+function cam(cx, cy, z) { const w = 1280 / z, h = 720 / z, x0 = clamp(cx - w / 2, 0, 1280 - w), y0 = clamp(cy - h / 2, 0, 720 - h); $('stage').style.transform = `scale(${z}) translate(${-x0}px, ${-y0}px)`; zoom = z; }
+function camPath(t, keys) {
+  if (t <= keys[0][0]) return cam(...keys[0].slice(1));
+  for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const a = keys[i - 1], b = keys[i], e = ease((t - a[0]) / (b[0] - a[0])); return cam(lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e)); }
+  cam(...keys.at(-1).slice(1));
+}
+cam(640, 360, 1);
+const SCR = $('screen'), rect = (id) => $(id).getBoundingClientRect(), S0 = rect('screen'), P4 = rect('p4'), P3 = rect('p3');
+const slot = { x: P4.left - S0.left, y: P4.top - S0.top, w: P4.width, h: P4.height };
+const center = (id) => { const r = rect(id); return [r.left + r.width / 2, r.top + r.height / 2]; };
+const C1 = center('p1'), C2 = center('p2'), C3 = center('p3'), WIDE = [640, 360, 1], Z = 1.5;
+function morph(k) { // 0: the whole screen, 1: the twin's panel
+  const full = { x: 0, y: 0, w: SCR.clientWidth, h: SCR.clientHeight };
+  const b = { x: lerp(full.x, slot.x, k), y: lerp(full.y, slot.y, k), w: lerp(full.w, slot.w, k), h: lerp(full.h, slot.h, k) };
+  Object.assign($('hero').style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', borderRadius: 8 * k + 'px', boxShadow: k > 0 ? `0 0 0 1px rgb(255 255 255 / ${6 * k}%)` : 'none' });
+  // the illustration's label: top right while the robot fills the window (its bottom is out of the frame), then in the panel's corner
+  Object.assign($('hero').querySelector('.label').style, k < .7 ? { top: '8px', bottom: 'auto' } : { top: 'auto', bottom: '8px' });
+  Object.assign($('twinHead').style, { left: slot.x + 10 + 'px', top: slot.y + 8 + 'px', width: slot.w - 20 + 'px', opacity: clamp((k - .7) / .3) });
+  return b;
+}
+
+// ----- the storyboard -----
+function render(t) {
+  $('clock').textContent = `14:02:${String(11 + Math.floor(t)).padStart(2, '0')}`;
+  const u = 100 + t * 1.6; SPIKE = 100 + 5.4 * 1.6;
+  // 0-2.2 the robot; 2.2-3.2 into its panel; 3.8-6.6 sensors; 6.6-9.4 layers; 9.4-12.4 configuration; 13.4-14.5 back to the robot
+  const k = t < 8 ? seg(t, 2.2, 3.2) : 1 - seg(t, 13.4, 14.5);
+  camPath(t, [[3.2, ...WIDE], [3.9, C1[0], C1[1], Z], [6.6, C1[0], C1[1], Z], [7.3, C2[0], C2[1], Z], [9.4, C2[0], C2[1], Z], [10.1, C3[0], C3[1], Z], [12.4, C3[0], C3[1], Z], [13.1, ...WIDE]]);
+  const b = morph(k);
+  cell ??= setupCell($('c3d')); cell.resize(Math.round(b.w), Math.round(b.h)); cell.render(t);
+  chart(g1, p1.w, p1.h, u);
+  const al = seg(t, 5.3, 5.6); Object.assign($('alert').style, { opacity: al, right: '10px', bottom: '28px', transform: `translateY(${(1 - al) * 6}px)` });
+  // the layer viewer never waits for the camera, and takes its time: one layer every 7 s (0.35 s to stack it, 6.65 s
+  // to scan it), the 38th stacked at 9.15 s, while the camera is on it (it is hidden behind the robot at the seam)
+  const LC = 7, n = Math.floor((t - 9.15) / LC), local = t - 9.15 - n * LC;
+  layers(g2, p2.w, p2.h, 38 + n, clamp((local - .35) / (LC - .35)), 1 - seg(local, 0, .35));
+  // a node dragged in, linked, and the schema checked
+  const n0 = 10.4, kn = seg(t, n0, n0 + 1), cool = $('n-cool'), x = lerp(236, 132, kn), y = lerp(190, 108, kn);
+  Object.assign(cool.style, { left: x + 'px', top: y + 'px', opacity: clamp((t - (n0 - .4)) / .3) });
+  drawLinks(seg(t, n0 + 1.1, n0 + 1.9)); $('valid').style.opacity = seg(t, n0 + 2.0, n0 + 2.3);
+  const pc = $('cursor'), show = t > n0 - .5 && t < n0 + 1.35;
+  pc.style.display = show ? 'block' : 'none'; pc.style.left = P3.left + x + 60 + 'px'; pc.style.top = P3.top + y + 12 + 'px';
+}
+window.render = render;
+window.DUR = DUR;
+await document.fonts.ready;
+window.ready = true;
+</script>
+</body>
+</html>

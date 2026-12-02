@@ -3,7 +3,7 @@ title: Obaine
 kind: Subscription platform for athletes
 role: Front-end development
 summary: The front end of a platform where fans fund athletes in exchange for exclusive content.
-coverAlt: The Obaine home in a browser, “Accédez à des expériences uniques” on a purple and pink gradient, and its mobile version on a phone.
+coverAlt: The Obaine home in a browser, “Accédez à des expériences uniques” on a purple and pink gradient, beside the portrait of an athlete who “vous attend”.
 stats:
   - { value: 2 months, label: 'for a complete, working MVP' }
   - { value: 100+, label: customers on the platform }
