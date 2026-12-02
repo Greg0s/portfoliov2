@@ -1,8 +1,9 @@
 /**
  * The cards' video loops (main spec §7.3, journey spec §5.1): each project with `loop: true` has a short muted loop
  * that tours the product, recorded frame by frame and framed like its cover, whose first frame is the cover itself.
- * Only the card in front plays: its video fades in over the cover as soon as it plays, and fades out when the card
- * leaves the front, a dive starts or the tab hides, then rewinds. The video loads nothing before it is needed: the
+ * Only the card in front starts its loop: its video fades in over the cover as soon as it plays. When the card leaves
+ * the front, its loop plays on while it moves away, until it is off a phone's screen or blurred behind on a desktop
+ * (Grégoire, 2 December 2026), then fades out and rewinds; a dive or a hidden tab stops it at once. The video loads nothing before it is needed: the
  * loading-ahead queue (`src/scene/ahead.ts`) warms the loops of the card in front and of its two neighbours, and a
  * card that comes in front before that loads its own. With "reduce motion" or the data saver, the cover stays.
  *
@@ -91,8 +92,11 @@ export async function warmLoops(root: ParentNode, front: number): Promise<void> 
 }
 
 export interface CardLoops {
-  /** The card now in front, or -1 when none is (between cards, during a dive, away from the ring). */
-  front: (index: number) => void;
+  /**
+   * The card now in front, or -1 when none is (between cards, during a dive, away from the ring). A card that left the
+   * front plays on while `keep` says it is still in sight; called on each frame of the ring.
+   */
+  front: (index: number, keep?: (index: number) => boolean) => void;
   /** Stops every loop, for good. */
   stop: () => void;
 }
@@ -102,6 +106,8 @@ export function cardLoops(root: ParentNode): CardLoops {
   const videos = videosOf(root);
   let current = -1;
   let stopped = false;
+  /** The cards that left the front with their loop still playing. */
+  let leaving: number[] = [];
 
   const rest = (video: HTMLVideoElement): void => {
     video.classList.remove('on');
@@ -127,28 +133,49 @@ export function cardLoops(root: ParentNode): CardLoops {
     });
   };
 
+  /** Out of the frame that asked: pause() and the classes may update the style. */
+  const restLater = (indexes: number[]): void => {
+    window.setTimeout(() => {
+      for (const i of indexes) {
+        const video = videos[i];
+        if (video && i !== current && !leaving.includes(i)) rest(video);
+      }
+    }, 0);
+  };
+
   const visibility = (): void => {
-    const video = videos[current];
-    if (!video) return;
-    if (document.hidden) rest(video);
-    else play(current);
+    if (document.hidden) {
+      restLater(leaving.splice(0));
+      const video = videos[current];
+      if (video) rest(video);
+    } else play(current);
   };
   document.addEventListener('visibilitychange', visibility);
 
   return {
-    front(index) {
-      if (index === current || stopped) return;
-      const was = videos[current];
-      current = index;
-      // Out of the frame that asked: media queries, play() and the classes may all update the style.
-      window.setTimeout(() => {
-        if (stopped) return;
-        if (was && current !== videos.indexOf(was)) rest(was);
-        if (current === index) play(index);
-      }, 0);
+    front(index, keep = () => false) {
+      if (stopped) return;
+      if (index !== current) {
+        const was = current;
+        current = index;
+        leaving = leaving.filter((i) => i !== index);
+        // The card that leaves plays on, if it was playing, while it is in sight.
+        if (was >= 0 && videos[was]?.classList.contains('on')) leaving.push(was);
+        else if (was >= 0) restLater([was]);
+        // Out of the frame that asked: media queries, play() and the classes may all update the style.
+        window.setTimeout(() => {
+          if (!stopped && current === index) play(index);
+        }, 0);
+      }
+      const gone = leaving.filter((i) => !keep(i));
+      if (gone.length > 0) {
+        leaving = leaving.filter((i) => !gone.includes(i));
+        restLater(gone);
+      }
     },
     stop() {
       stopped = true;
+      leaving = [];
       document.removeEventListener('visibilitychange', visibility);
       for (const video of videos) {
         if (!video) continue;
