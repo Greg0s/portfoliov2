@@ -1,0 +1,409 @@
+/* Spotify's desktop app (`spotify.ts`). */
+.sp {
+  background: #000;
+  color: #fff;
+  font-family: 'Circular Std', 'Segoe UI', var(--font-body), sans-serif;
+  font-size: 14px;
+}
+
+.sp .win-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 150px 0 16px;
+}
+
+.sp-dots {
+  width: 40px;
+  color: #b3b3b3;
+}
+
+.sp-nav {
+  width: 24px;
+  color: #b3b3b3;
+  font-size: 22px;
+}
+
+.sp-home {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin-left: 190px;
+  border-radius: 50%;
+  background: #1f1f1f;
+  font-size: 22px;
+}
+
+.sp-search {
+  width: 420px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 23px;
+  background: #1f1f1f;
+  color: #b3b3b3;
+  line-height: 46px;
+}
+
+.sp-me {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border: 6px solid #1f1f1f;
+  border-radius: 50%;
+  background: #f573a0;
+  color: #000;
+  font-weight: 700;
+}
+
+.sp-main {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 8px;
+}
+
+.sp-library,
+.sp-view {
+  border-radius: 8px;
+  background: #121212;
+}
+
+.sp-library {
+  flex: none;
+  width: 290px;
+  padding: 8px;
+  overflow: hidden;
+}
+
+.sp-library-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 10px 14px;
+  color: #b3b3b3;
+  font-weight: 700;
+}
+
+.sp-chips span {
+  display: inline-block;
+  margin: 0 0 10px 8px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: #2a2a2a;
+  font-size: 13px;
+}
+
+.sp-list {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.sp-list:hover {
+  background: #1a1a1a;
+}
+
+.sp-list.on {
+  background: #2a2a2a;
+}
+
+.sp-list span:last-child,
+.sp-track span:last-child,
+.sp-now span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sp b {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sp b.green {
+  color: #1ed760;
+}
+
+.sp small {
+  overflow: hidden;
+  color: #b3b3b3;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sp-cover {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+  background-size: cover;
+  background-position: center;
+}
+
+.sp-cover.big {
+  width: 200px;
+  height: 200px;
+  box-shadow: 0 8px 40px rgb(0 0 0 / 50%);
+}
+
+.sp-cover.mid {
+  width: 56px;
+  height: 56px;
+}
+
+.sp-cover.small {
+  width: 40px;
+  height: 40px;
+}
+
+.sp-view {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden auto;
+  background: linear-gradient(var(--tint, #535353) 0, #121212 360px);
+  background-color: #121212;
+  scrollbar-width: none;
+}
+
+.sp-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 60px 24px 24px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 30%));
+}
+
+.sp-head h1 {
+  margin: 8px 0 12px;
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.sp-head p {
+  margin: 0 0 8px;
+  color: #ddd;
+}
+
+.sp-head small {
+  color: #fff;
+}
+
+.sp-meta b {
+  font-weight: 700;
+}
+
+.sp-actions {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 20px 24px;
+  background: rgb(0 0 0 / 15%);
+  color: #b3b3b3;
+  font-size: 26px;
+}
+
+.sp-big-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #1ed760;
+  color: #000;
+  font-size: 20px;
+}
+
+.sp-table {
+  padding: 0 24px 24px;
+}
+
+.sp-row {
+  display: grid;
+  grid-template-columns: 30px 4fr 3fr 60px;
+  align-items: center;
+  gap: 16px;
+  height: 56px;
+  padding: 0 16px;
+  border-radius: 4px;
+  color: #b3b3b3;
+}
+
+.sp-row:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.sp-row-head {
+  height: 36px;
+  margin-bottom: 8px;
+  border-radius: 0;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 10%);
+  font-size: 13px;
+}
+
+.sp-row-head:hover {
+  background: none;
+}
+
+.sp-row span:first-child {
+  text-align: right;
+}
+
+.sp-row span:last-child {
+  text-align: right;
+}
+
+.sp-row.on b,
+.sp-row.on span:first-child {
+  color: #1ed760;
+}
+
+.sp-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sp-track b {
+  color: #fff;
+}
+
+.sp-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.sp-eq b {
+  width: 3px;
+  height: 100%;
+  background: #1ed760;
+  animation: sp-eq 0.8s ease-in-out infinite alternate;
+}
+
+.sp-eq b:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.sp-eq b:nth-child(3) {
+  animation-delay: -0.55s;
+}
+
+@keyframes sp-eq {
+  from {
+    height: 25%;
+  }
+}
+
+.sp-player {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  align-items: center;
+  height: 80px;
+  padding: 0 16px;
+}
+
+.sp-now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sp-liked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #1ed760;
+  color: #000;
+  font-size: 10px;
+}
+
+.sp-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-buttons {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  color: #b3b3b3;
+  font-size: 16px;
+}
+
+.sp-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  font-size: 13px;
+}
+
+.sp-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  color: #b3b3b3;
+  font-size: 12px;
+}
+
+.sp-bar {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: #4d4d4d;
+  overflow: hidden;
+}
+
+.sp-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #fff;
+}
+
+.sp-bar.small {
+  flex: none;
+  width: 90px;
+  margin-left: 8px;
+}
+
+.sp-volume {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 80px;
+  color: #b3b3b3;
+}

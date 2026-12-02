@@ -1,0 +1,170 @@
+/* The blue screen and the restart (`crash.ts`): over the whole screen, taskbar included. */
+.crash {
+  position: absolute;
+  inset: 0;
+  z-index: 200000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  color: #fff;
+  pointer-events: auto;
+  cursor: none;
+  transition: opacity 500ms ease;
+}
+
+.crash.out {
+  opacity: 0;
+}
+
+.crash.bsod {
+  align-items: flex-start;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  padding: 120px 150px 0;
+  background: #0078d7;
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.crash p {
+  margin: 0;
+}
+
+.bsod-face {
+  margin-bottom: 30px;
+  font-size: 150px;
+  line-height: 1;
+}
+
+.crash .bsod-sorry {
+  max-width: 940px;
+  font-size: 28px;
+}
+
+.crash .bsod-percent {
+  margin-top: 34px;
+  font-size: 28px;
+}
+
+.bsod-details {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  max-width: 940px;
+  margin-top: 46px;
+  font-size: 15px;
+}
+
+.bsod-qr {
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+
+.bsod-small {
+  margin-top: 18px !important;
+  font-size: 13px;
+}
+
+.crash.restarting {
+  gap: 26px;
+  background: #0b5ca8;
+}
+
+.restarting-text {
+  font-size: 26px;
+}
+
+.crash.boot {
+  gap: 130px;
+}
+
+.boot-logo {
+  width: 64px;
+  height: 64px;
+  margin-top: 60px;
+  filter: saturate(1.2);
+}
+
+/* Windows's five dots chasing each other around a circle. */
+.boot-spinner {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+
+.boot-spinner i {
+  position: absolute;
+  inset: 0;
+  animation: boot-orbit 4.2s infinite;
+}
+
+.boot-spinner i::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.boot-spinner i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.boot-spinner i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.boot-spinner i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+.boot-spinner i:nth-child(5) {
+  animation-delay: 0.6s;
+}
+
+@keyframes boot-orbit {
+  0% {
+    rotate: 225deg;
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+
+  7% {
+    rotate: 345deg;
+    animation-timing-function: linear;
+  }
+
+  30% {
+    rotate: 455deg;
+    animation-timing-function: ease-in-out;
+  }
+
+  39% {
+    rotate: 690deg;
+    animation-timing-function: linear;
+  }
+
+  70% {
+    rotate: 815deg;
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+
+  75% {
+    rotate: 945deg;
+    animation-timing-function: ease-out;
+  }
+
+  76%,
+  100% {
+    rotate: 945deg;
+    opacity: 0;
+  }
+}

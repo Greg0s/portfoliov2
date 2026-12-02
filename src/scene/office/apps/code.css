@@ -1,0 +1,287 @@
+/* VS Code in its Dark Modern theme (`code.ts`). */
+.vs {
+  background: #1f1f1f;
+  color: #cccccc;
+  font-size: 13px;
+}
+
+.vs .win-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.vs-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  height: 35px;
+  padding-left: 10px;
+  background: #181818;
+  box-shadow: inset 0 -1px 0 #2b2b2b;
+}
+
+.vs-logo {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+}
+
+.vs-command {
+  position: absolute;
+  left: 50%;
+  width: 420px;
+  margin-left: -210px;
+  padding: 4px 0;
+  border-radius: 6px;
+  background: #2a2a2a;
+  box-shadow: inset 0 0 0 1px #3c3c3c;
+  text-align: center;
+  color: #9d9d9d;
+}
+
+.vs-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.vs-activity {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: 48px;
+  padding-top: 14px;
+  background: #181818;
+  box-shadow: inset -1px 0 0 #2b2b2b;
+  color: #868686;
+  font-size: 22px;
+}
+
+.vs-activity i {
+  font-style: normal;
+}
+
+.vs-activity i.on {
+  color: #fff;
+}
+
+.vs-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 250px;
+  background: #181818;
+  box-shadow: inset -1px 0 0 #2b2b2b;
+}
+
+.vs-side-title {
+  display: flex;
+  justify-content: space-between;
+  height: 35px;
+  padding: 0 14px 0 20px;
+  line-height: 35px;
+  font-size: 11px;
+}
+
+.vs-side-root {
+  height: 22px;
+  padding-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.vs-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  white-space: nowrap;
+}
+
+.vs-file.active {
+  background: #37373d;
+  box-shadow: inset 1px 0 0 #0078d4;
+  color: #fff;
+}
+
+.vs-file i,
+.vs-tab i,
+.vs-crumbs i {
+  width: 16px;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+}
+
+.vs-ico-folder {
+  color: #ccc;
+  font-size: 14px !important;
+}
+
+.vs-ico-ts {
+  color: #3178c6;
+}
+
+.vs-ico-json {
+  color: #cbcb41;
+}
+
+.vs-ico-md {
+  color: #519aba;
+}
+
+.vs-ico-astro {
+  color: #ff5d01;
+}
+
+.vs-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vs-tabs {
+  display: flex;
+  flex: none;
+  height: 35px;
+  background: #181818;
+}
+
+.vs-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  box-shadow: inset -1px 0 0 #2b2b2b;
+  color: #9d9d9d;
+}
+
+.vs-tab.active {
+  background: #1f1f1f;
+  box-shadow:
+    inset 0 1px 0 #0078d4,
+    inset -1px 0 0 #2b2b2b;
+  color: #fff;
+}
+
+.vs-tab b {
+  margin-left: 8px;
+  font-weight: 400;
+}
+
+.vs-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding-left: 16px;
+  color: #a9a9a9;
+}
+
+.vs-code {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  font-family: 'Cascadia Code', Consolas, 'DejaVu Sans Mono', ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 19px;
+  scrollbar-width: thin;
+  scrollbar-color: #424242 transparent;
+}
+
+.vs-gutter {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 54px;
+  height: max-content;
+  padding-right: 22px;
+  color: #6e7681;
+}
+
+.vs-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: max-content;
+  margin: 0;
+  font: inherit;
+  white-space: pre;
+}
+
+.vs-line.current {
+  box-shadow: inset 0 0 0 1px #282828;
+}
+
+.vs-comment {
+  color: #6a9955;
+}
+
+.vs-string {
+  color: #ce9178;
+}
+
+.vs-number {
+  color: #b5cea8;
+}
+
+.vs-keyword {
+  color: #569cd6;
+}
+
+.vs-control {
+  color: #c586c0;
+}
+
+.vs-literal {
+  color: #569cd6;
+}
+
+.vs-call {
+  color: #dcdcaa;
+}
+
+.vs-type {
+  color: #4ec9b0;
+}
+
+.vs-const {
+  color: #4fc1ff;
+}
+
+.vs-name {
+  color: #9cdcfe;
+}
+
+.vs-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  height: 22px;
+  padding-right: 120px;
+  background: #007acc;
+  color: #fff;
+  font-size: 12px;
+}
+
+.vs-remote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 22px;
+  background: #16825d;
+}
+
+.vs-status .grow {
+  flex: 1;
+}

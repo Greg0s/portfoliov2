@@ -116,6 +116,102 @@ test.describe('on desktop', () => {
     expect(errors).toEqual([]);
   });
 
+  test('every icon of the taskbar opens its app, loaded only once it is wanted', async ({ page }) => {
+    const errors = trackErrors(page);
+    const chunks: string[] = [];
+    page.on('request', (request) => {
+      const match = /\/(terminal|explorer|notion|spotify)\.[\w-]+\.js$/.exec(request.url());
+      if (match?.[1]) chunks.push(match[1]);
+    });
+    await openOffice(page);
+    const desktop = page.locator('.office-screen .desktop');
+    await expect(desktop).toHaveAttribute('data-screen-live', '');
+    expect(chunks).toEqual([]);
+
+    for (const app of [
+      'explorer',
+      'code',
+      'figma',
+      'blender',
+      'spotify',
+      'lightroom',
+      'notion',
+      'terminal',
+      'discord',
+    ]) {
+      await desktop.locator(`[data-app="${app}"]`).dispatchEvent('click');
+      await expect(desktop).toHaveAttribute('data-open', app);
+      await expect(desktop.locator(`[data-app="${app}"]`)).toHaveAttribute('data-front', '');
+    }
+    expect(chunks).toEqual(expect.arrayContaining(['explorer', 'spotify', 'notion', 'terminal']));
+    // Several windows at once: the one in front goes back to the taskbar on its icon's click, another comes forward.
+    await desktop.locator('[data-app="discord"]').dispatchEvent('click');
+    await expect(desktop.locator('[data-win="discord"]')).not.toHaveAttribute('data-shown');
+    await expect(desktop.locator('[data-app="discord"]')).toHaveAttribute('data-running', '');
+    await desktop.locator('[data-app="notion"]').dispatchEvent('click');
+    await expect(desktop).toHaveAttribute('data-open', 'notion');
+    // The close button closes the app: no more line under its icon.
+    await desktop.locator('[data-win="notion"] [data-window="close"]').dispatchEvent('click');
+    await expect(desktop.locator('[data-app="notion"]')).not.toHaveAttribute('data-running');
+    // The Explorer opens a picture in Photos.
+    await desktop.locator('[data-app="explorer"]').dispatchEvent('click');
+    await desktop.locator('[data-ex-folder="frame"]').dispatchEvent('click');
+    await desktop.locator('[data-ex-photo="2"]').dispatchEvent('click');
+    await expect(desktop).toHaveAttribute('data-open', 'photos');
+    await expect(desktop.locator('[data-ph-image]')).toHaveJSProperty('complete', true);
+
+    // A hover of the contact's links takes over, then the screen goes back to the bare desktop.
+    await page.locator('a[data-screen-page="GitHub"]').hover();
+    await expect(desktop).toHaveAttribute('data-open', 'firefox');
+    await page.mouse.move(700, 860);
+    await expect(desktop).toHaveAttribute('data-open', '');
+    await expect(desktop.locator('[data-app="spotify"]')).toHaveAttribute('data-running', '');
+    expect(errors).toEqual([]);
+  });
+
+  test('rm -rf /* in the terminal: the blue screen, then the PC restarts on another wallpaper', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openOffice(page);
+    const desktop = page.locator('.office-screen .desktop');
+    await desktop.locator('[data-app="spotify"]').dispatchEvent('click');
+    await desktop.locator('[data-app="terminal"]').dispatchEvent('click');
+    await expect(desktop.locator('[data-term-input]')).toBeFocused();
+    const before = await desktop.locator('.wallpaper').getAttribute('src');
+    const scrolled = await page.evaluate(() => window.scrollY);
+    // The keys stay in the terminal: the page does not move.
+    await page.keyboard.type('ls');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    await expect(desktop.locator('.term-lines')).toContainText('README.md');
+    await page.keyboard.type('rm -rf /*');
+    await page.keyboard.press('Enter');
+    await expect(desktop.locator('.crash.bsod')).toBeVisible();
+    await expect(desktop.locator('.crash')).toHaveCount(0, { timeout: 20_000 });
+    expect(await desktop.locator('.wallpaper').getAttribute('src')).not.toBe(before);
+    await expect(desktop).toHaveAttribute('data-open', '');
+    await expect(desktop.locator('[data-app="spotify"]')).not.toHaveAttribute('data-running');
+    expect(errors).toEqual([]);
+  });
+
+  test('with every app open at once, Windows gives up and restarts', async ({ page }) => {
+    await openOffice(page);
+    const desktop = page.locator('.office-screen .desktop');
+    const before = await desktop.locator('.wallpaper').getAttribute('src');
+    for (const app of ['mail', 'explorer', 'code', 'figma', 'blender', 'spotify', 'lightroom', 'notion', 'terminal']) {
+      await desktop.locator(`[data-app="${app}"]`).dispatchEvent('click');
+      await expect(desktop).toHaveAttribute('data-open', app);
+    }
+    await expect(desktop).not.toHaveAttribute('data-frozen');
+    await desktop.locator('[data-app="discord"]').dispatchEvent('click');
+    await expect(desktop).toHaveAttribute('data-frozen', '');
+    await expect(desktop.locator('.crash.bsod')).toBeVisible();
+    await expect(desktop.locator('.crash')).toHaveCount(0, { timeout: 20_000 });
+    expect(await desktop.locator('.wallpaper').getAttribute('src')).not.toBe(before);
+    await expect(desktop).toHaveAttribute('data-open', '');
+  });
+
   test('emptying the Recycle Bin goes dark, draws again, then owns up that nothing happened', async ({ page }) => {
     // Umami's stand-in: the bin's opening and its emptying are counted (src/motion/analytics.ts).
     await page.addInitScript(() => {

@@ -1,0 +1,163 @@
+/* Notion, light (`notion.ts`). */
+.no {
+  background: #fff;
+  color: #37352f;
+  font-family:
+    ui-sans-serif,
+    -apple-system,
+    'Segoe UI',
+    var(--font-body),
+    sans-serif;
+  font-size: 14px;
+}
+
+.no .win-body {
+  display: flex;
+}
+
+.no-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  width: 240px;
+  padding: 8px 8px 0;
+  background: #f8f8f7;
+  box-shadow: inset -1px 0 0 #ececeb;
+  color: #5f5e5b;
+}
+
+.no-workspace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin-bottom: 6px;
+  padding: 0 6px;
+  color: #37352f;
+  font-weight: 600;
+}
+
+.no-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: #e3e2de;
+  font-size: 12px;
+}
+
+.no-chevron {
+  opacity: 0.5;
+}
+
+.no-side-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+.no-side-item i {
+  width: 20px;
+  font-style: normal;
+  text-align: center;
+}
+
+.no-side-item:hover,
+.no-side-item.on {
+  background: rgb(0 0 0 / 5%);
+}
+
+.no-side-item.on {
+  color: #37352f;
+  font-weight: 500;
+}
+
+.no-side-label {
+  margin: 18px 0 4px;
+  padding: 0 8px;
+  color: #91918e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.no-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.no-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 44px;
+  padding: 0 150px 0 14px;
+}
+
+.no-crumbs {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.no-edited {
+  color: #a5a29c;
+  font-size: 13px;
+}
+
+.no-share {
+  font-size: 13px;
+}
+
+.no-page-body {
+  padding: 70px 96px 0;
+}
+
+.no-icon {
+  font-size: 72px;
+  line-height: 1;
+}
+
+.no-title {
+  margin: 18px 0 20px;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+/* Links to pages, as Notion draws them: the page's emoji, its name underlined in light grey. */
+.no-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.no-link span {
+  border-bottom: 1px solid rgb(55 53 47 / 25%);
+}
+
+.no-link:hover {
+  background: rgb(0 0 0 / 4%);
+}
+
+.no-link i {
+  font-style: normal;
+}
+
+.no-empty {
+  margin: 0;
+  color: #a5a29c;
+  font-size: 16px;
+}

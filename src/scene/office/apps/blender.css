@@ -1,0 +1,348 @@
+/* Blender's Layout workspace, in its default theme (`blender.ts`). */
+.bl {
+  background: #161616;
+  color: #e6e6e6;
+  font-size: 12px;
+}
+
+.bl .win-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.bl-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 28px;
+  padding-left: 8px;
+  background: #232323;
+}
+
+.bl-logo {
+  width: 16px;
+  height: 16px;
+}
+
+.bl-workspaces {
+  display: flex;
+  gap: 2px;
+  margin-left: 14px;
+}
+
+.bl-workspaces span {
+  padding: 4px 9px;
+  border-radius: 4px 4px 0 0;
+  color: #b0b0b0;
+}
+
+.bl-workspaces .on {
+  background: #303030;
+  color: #fff;
+}
+
+.bl-scene {
+  margin-left: auto;
+  padding-right: 150px;
+  color: #c8c8c8;
+}
+
+.bl-main {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-height: 0;
+  padding: 2px;
+}
+
+.bl-left {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bl-viewport-head,
+.bl-timeline-head,
+.bl-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 4px 4px 0 0;
+  background: #303030;
+  color: #d8d8d8;
+}
+
+.bl-mode {
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: #282828;
+}
+
+.bl-grow {
+  flex: 1;
+}
+
+.bl-shading b {
+  color: #4772b3;
+}
+
+.bl-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 45% 50%, #10141c, #06080b 75%);
+}
+
+.bl-viewport img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 112%;
+  translate: -55% -50%;
+  mask-image: radial-gradient(closest-side, #000 72%, transparent);
+}
+
+.bl-tools {
+  position: absolute;
+  left: 6px;
+  top: 40px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 4px;
+  background: rgb(40 40 40 / 90%);
+}
+
+.bl-tools i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 3px;
+  font-style: normal;
+}
+
+.bl-tools i.on {
+  background: #4772b3;
+}
+
+.bl-overlay {
+  position: absolute;
+  left: 48px;
+  top: 8px;
+  color: #ddd;
+  line-height: 1.5;
+  text-shadow: 0 1px 2px #000;
+}
+
+.bl-gizmo {
+  position: absolute;
+  right: 24px;
+  top: 16px;
+  width: 80px;
+  height: 80px;
+}
+
+.bl-gizmo i {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #000;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.bl-gizmo .x {
+  left: 58px;
+  top: 40px;
+  background: #ff3352;
+}
+
+.bl-gizmo .y {
+  left: 42px;
+  top: 10px;
+  background: #8bdc00;
+}
+
+.bl-gizmo .z {
+  left: 24px;
+  top: 0;
+  background: #2890ff;
+}
+
+.bl-timeline {
+  flex: none;
+  height: 92px;
+  background: #282828;
+}
+
+.bl-ruler {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  height: 22px;
+  padding: 0 14px;
+  background: #1d1d1d;
+  color: #9a9a9a;
+  line-height: 22px;
+}
+
+.bl-playhead {
+  position: absolute;
+  left: 10px;
+  top: 2px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #4772b3;
+  color: #fff;
+  font-style: normal;
+  line-height: 16px;
+}
+
+.bl-right {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 300px;
+}
+
+.bl-outliner {
+  height: 230px;
+  background: #282828;
+}
+
+.bl-object {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding-left: 40px;
+}
+
+.bl-object:nth-child(odd) {
+  background: #2b2b2b;
+}
+
+.bl-object i {
+  width: 14px;
+  color: #e09a55;
+  font-style: normal;
+}
+
+.bl-object span {
+  margin-left: auto;
+  padding-right: 10px;
+  opacity: 0.6;
+}
+
+.bl-object.root {
+  padding-left: 8px;
+}
+
+.bl-object.coll {
+  padding-left: 24px;
+}
+
+.bl-object.on {
+  background: #334d80;
+  color: #fff;
+}
+
+.bl-properties {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: #303030;
+}
+
+.bl-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 2px;
+  background: #1d1d1d;
+}
+
+.bl-tabs i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-style: normal;
+  filter: grayscale(0.6);
+}
+
+.bl-tabs i.on {
+  background: #303030;
+  filter: none;
+}
+
+.bl-props {
+  flex: 1;
+  padding: 6px 8px;
+}
+
+.bl-prop-name {
+  padding: 4px 6px;
+  border-radius: 3px;
+  background: #1d1d1d;
+}
+
+.bl-panel {
+  margin-top: 6px;
+  padding: 5px 6px;
+  border-radius: 3px;
+  background: #3d3d3d;
+}
+
+.bl-fields {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 2px 6px;
+  padding: 6px 0;
+}
+
+.bl-field-label {
+  grid-row: span 3;
+  padding-top: 3px;
+  text-align: right;
+  color: #c8c8c8;
+}
+
+.bl-field {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: #545454;
+}
+
+.bl-field span {
+  color: #bbb;
+}
+
+.bl-status {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  color: #b0b0b0;
+  font-size: 11px;
+}
