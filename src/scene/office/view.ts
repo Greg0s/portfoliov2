@@ -462,23 +462,31 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const onUse = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse' || !leanOn) return;
     clearTimeout(lean.timer);
+    lean.timer = 0;
     leanTo(leanNeeded());
   };
-  const onScreenEnter = (): void => {
-    clearTimeout(lean.timer);
-  };
-  const onScreenLeave = (): void => {
-    clearTimeout(lean.timer);
+  // Whether the mouse is on the screen is told by its own moves, not by the screen's enter and leave: those also fire
+  // when the screen slides under a mouse at rest, the lean itself moving it.
+  const awayFor = (): void => {
+    if (lean.to === 0 || lean.timer) return;
     lean.timer = window.setTimeout(() => {
+      lean.timer = 0;
       leanTo(0);
     }, LEAN_BACK_DELAY);
+  };
+  const onScreenMove = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse' || lean.to === 0) return;
+    if (event.target instanceof Node && desktop?.element.contains(event.target)) {
+      clearTimeout(lean.timer);
+      lean.timer = 0;
+    } else awayFor();
   };
   let leanOn = false;
   const contactSection = section.closest<HTMLElement>('.contact');
   if (desktop && !mob && !options.still) {
     desktop.element.addEventListener('pointerdown', onUse);
-    desktop.element.addEventListener('pointerenter', onScreenEnter);
-    desktop.element.addEventListener('pointerleave', onScreenLeave);
+    window.addEventListener('pointermove', onScreenMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', awayFor);
   }
 
   // ---- Fitting the frame to the section.
@@ -582,6 +590,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       leanOn = atRest;
       if (!atRest) {
         clearTimeout(lean.timer);
+        lean.timer = 0;
         leanTo(0);
       }
       desktop?.setLive(atRest);
@@ -656,6 +665,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       });
       clearTimeout(lean.timer);
       contactSection?.style.removeProperty('--office-lean');
+      window.removeEventListener('pointermove', onScreenMove);
+      document.documentElement.removeEventListener('pointerleave', awayFor);
       window.removeEventListener('pointermove', onMove);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       desktop?.dispose();
