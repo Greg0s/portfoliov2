@@ -24,7 +24,7 @@ import type { Moment } from '../time';
  * `LEAN_MS`, and `LEAN_BACK_DELAY` ms after the mouse has left the screen the head comes back. The lean is in the head's
  * units (the mouse leans it from −1 to 1; the desk slides `par.desk` px for each), at most `LEAN_MAX`.
  */
-const LEAN_MARGIN = 24;
+const LEAN_MARGIN = 72;
 const LEAN_MAX = 22;
 const LEAN_MS = 700;
 const LEAN_BACK_DELAY = 1200;
