@@ -3,7 +3,7 @@
  * « Coool » opens first, on Luude's Big City Life, paused at 1:09 as on his screenshot of 3 December 2026. The two playlists show their first twenty tracks of the real
  * ones (`count` is the whole playlist's); the others are only in the library. « Coool » has its own cover, cropped from
  * his screenshot, and his other playlists theirs, his own photos (his screenshots and word of 3 December 2026); the
- * tracks' covers are gradients of two colours, the albums' pictures not being ours to copy.
+ * tracks' covers are gradients of two colours, but for the three first of « Coool »: covers he made himself.
  */
 
 export interface Track {
@@ -13,6 +13,8 @@ export interface Track {
   duration: string;
   /** The album, when it isn't the single of the same name. */
   album?: string;
+  /** Its cover, `public/images/screen/spotify/track-<cover>.webp`, otherwise a gradient. */
+  cover?: string;
 }
 
 export interface Playlist {
@@ -80,9 +82,9 @@ export const PLAYLISTS: Playlist[] = [
       '2025-07-19',
     ],
     tracks: [
-      { title: 'Clouds', artist: 'BUNT., Nate Traveller', duration: '2:39' },
-      { title: 'Sunglasses', artist: 'Imanbek, Baby B3ns', duration: '2:29' },
-      { title: 'Big City Life', artist: 'Luude, Mattafix', duration: '2:27' },
+      { title: 'Clouds', artist: 'BUNT., Nate Traveller', duration: '2:39', cover: 'clouds' },
+      { title: 'Sunglasses', artist: 'Imanbek, Baby B3ns', duration: '2:29', cover: 'sunglasses' },
+      { title: 'Big City Life', artist: 'Luude, Mattafix', duration: '2:27', cover: 'big-city-life' },
       { title: 'Baby Girl', artist: 'Disco Lines', duration: '1:51' },
       { title: 'High You Are (Branchez Remix)', artist: 'What So Not, Branchez', duration: '3:33' },
       { title: 'All Nighter', artist: 'Tiësto', duration: '2:14' },

@@ -138,6 +138,11 @@ export const mount: MountApp = (context) => {
     playlist.image ? `background-image: url('${context.asset(playlist.image)}')` : gradient(playlist.colors);
   const nameOf = (playlist: Playlist): string =>
     context.locale === 'en' && playlist.english ? playlist.english : playlist.name;
+  /** A track's own cover when we have it (covers Grégoire made himself, 3 December 2026), otherwise its gradient. */
+  const coverOf = (track: Track): string =>
+    track.cover
+      ? `background-image: url('${context.asset(`images/screen/spotify/track-${track.cover}.webp`)}')`
+      : trackCover(track);
   /** The library's order: the pinned playlists first. */
   const order = PLAYLISTS.map((_, index) => index).sort(
     (a, b) => Number(Boolean(PLAYLISTS[b]?.pinned)) - Number(Boolean(PLAYLISTS[a]?.pinned)),
@@ -232,7 +237,7 @@ export const mount: MountApp = (context) => {
             return `
           <div class="sp-row${index === playing && open === playingList ? ' on' : ''}" data-sp-track="${String(index)}">
             <span>${index === playing && open === playingList && isPlaying ? '<i class="sp-eq"><b></b><b></b><b></b></i>' : String(index + 1)}</span>
-            <span class="sp-track"><span class="sp-cover small" style="${trackCover(track)}"></span><span><b>${escape(track.title)}</b><small><i class="sp-mv">${icon(ICONS.video)}</i>${escape(track.artist)}</small></span></span>
+            <span class="sp-track"><span class="sp-cover small" style="${coverOf(track)}"></span><span><b>${escape(track.title)}</b><small><i class="sp-mv">${icon(ICONS.video)}</i>${escape(track.artist)}</small></span></span>
             <span class="sp-album">${escape(track.album ?? track.title)}</span>
             <span>${added ? day(added, context.locale) : ''}</span>
             <span>${track.duration}</span>
@@ -246,7 +251,7 @@ export const mount: MountApp = (context) => {
     const playlist = PLAYLISTS[playingList];
     if (!track || !playlist) return;
     if (now)
-      now.innerHTML = `<span class="sp-cover mid" style="${trackCover(track)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span><span class="sp-liked">✓</span>`;
+      now.innerHTML = `<span class="sp-cover mid" style="${coverOf(track)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span><span class="sp-liked">✓</span>`;
     if (play) play.textContent = isPlaying ? '❚❚' : '▶';
     const total = seconds(track.duration);
     if (atNode) atNode.textContent = clock(at);
@@ -261,7 +266,7 @@ export const mount: MountApp = (context) => {
     const artist = track.artist.split(',')[0] ?? track.artist;
     side.innerHTML = `
       <b class="sp-side-list">${escape(nameOf(playlist))}</b>
-      <span class="sp-side-cover" style="${trackCover(track)}"><i>${escape(track.title)}</i></span>
+      <span class="sp-side-cover" style="${coverOf(track)}">${track.cover ? '' : `<i>${escape(track.title)}</i>`}</span>
       <span class="sp-pill">${icon(ICONS.video)}${text.video}</span>
       <div class="sp-side-title"><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span><span class="sp-liked">✓</span></div>
       <div class="sp-artist" style="${trackCover({ ...track, title: artist })}">

@@ -10,8 +10,10 @@ import type { MountApp } from './types';
 export const mount: MountApp = (context) => {
   const { element, body } = frame({
     name: 'blender',
-    // The screenshot's own proportions, 1919 × 1010 below its title bar, at the screen's full width.
-    rect: [0, 0, 1280, 702],
+    // Maximized, the whole screen (Grégoire's note of 3 December 2026): his screenshot below its title bar, narrowed by
+    // 133 of its 1919 px where nothing is drawn (empty strips of the viewport, the header and the menu bar) to the
+    // window's proportions, rather than stretched.
+    rect: [0, 0, 1280, 752],
     theme: 'dark',
     bar: 28,
     className: 'bl',

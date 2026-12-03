@@ -270,10 +270,22 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 18px;
   padding: 0 16px 20px;
-  overflow: hidden;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #1a1b1e transparent;
+}
+
+/* A short channel sits at the bottom, a long one scrolls. */
+.dc-welcome {
+  margin-top: auto;
+}
+
+.dc-photo {
+  display: block;
+  margin-top: 6px;
+  border-radius: 8px;
 }
 
 .dc-welcome h2 {
@@ -295,6 +307,7 @@
 }
 
 .dc-message {
+  flex: none;
   display: flex;
   gap: 16px;
 }

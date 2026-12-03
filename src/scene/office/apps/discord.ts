@@ -1,6 +1,7 @@
 /**
  * Discord (office spec §6, « Les logiciels », Grégoire's ask of 2 December 2026): its small loading window first, then the app, on the
- * servers MMI and IMAC. A click on a server opens it, on a channel its messages. The messages are made up.
+ * servers MMI and IMAC, open on IMAC's #pet-pics. A click on a server opens it, on a channel its messages, the latest at the
+ * bottom. The messages are made up; the pets' photos are the ones Grégoire chose.
  */
 import './discord.css';
 import { escape, frame } from './frame';
@@ -30,7 +31,62 @@ interface Message {
   color: string;
   time: string;
   lines: string[];
+  /** The author's picture, otherwise their initial on their colour. */
+  avatar?: string;
+  /** A photo posted: its path, width and height. */
+  image?: [string, number, number];
 }
+
+/** #pet-pics, open first (Grégoire's ask of 3 December 2026): pets' photos he chose, some as the authors' pictures. */
+const PETS: Message[] = [
+  {
+    author: 'pixel_pingouin',
+    color: '#f0b232',
+    avatar: 'avatar-tabby',
+    time: '08:41',
+    lines: ['il a trouvé son verre préféré 🍷'],
+    image: ['cat-glass', 400, 232],
+  },
+  {
+    author: 'shader_enjoyer',
+    color: '#23a55a',
+    avatar: 'avatar-peeking-cat',
+    time: '08:57',
+    lines: ['le mien fait pareil mais à l’envers'],
+    image: ['bird-glass', 300, 300],
+  },
+  {
+    author: 'kiwi',
+    color: '#eb459e',
+    avatar: 'avatar-frog-dog',
+    time: '09:20',
+    lines: ['l’un des deux a abandonné la balade'],
+    image: ['bulldogs', 320, 320],
+  },
+  {
+    author: 'tom_motion',
+    color: '#f47b67',
+    avatar: 'avatar-orange-cat',
+    time: '09:34',
+    lines: ['il a neigé cette nuit 🦔'],
+    image: ['hedgedog', 300, 383],
+  },
+  {
+    author: 'margaux.ui',
+    color: '#00a8fc',
+    avatar: 'avatar-kitten',
+    time: '10:02',
+    lines: ['trouvé en sortant du métro 🥹'],
+    image: ['cat-hole', 300, 292],
+  },
+  {
+    author: 'greg',
+    color: '#5865f2',
+    time: '10:15',
+    lines: ['moi quand le rendu Blender finit enfin'],
+    image: ['cat-surprised', 280, 350],
+  },
+];
 
 interface Server {
   name: string;
@@ -49,9 +105,10 @@ const SERVERS: Server[] = [
     short: 'IMAC',
     color: '#e8590c',
     icon: 'images/screen/discord-imac.webp',
-    channels: ['annonces', 'général', 'projets', 'entraide-code', 'memes'],
+    channels: ['annonces', 'général', 'projets', 'entraide-code', 'memes', 'pet-pics'],
     voice: ['Général', 'Projet tutoré'],
     messages: {
+      'pet-pics': PETS,
       général: [
         {
           author: 'pixel_pingouin',
@@ -147,6 +204,12 @@ const SERVERS: Server[] = [
   },
 ];
 
+/** A photo at Discord's size in a channel, at most 400 × 220, set before it loads so the channel opens at its end. */
+const photoSize = (width: number, height: number): string => {
+  const scale = Math.min(1, 400 / width, 220 / height);
+  return `width="${String(Math.round(width * scale))}" height="${String(Math.round(height * scale))}"`;
+};
+
 export const mount: MountApp = (context) => {
   const text = TEXT[context.locale];
   const servers = SERVERS;
@@ -164,7 +227,7 @@ export const mount: MountApp = (context) => {
       <span data-dc-status>${text.updates}</span>
     </div>`;
   let server = 0;
-  let channel = 'général';
+  let channel = 'pet-pics';
   const timers: number[] = [];
 
   const draw = (): void => {
@@ -201,15 +264,20 @@ export const mount: MountApp = (context) => {
         </aside>
         <section class="dc-chat">
           <div class="dc-chat-head"><i>#</i>${escape(channel)}</div>
-          <div class="dc-messages">
+          <div class="dc-messages" data-dc-messages>
             <div class="dc-welcome"><span class="dc-big">#</span><h2>${text.welcome(`#${escape(channel)}`)}</h2></div>
             ${messages
               .map(
                 (message) => `
               <div class="dc-message">
-                <span class="dc-avatar big" style="background:${message.color}">${escape(message.author.charAt(0).toUpperCase())}</span>
+                ${
+                  message.avatar
+                    ? `<span class="dc-avatar big" style="background:center/cover url('${context.asset(`images/screen/discord/${message.avatar}.webp`)}')"></span>`
+                    : `<span class="dc-avatar big" style="background:${message.color}">${escape(message.author.charAt(0).toUpperCase())}</span>`
+                }
                 <div><b style="color:${message.color}">${escape(message.author)}</b><small>${text.today} ${message.time}</small>
-                ${message.lines.map((line) => `<p>${escape(line)}</p>`).join('')}</div>
+                ${message.lines.map((line) => `<p>${escape(line)}</p>`).join('')}
+                ${message.image ? `<img class="dc-photo" src="${context.asset(`images/screen/discord/${message.image[0]}.webp`)}" ${photoSize(message.image[1], message.image[2])} alt="" decoding="async" />` : ''}</div>
               </div>`,
               )
               .join('')}
@@ -217,6 +285,9 @@ export const mount: MountApp = (context) => {
           <div class="dc-input">⊕&nbsp;&nbsp;&nbsp;${escape(text.write(channel))}<span>🎁 GIF 😊</span></div>
         </section>
       </div>`;
+    // The latest messages in view, as Discord opens a channel; the wheel scrolls back up.
+    const list = body.querySelector<HTMLElement>('[data-dc-messages]');
+    if (list) list.scrollTop = list.scrollHeight;
   };
 
   // The loading window, then the app at its own size.
