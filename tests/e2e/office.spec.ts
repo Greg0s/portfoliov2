@@ -118,6 +118,37 @@ test.describe('on desktop', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a click on the screen leans the head toward it, and the head comes back once the mouse has left', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await openOffice(page);
+    const contact = page.locator('.contact');
+    const lean = (): Promise<number> =>
+      contact.evaluate((node) => parseFloat(getComputedStyle(node).getPropertyValue('--office-lean') || '0'));
+    const icon = page.locator('.office-screen [data-app="spotify"]');
+    // Over the screen, the head follows the mouse only: nothing leans before a click.
+    const box = await icon.boundingBox();
+    if (!box) throw new Error('no icon');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(800);
+    expect(await lean()).toBe(0);
+    const at = await icon.boundingBox();
+    if (!at) throw new Error('no icon');
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    // The screen is cropped on the right at 1440 × 900: the head leans, and the contact's text slides as far.
+    await expect.poll(lean).toBeGreaterThan(0);
+    await page.waitForTimeout(900);
+    const leaned = await lean();
+    expect(leaned).toBeGreaterThan(20);
+    // The mouse leaves the screen: the head comes back to face the window.
+    await page.mouse.move(200, 450);
+    await page.waitForTimeout(600);
+    expect(await lean()).toBe(leaned);
+    await expect.poll(lean, { timeout: 4000 }).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
   test('every icon of the taskbar opens its app, loaded only once it is wanted', async ({ page }) => {
     const errors = trackErrors(page);
     const chunks: string[] = [];

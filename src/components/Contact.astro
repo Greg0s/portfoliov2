@@ -78,7 +78,8 @@ const links = [
     align-items: center;
     width: 560px;
     text-align: center;
-    translate: -50% 0;
+    /* While the screen is used, the office leans toward it and the text slides as far (`src/scene/office/view.ts`). */
+    translate: calc(-50% - var(--office-lean, 0px)) 0;
     pointer-events: none;
   }
 

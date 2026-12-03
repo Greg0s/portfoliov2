@@ -34,7 +34,7 @@ import {
 import { FADE_PLANES, layerFade, type ArrivalState } from './arrival';
 import { loadContactShadows } from './contact';
 import { breathe, DEG, endStep, isMesh, LAYERS, startStep } from './common';
-import { anchorsOf, placement, type Anchors, type Placement } from './corners';
+import { anchorsOf, placement, type Anchors, type Placement, type Quad } from './corners';
 import type { Fit, FrameSpec } from './frame';
 import { FRAMINGS, makeCamera, type Framing } from './framings';
 import { createOffice, type Office } from './office';
@@ -68,6 +68,13 @@ export interface OfficeScene {
   element: HTMLElement;
   /** Where things land in the frame at rest (for the HTML laid over the scene). */
   rest: Placement;
+  /**
+   * How far its picture reaches beyond the frame's sides, in frame px: the layers' margin, which bounds how far the head
+   * may lean (the live scene draws whatever the camera sees).
+   */
+  bleed: number;
+  /** Where the screen's corners land at rest with the head leaning as `head` says, in frame px (nothing is drawn). */
+  screenAt(head: Head): Quad;
   /** Draws a frame; returns where the screen and the pictures land now, in frame px, and how visible they are. */
   draw(state: ArrivalState, head: Head): Drawn;
   resize(width: number, height: number, fit: Fit): void;
@@ -371,9 +378,31 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
     );
   };
 
+  /** Puts `camera` where the room's camera is, `camZ` along the arrival's path, the head leaning as `head` says. */
+  const seat = (camera: PerspectiveCamera, camZ: number, head: Head): void => {
+    const wallDepth = 1.2;
+    const turnX = (head.x * frame.par.far[0]) / f;
+    const turnY = (head.y * frame.par.far[1]) / f;
+    const moveX = (head.x * (frame.par.room[0] - frame.par.far[0]) * wallDepth) / f;
+    const moveY = (head.y * (frame.par.room[1] - frame.par.far[1]) * wallDepth) / f;
+    camera.position
+      .copy(rest.position)
+      .addScaledVector(axisRay, -camZ)
+      .addScaledVector(right, moveX)
+      .addScaledVector(up, -moveY);
+    camera.rotation.set(spec.pitch * DEG - turnY, spec.yaw * DEG - turnX, 0);
+    camera.updateMatrixWorld();
+  };
+  const probe = rest.clone();
+
   return {
     element: canvas,
     rest: restPlacement,
+    bleed: Infinity,
+    screenAt(head) {
+      seat(probe, 0, head);
+      return placement(anchors, probe, frame.w, frame.h).screen;
+    },
     draw(state, head) {
       // The town: seated, shifted by the tilt and the head, zoomed from 1.6× about the sun (or the axis on phones).
       const s = 4.67 / (state.camZ + 4.67);
@@ -387,18 +416,7 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
       );
       // The room and the desk: the camera backs along the axis to the seat, and follows the head: it turns as much
       // as the far sky slides, and moves as much as the room's wall slides more.
-      const wallDepth = 1.2;
-      const turnX = (head.x * frame.par.far[0]) / f;
-      const turnY = (head.y * frame.par.far[1]) / f;
-      const moveX = (head.x * (frame.par.room[0] - frame.par.far[0]) * wallDepth) / f;
-      const moveY = (head.y * (frame.par.room[1] - frame.par.far[1]) * wallDepth) / f;
-      roomFull.position
-        .copy(rest.position)
-        .addScaledVector(axisRay, -state.camZ)
-        .addScaledVector(right, moveX)
-        .addScaledVector(up, -moveY);
-      roomFull.rotation.set(spec.pitch * DEG - turnY, spec.yaw * DEG - turnX, 0);
-      roomFull.updateMatrixWorld();
+      seat(roomFull, state.camZ, head);
       roomCamera.position.copy(roomFull.position);
       roomCamera.quaternion.copy(roomFull.quaternion);
       roomCamera.updateMatrixWorld();

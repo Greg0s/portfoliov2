@@ -204,7 +204,10 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
 
   return {
     element: root,
+    bleed: mx,
     rest,
+    screenAt: (head) =>
+      rest.screen.map(([x, y]) => [x - head.x * frame.par.desk[0], y - head.y * frame.par.desk[1]]) as unknown as Quad,
     draw(state: ArrivalState, head: Head): Drawn {
       const s = 4.67 / (state.camZ + 4.67);
       const par = frame.par;
