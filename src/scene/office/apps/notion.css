@@ -1,7 +1,7 @@
-/* Notion, light (`notion.ts`). */
+/* Notion, dark like every app of the screen (`notion.ts`, Grégoire's note of 3 December 2026). */
 .no {
-  background: #fff;
-  color: #37352f;
+  background: #191919;
+  color: #d4d4d4;
   font-family:
     ui-sans-serif,
     -apple-system,
@@ -22,9 +22,9 @@
   gap: 1px;
   width: 240px;
   padding: 8px 8px 0;
-  background: #f8f8f7;
-  box-shadow: inset -1px 0 0 #ececeb;
-  color: #5f5e5b;
+  background: #202020;
+  box-shadow: inset -1px 0 0 #2f2f2f;
+  color: #9b9b9b;
 }
 
 .no-workspace {
@@ -34,7 +34,7 @@
   height: 36px;
   margin-bottom: 6px;
   padding: 0 6px;
-  color: #37352f;
+  color: #d4d4d4;
   font-weight: 600;
 }
 
@@ -45,7 +45,7 @@
   width: 22px;
   height: 22px;
   border-radius: 4px;
-  background: #e3e2de;
+  background: #3a3a3a;
   font-size: 12px;
 }
 
@@ -70,18 +70,18 @@
 
 .no-side-item:hover,
 .no-side-item.on {
-  background: rgb(0 0 0 / 5%);
+  background: rgb(255 255 255 / 6%);
 }
 
 .no-side-item.on {
-  color: #37352f;
+  color: #d4d4d4;
   font-weight: 500;
 }
 
 .no-side-label {
   margin: 18px 0 4px;
   padding: 0 8px;
-  color: #91918e;
+  color: #7f7f7f;
   font-size: 12px;
   font-weight: 600;
 }
@@ -106,7 +106,7 @@
 }
 
 .no-edited {
-  color: #a5a29c;
+  color: #7f7f7f;
   font-size: 13px;
 }
 
@@ -145,11 +145,11 @@
 }
 
 .no-link span {
-  border-bottom: 1px solid rgb(55 53 47 / 25%);
+  border-bottom: 1px solid rgb(255 255 255 / 14%);
 }
 
 .no-link:hover {
-  background: rgb(0 0 0 / 4%);
+  background: rgb(255 255 255 / 5%);
 }
 
 .no-link i {
@@ -158,6 +158,6 @@
 
 .no-empty {
   margin: 0;
-  color: #a5a29c;
+  color: #7f7f7f;
   font-size: 16px;
 }

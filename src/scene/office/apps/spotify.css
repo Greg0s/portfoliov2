@@ -143,10 +143,20 @@
 }
 
 .sp-library {
+  display: flex;
   flex: none;
+  flex-direction: column;
   width: 280px;
   padding: 8px;
   overflow: hidden;
+}
+
+/* Grégoire's nineteen playlists: the list scrolls at the wheel. */
+.sp-lists {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
 }
 
 .sp-library-head {

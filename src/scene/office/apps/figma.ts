@@ -53,7 +53,7 @@ export const mount: MountApp = (context) => {
   const { element, body } = frame({
     name: 'figma',
     rect: [0, 0, 1280, 752],
-    theme: 'light',
+    theme: 'dark',
     bar: 40,
     className: 'fg',
   });

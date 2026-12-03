@@ -2,7 +2,8 @@
  * Grégoire's playlists on the screen's Spotify (office spec §6, « Les logiciels »), as he gave them on 2 December 2026:
  * « Coool » opens first, on Luude's Big City Life, paused at 1:09 as on his screenshot of 3 December 2026. The two playlists show their first twenty tracks of the real
  * ones (`count` is the whole playlist's); the others are only in the library. « Coool » has its own cover, cropped from
- * his screenshot; the others are gradients of two colours, the albums' pictures not being ours to copy.
+ * his screenshot, and his other playlists theirs, his own photos (his screenshots and word of 3 December 2026); the
+ * tracks' covers are gradients of two colours, the albums' pictures not being ours to copy.
  */
 
 export interface Track {
@@ -45,6 +46,7 @@ export const PLAYLISTS: Playlist[] = [
     pinned: true,
     tracks: [],
   },
+  { name: 'Electro Chill', owner: 'Spotify', colors: ['#4bd6c8', '#5a3fd6'], pinned: true, tracks: [] },
   {
     name: 'Coool',
     owner: 'Grégoire Tinnes',
@@ -155,8 +157,109 @@ export const PLAYLISTS: Playlist[] = [
       { title: 'Fireflies', artist: 'Owl City', duration: '3:48' },
     ],
   },
-  { name: 'Club In Berlin', owner: 'Grégoire Tinnes', colors: ['#2a2a2a', '#c21a5a'], tracks: [] },
-  { name: 'Electro Chill', owner: 'Spotify', colors: ['#4bd6c8', '#5a3fd6'], pinned: true, tracks: [] },
-  { name: 'Vibin House', owner: 'Grégoire Tinnes', colors: ['#f29b38', '#d63c6b'], tracks: [] },
-  { name: 'German Soft Vibes', owner: 'Grégoire Tinnes', colors: ['#9bc46a', '#2e6f5e'], tracks: [] },
+  {
+    name: 'Club in Berlin',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/club-in-berlin.webp',
+    tracks: [],
+  },
+  {
+    name: 'Super mega chill summer',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/super-mega-chill-summer.webp',
+    tracks: [],
+  },
+  {
+    name: 'hidden tek room',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/hidden-tek-room.webp',
+    tracks: [],
+  },
+  {
+    name: 'Chill Hits',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/chill-hits.webp',
+    tracks: [],
+  },
+  {
+    name: 'Vibin House',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/vibin-house.webp',
+    tracks: [],
+  },
+  {
+    name: 'Warm up',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/warm-up.webp',
+    tracks: [],
+  },
+  {
+    name: 'World Mix',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/world-mix.webp',
+    tracks: [],
+  },
+  {
+    name: 'Berges',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/berges.webp',
+    tracks: [],
+  },
+  {
+    name: 'full chill',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/full-chill.webp',
+    tracks: [],
+  },
+  {
+    name: 'Muzyka - Polish bops',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/muzyka.webp',
+    tracks: [],
+  },
+  {
+    name: 'High',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/high.webp',
+    tracks: [],
+  },
+  {
+    name: 'Jazzy Lounge',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/jazzy-lounge.webp',
+    tracks: [],
+  },
+  {
+    name: 'German Soft Vibes',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/german-soft-vibes.webp',
+    tracks: [],
+  },
+  {
+    name: 'Variété - French Mix',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/variete-french-mix.webp',
+    tracks: [],
+  },
+  {
+    name: 'Levitating Rock 🤙☁️',
+    owner: 'Grégoire Tinnes',
+    colors: ['#333', '#111'],
+    image: 'images/screen/spotify/levitating-rock.webp',
+    tracks: [],
+  },
 ];

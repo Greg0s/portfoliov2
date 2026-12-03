@@ -1,5 +1,5 @@
 /**
- * Notion (office spec §6, « Les logiciels »), light: the « Accueil » page open, with only the links to its sub-pages, each with its
+ * Notion (office spec §6, « Les logiciels »), dark: the « Accueil » page open, with only the links to its sub-pages, each with its
  * emoji (Grégoire's ask of 2 December 2026). A click on a link, or on a page of the sidebar, opens it: an empty page.
  */
 import './notion.css';
@@ -50,7 +50,7 @@ export const mount: MountApp = (context) => {
   const { element, body } = frame({
     name: 'notion',
     rect: [150, 44, 960, 640],
-    theme: 'light',
+    theme: 'dark',
     bar: 44,
     className: 'no',
   });
