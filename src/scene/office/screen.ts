@@ -157,10 +157,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     for (const [name, icon] of icons) {
       // The Start button shows no line, open or not.
       icon.toggleAttribute('data-running', running.has(name) && name !== 'start');
-      icon.toggleAttribute(
-        'data-front',
-        (name === front && name !== 'start') || (name === 'explorer' && front === 'photos'),
-      );
+      icon.toggleAttribute('data-front', name === front && name !== 'start');
     }
     // The Recycle Bin waits while a window is open: its dialog would open behind it.
     refreshBin();
@@ -300,9 +297,9 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     restart: () => void crash('restart'),
   });
 
-  /** Where a window grows from: its icon in the taskbar (Photos from the Explorer's). */
+  /** Where a window grows from: its icon in the taskbar (Photos', last, shows as it opens). */
   const iconIndex = (name: string): number => {
-    const node = icons.get(name === 'photos' ? 'explorer' : name);
+    const node = icons.get(name);
     return node ? [...icons.values()].indexOf(node) : 6;
   };
   const placeOrigin = (name: string, node: HTMLElement): void => {
