@@ -1,0 +1,32 @@
+/* Blender (`blender.ts`): Grégoire's screenshot under a title bar. */
+.bl {
+  background: #1d1d1d;
+  color: #e5e5e5;
+  font-family: 'DejaVu Sans', 'Segoe UI', var(--font-body), sans-serif;
+  font-size: 12px;
+}
+
+.bl .win-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.bl-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding-left: 10px;
+}
+
+.bl-logo {
+  width: 16px;
+  height: 16px;
+}
+
+.bl-shot {
+  display: block;
+  width: 1280px;
+  height: 724px;
+}

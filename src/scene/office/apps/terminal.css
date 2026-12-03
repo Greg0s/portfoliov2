@@ -1,0 +1,152 @@
+/* Windows Terminal, in its default dark theme (`terminal.ts`). */
+.term {
+  background: #0c0c0c;
+  color: #cccccc;
+}
+
+.term-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 40px;
+  padding-left: 8px;
+  background: #1f1f1f;
+  font-size: 13px;
+}
+
+.term-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 230px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px 6px 0 0;
+  background: #0c0c0c;
+  color: #fff;
+}
+
+.term-tab-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #fff 0 2px, #e95420 2.5px);
+}
+
+.term-x {
+  margin-left: auto;
+  opacity: 0.7;
+}
+
+.term-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 32px;
+  color: #ccc;
+  font-size: 16px;
+}
+
+.term-screen {
+  position: absolute;
+  inset: 40px 0 0;
+  overflow: hidden auto;
+  box-sizing: border-box;
+  padding: 10px 14px 16px;
+  font-family: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', ui-monospace, monospace;
+  font-size: 17px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-all;
+  scrollbar-width: none;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.term-line {
+  min-height: 1.35em;
+}
+
+.term-user {
+  color: #16c60c;
+  font-weight: 700;
+}
+
+.term-path {
+  color: #3b78ff;
+  font-weight: 700;
+}
+
+.term-dir {
+  color: #3b78ff;
+  font-weight: 700;
+}
+
+.term-yellow {
+  color: #f9f1a5;
+}
+
+.term-art {
+  color: #e95420;
+}
+
+.term-swatch {
+  color: #c50f1f;
+}
+
+.term-swatch.s2 {
+  color: #13a10e;
+}
+
+.term-swatch.s3 {
+  color: #c19c00;
+}
+
+.term-swatch.s4 {
+  color: #0037da;
+}
+
+.term-swatch.s5 {
+  color: #881798;
+}
+
+.term-screen b {
+  color: #e95420;
+}
+
+/* The caret blinks while the terminal has the keys, and stays hollow otherwise. */
+.term-caret {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.1em;
+  margin-right: -0.6em;
+  vertical-align: -0.15em;
+  box-sizing: border-box;
+  border: 1px solid #cccccc;
+}
+
+.term-focused .term-caret {
+  background: #cccccc;
+  animation: term-blink 1.06s steps(1) infinite;
+}
+
+@keyframes term-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The real input, out of sight: it takes the keys, the line above shows them. */
+.term-input {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}

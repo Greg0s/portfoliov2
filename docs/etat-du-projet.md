@@ -1,6 +1,6 @@
 # Où en est le projet
 
-- **Mis à jour** : 1er décembre 2026 (aperçus en boucle des cartes Lyrix, Siemens, Obaine, Perfmanager, What we play?, Littérature & Combinatoire et SNCF Wrapped)
+- **Mis à jour** : 2 décembre 2026 (les logiciels de la barre des tâches de l'écran du bureau s'ouvrent, avec l'écran bleu)
 - **À lire en premier** dans une nouvelle conversation, juste après `CLAUDE.md`.
 
 ## La maquette v3 est terminée

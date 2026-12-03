@@ -1,0 +1,345 @@
+/* Discord's desktop app, dark (`discord.ts`). */
+.dc {
+  background: #1e1f22;
+  color: #dbdee1;
+  font-size: 14px;
+}
+
+/* The loading window: no title bar, the logo bouncing. */
+.dc-splash {
+  border-radius: 10px;
+}
+
+.dc-splash .win-controls {
+  display: none;
+}
+
+.dc-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  height: 100%;
+  color: #b5bac1;
+  font-size: 13px;
+}
+
+.dc-loader-logo {
+  width: 72px;
+  height: 72px;
+  animation: dc-bounce 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes dc-bounce {
+  to {
+    translate: 0 -8px;
+    rotate: -6deg;
+  }
+}
+
+.dc .win-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-title {
+  height: 30px;
+  padding-left: 14px;
+  color: #949ba4;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 30px;
+}
+
+.dc-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.dc-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 72px;
+  padding-top: 6px;
+}
+
+.dc-home,
+.dc-server {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: #313338;
+  background-size: cover;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  transition: border-radius 150ms ease;
+}
+
+.dc-home {
+  border-radius: 16px;
+}
+
+.dc-home i {
+  width: 30px;
+  height: 30px;
+}
+
+.dc-server.on,
+.dc-server:hover {
+  border-radius: 16px;
+}
+
+.dc-server.on {
+  box-shadow: -12px 0 0 -8px #fff;
+}
+
+.dc-server.add {
+  color: #23a55a;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.dc-sep {
+  width: 32px;
+  height: 2px;
+  border-radius: 1px;
+  background: #35363c;
+}
+
+.dc-channels {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 240px;
+  border-radius: 8px 0 0;
+  background: #2b2d31;
+  color: #949ba4;
+}
+
+.dc-server-name {
+  display: flex;
+  justify-content: space-between;
+  height: 48px;
+  margin-bottom: 8px;
+  padding: 0 16px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 25%);
+  color: #f2f3f5;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 48px;
+}
+
+.dc-group {
+  margin: 14px 0 4px;
+  padding-left: 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dc-channel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin: 0 8px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 15px;
+}
+
+.dc-channel i {
+  width: 20px;
+  font-size: 18px;
+  font-style: normal;
+  text-align: center;
+  color: #80848e;
+}
+
+.dc-channel:hover {
+  background: #35373c;
+  color: #dbdee1;
+}
+
+.dc-channel.on {
+  background: #404249;
+  color: #fff;
+}
+
+.dc-user {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 8px;
+  background: #232428;
+}
+
+.dc-user span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.dc-user b {
+  color: #f2f3f5;
+}
+
+.dc-user small {
+  font-size: 12px;
+}
+
+.dc-user-tools {
+  margin-left: auto;
+  font-size: 14px;
+  letter-spacing: 4px;
+}
+
+.dc-avatar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #5865f2;
+  color: #fff;
+  font-weight: 700;
+}
+
+.dc-avatar i {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border: 3px solid #232428;
+  border-radius: 50%;
+  background: #23a55a;
+}
+
+.dc-avatar.big {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+}
+
+.dc-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: #313338;
+}
+
+.dc-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 25%);
+  color: #f2f3f5;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dc-chat-head i {
+  color: #80848e;
+  font-size: 22px;
+  font-style: normal;
+}
+
+.dc-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 16px 20px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #1a1b1e transparent;
+}
+
+/* A short channel sits at the bottom, a long one scrolls. */
+.dc-welcome {
+  margin-top: auto;
+}
+
+.dc-photo {
+  display: block;
+  margin-top: 6px;
+  border-radius: 8px;
+}
+
+.dc-welcome h2 {
+  margin: 8px 0 10px;
+  color: #f2f3f5;
+  font-size: 28px;
+}
+
+.dc-big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #41434a;
+  color: #fff;
+  font-size: 40px;
+}
+
+.dc-message {
+  flex: none;
+  display: flex;
+  gap: 16px;
+}
+
+.dc-message b {
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.dc-message small {
+  color: #949ba4;
+  font-size: 12px;
+}
+
+.dc-message p {
+  margin: 4px 0 0;
+  line-height: 1.35;
+}
+
+.dc-input {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin: 0 16px 22px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: #383a40;
+  color: #6d6f78;
+}
+
+.dc-input span {
+  margin-left: auto;
+  padding-right: 90px;
+  letter-spacing: 8px;
+}
