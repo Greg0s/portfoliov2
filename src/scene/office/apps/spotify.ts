@@ -143,6 +143,9 @@ export const mount: MountApp = (context) => {
     track.cover
       ? `background-image: url('${context.asset(`images/screen/spotify/track-${track.cover}.webp`)}')`
       : trackCover(track);
+  /** A liked track's green tick, otherwise the button that adds it. */
+  const saved = (track: Track): string =>
+    track.liked ? '<span class="sp-liked">✓</span>' : `<span class="sp-save">${icon(ICONS.plus)}</span>`;
   /** The library's order: the pinned playlists first. */
   const order = PLAYLISTS.map((_, index) => index).sort(
     (a, b) => Number(Boolean(PLAYLISTS[b]?.pinned)) - Number(Boolean(PLAYLISTS[a]?.pinned)),
@@ -162,7 +165,7 @@ export const mount: MountApp = (context) => {
       <span class="sp-dots">•••</span>${icon('M15 5l-7 7 7 7', 'line')}${icon('M9 5l7 7-7 7', 'line dim')}
       <span class="sp-home">${icon(ICONS.home)}</span>
       <span class="sp-search">${icon(ICONS.search)}<span>${text.search}</span><i></i>${icon(ICONS.browse)}</span>
-      <span class="sp-tools">${icon(ICONS.bell)}${icon(ICONS.friends)}<span class="sp-me">G</span></span>
+      <span class="sp-tools">${icon(ICONS.bell)}${icon(ICONS.friends)}<span class="sp-me" style="background: center / cover url('${context.asset('images/screen/avatar.webp')}')"></span></span>
     </div>
     <div class="sp-main">
       <aside class="sp-library">
@@ -213,13 +216,14 @@ export const mount: MountApp = (context) => {
     if (!view || !playlist) return;
     view.style.setProperty('--tint', playlist.colors[0]);
     view.innerHTML = `
+      <div class="sp-sticky" data-sp-sticky><span class="sp-big-play" data-sp-big>${isPlaying && open === playingList ? '❚❚' : '▶'}</span><b>${escape(nameOf(playlist))}</b></div>
       <div class="sp-head">
         <span class="sp-cover big" style="${cover(playlist)}"></span>
         <div>
           <small class="sp-kind">${text.publicPlaylist}</small>
           <h1>${escape(nameOf(playlist))}</h1>
           ${playlist.description ? `<p>${escape(playlist.description)}</p>` : ''}
-          <span class="sp-meta"><span class="sp-add-round">${icon(ICONS.plus)}</span><span class="sp-me small">G</span><b>${escape(playlist.owner)}</b> • ${text.tracks(playlist.count ?? playlist.tracks.length, length(playlist, context.locale))}</span>
+          <span class="sp-meta"><span class="sp-add-round">${icon(ICONS.plus)}</span>${playlist.owner === 'Spotify' ? `<span class="sp-owner-logo" style="${context.icon(6, 22)}"></span>` : `<span class="sp-me small" style="background: center / cover url('${context.asset('images/screen/avatar.webp')}')"></span>`}<b>${escape(playlist.owner)}</b>${playlist.count ? ` • ${text.tracks(playlist.count, length(playlist, context.locale))}` : ''}</span>
         </div>
       </div>
       <div class="sp-actions">
@@ -234,13 +238,14 @@ export const mount: MountApp = (context) => {
         ${playlist.tracks
           .map((track, index) => {
             const added = playlist.added?.[index] ?? playlist.added?.at(-1);
+            const when = playlist.ago ? playlist.ago[context.locale] : added ? day(added, context.locale) : '';
             return `
           <div class="sp-row${index === playing && open === playingList ? ' on' : ''}" data-sp-track="${String(index)}">
             <span>${index === playing && open === playingList && isPlaying ? '<i class="sp-eq"><b></b><b></b><b></b></i>' : String(index + 1)}</span>
             <span class="sp-track"><span class="sp-cover small" style="${coverOf(track)}"></span><span><b>${escape(track.title)}</b><small><i class="sp-mv">${icon(ICONS.video)}</i>${escape(track.artist)}</small></span></span>
             <span class="sp-album">${escape(track.album ?? track.title)}</span>
-            <span>${added ? day(added, context.locale) : ''}</span>
-            <span>${track.duration}</span>
+            <span>${when}</span>
+            <span class="sp-length">${track.liked ? '<span class="sp-liked">✓</span>' : ''}${track.duration}</span>
           </div>`;
           })
           .join('')}
@@ -251,7 +256,7 @@ export const mount: MountApp = (context) => {
     const playlist = PLAYLISTS[playingList];
     if (!track || !playlist) return;
     if (now)
-      now.innerHTML = `<span class="sp-cover mid" style="${coverOf(track)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span><span class="sp-liked">✓</span>`;
+      now.innerHTML = `<span class="sp-cover mid" style="${coverOf(track)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span>${saved(track)}`;
     if (play) play.textContent = isPlaying ? '❚❚' : '▶';
     const total = seconds(track.duration);
     if (atNode) atNode.textContent = clock(at);
@@ -268,18 +273,35 @@ export const mount: MountApp = (context) => {
       <b class="sp-side-list">${escape(nameOf(playlist))}</b>
       <span class="sp-side-cover" style="${coverOf(track)}">${track.cover ? '' : `<i>${escape(track.title)}</i>`}</span>
       <span class="sp-pill">${icon(ICONS.video)}${text.video}</span>
-      <div class="sp-side-title"><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span><span class="sp-liked">✓</span></div>
-      <div class="sp-artist" style="${trackCover({ ...track, title: artist })}">
+      <div class="sp-side-title"><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span>${saved(track)}</div>
+      <div class="sp-artist">
         <small>${text.artist}</small>
         <b>${escape(artist)}</b>
         <span>${text.follow}</span>
       </div>`;
   };
+  /** The bar with the playlist's name, once its header has scrolled away. */
+  const stick = (): void => {
+    const sticky = view?.querySelector<HTMLElement>('[data-sp-sticky]');
+    const head = view?.querySelector<HTMLElement>('.sp-head');
+    if (view && sticky && head) sticky.classList.toggle('shown', view.scrollTop > head.offsetHeight - 64);
+  };
+  /** Down to the tracks, where Grégoire's screenshot shows the playlist (once on the screen: a detached element keeps no scroll). */
+  const scrollToTracks = (): void => {
+    const table = view?.querySelector<HTMLElement>('.sp-table');
+    if (!view || !table) return;
+    view.scrollTop = table.offsetTop - 64;
+    stick();
+  };
+  view?.addEventListener('scroll', stick, { passive: true });
   const draw = (): void => {
+    const top = view?.scrollTop ?? 0;
     drawLists();
     drawView();
     drawSide();
     drawPlayer();
+    if (view) view.scrollTop = top;
+    stick();
   };
   const tick = (): void => {
     const track = current();
@@ -309,6 +331,8 @@ export const mount: MountApp = (context) => {
     if (list !== undefined) {
       open = Number(list);
       draw();
+      if (view) view.scrollTop = 0;
+      stick();
     } else if (track !== undefined) {
       playingList = open;
       playing = Number(track);
@@ -326,8 +350,14 @@ export const mount: MountApp = (context) => {
     }
   });
 
+  let placed = false;
   return {
     element,
+    focus: () => {
+      if (placed) return;
+      placed = true;
+      if (PLAYLISTS[open]?.scrolled) scrollToTracks();
+    },
     dispose: () => {
       window.clearInterval(timer);
     },

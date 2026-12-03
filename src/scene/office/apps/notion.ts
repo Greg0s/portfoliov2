@@ -57,7 +57,7 @@ export const mount: MountApp = (context) => {
   const pages = text.pages;
   body.innerHTML = `
     <aside class="no-side">
-      <div class="no-workspace"><span class="no-avatar">G</span>${escape(text.workspace)}<span class="no-chevron">⌄</span></div>
+      <div class="no-workspace"><span class="no-avatar" style="background: center / cover url('${context.asset('images/screen/avatar.webp')}')"></span>${escape(text.workspace)}<span class="no-chevron">⌄</span></div>
       <div class="no-side-item"><i>⌕</i>${text.search}</div>
       <div class="no-side-item"><i>⌂</i>${text.home}</div>
       <div class="no-side-item"><i>✉</i>${text.inbox}</div>

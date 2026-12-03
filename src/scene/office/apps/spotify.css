@@ -458,7 +458,7 @@
 
 .sp-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) 48px;
+  grid-template-columns: 24px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) 96px;
   align-items: center;
   gap: 16px;
   height: 56px;
@@ -586,7 +586,7 @@
   gap: 6px;
   padding: 16px;
   border-radius: 8px;
-  background-size: cover;
+  background: #6e3412;
 }
 
 .sp-artist small {
@@ -738,4 +738,68 @@
 
 .sp-volume .sp-bar.small {
   margin-left: -6px;
+}
+
+/* The playlist's name in a bar at the top, once its header has scrolled away. */
+.sp-view {
+  position: relative;
+}
+
+.sp-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  margin-bottom: -64px;
+  padding: 0 16px;
+  background: color-mix(in srgb, var(--tint, #535353) 85%, #000);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.sp-sticky.shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sp-sticky .sp-big-play {
+  width: 48px;
+  height: 48px;
+  font-size: 17px;
+}
+
+.sp-sticky b {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sp-length {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24px;
+}
+
+.sp-save {
+  display: flex;
+  color: #b3b3b3;
+}
+
+.sp-save .sp-icon {
+  width: 20px;
+  height: 20px;
+  padding: 1px;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.sp-owner-logo {
+  width: 22px;
+  height: 22px;
 }

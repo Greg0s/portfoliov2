@@ -109,7 +109,7 @@ export const mount: MountApp = (context) => {
         .join('')}
     </div>
     <div class="st-foot">
-      <span class="st-user"><span class="st-avatar">G</span>${escape(text.user)}</span>
+      <span class="st-user"><span class="st-avatar" style="background: center / cover url('${context.asset('images/screen/avatar.webp')}')"></span>${escape(text.user)}</span>
       <span class="st-power" data-st-power>⏻</span>
       <div class="st-menu" data-st-menu>
         ${text.power.map((label) => `<span data-st-restart>${label}</span>`).join('')}

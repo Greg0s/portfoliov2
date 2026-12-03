@@ -64,7 +64,7 @@ export const mount: MountApp = (context) => {
       <div class="fg-tabs"><span class="fg-logo" style="${context.icon(4, 18)}"></span><span class="fg-tab on">⌂</span></div>
       <div class="fg-home">
         <aside class="fg-side">
-          <div class="fg-account"><span class="fg-avatar">G</span>Grégoire Tinnes<span>⌄</span></div>
+          <div class="fg-account"><span class="fg-avatar" style="background: center / cover url('${context.asset('images/screen/avatar.webp')}')"></span>Grégoire Tinnes<span>⌄</span></div>
           <div class="fg-search">⌕&nbsp;&nbsp;${text.search}</div>
           <div class="fg-item on">◷&nbsp;&nbsp;${text.recents}</div>
           <div class="fg-item">◎&nbsp;&nbsp;${text.community}</div>

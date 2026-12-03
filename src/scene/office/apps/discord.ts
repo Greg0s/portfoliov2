@@ -31,7 +31,7 @@ interface Message {
   color: string;
   time: string;
   lines: string[];
-  /** The author's picture, otherwise their initial on their colour. */
+  /** The author's picture (`public/images/screen/<avatar>.webp`), otherwise their initial on their colour. */
   avatar?: string;
   /** A photo posted: its path, width and height. */
   image?: [string, number, number];
@@ -42,7 +42,7 @@ const PETS: Message[] = [
   {
     author: 'pixel_pingouin',
     color: '#f0b232',
-    avatar: 'avatar-tabby',
+    avatar: 'discord/avatar-tabby',
     time: '08:41',
     lines: ['il a trouvé son verre préféré 🍷'],
     image: ['cat-glass', 400, 232],
@@ -50,7 +50,7 @@ const PETS: Message[] = [
   {
     author: 'shader_enjoyer',
     color: '#23a55a',
-    avatar: 'avatar-peeking-cat',
+    avatar: 'discord/avatar-peeking-cat',
     time: '08:57',
     lines: ['le mien fait pareil mais à l’envers'],
     image: ['bird-glass', 300, 300],
@@ -58,7 +58,7 @@ const PETS: Message[] = [
   {
     author: 'kiwi',
     color: '#eb459e',
-    avatar: 'avatar-frog-dog',
+    avatar: 'discord/avatar-frog-dog',
     time: '09:20',
     lines: ['l’un des deux a abandonné la balade'],
     image: ['bulldogs', 320, 320],
@@ -66,7 +66,7 @@ const PETS: Message[] = [
   {
     author: 'tom_motion',
     color: '#f47b67',
-    avatar: 'avatar-orange-cat',
+    avatar: 'discord/avatar-orange-cat',
     time: '09:34',
     lines: ['il a neigé cette nuit 🦔'],
     image: ['hedgedog', 300, 383],
@@ -74,7 +74,7 @@ const PETS: Message[] = [
   {
     author: 'margaux.ui',
     color: '#00a8fc',
-    avatar: 'avatar-kitten',
+    avatar: 'discord/avatar-kitten',
     time: '10:02',
     lines: ['trouvé en sortant du métro 🥹'],
     image: ['cat-hole', 300, 292],
@@ -82,6 +82,7 @@ const PETS: Message[] = [
   {
     author: 'greg',
     color: '#5865f2',
+    avatar: 'avatar',
     time: '10:15',
     lines: ['moi quand le rendu Blender finit enfin'],
     image: ['cat-surprised', 280, 350],
@@ -122,7 +123,13 @@ const SERVERS: Server[] = [
           time: '09:15',
           lines: ['oui, regarde la shadow map, et baisse le bias', 'sinon tout est rayé'],
         },
-        { author: 'greg', color: '#5865f2', time: '09:16', lines: ['je confirme, j’ai passé 2 h dessus hier 😅'] },
+        {
+          author: 'greg',
+          color: '#5865f2',
+          avatar: 'avatar',
+          time: '09:16',
+          lines: ['je confirme, j’ai passé 2 h dessus hier 😅'],
+        },
         {
           author: 'kiwi',
           color: '#eb459e',
@@ -174,7 +181,7 @@ const SERVERS: Server[] = [
           time: '08:47',
           lines: ['qui a encore le lien du Figma du projet web ?'],
         },
-        { author: 'greg', color: '#5865f2', time: '08:49', lines: ['je te l’envoie en privé'] },
+        { author: 'greg', color: '#5865f2', avatar: 'avatar', time: '08:49', lines: ['je te l’envoie en privé'] },
         {
           author: 'tom_motion',
           color: '#f0b232',
@@ -199,7 +206,9 @@ const SERVERS: Server[] = [
         },
       ],
       design: [{ author: 'margaux.ui', color: '#eb459e', time: '15:02', lines: ['vos avis sur ma palette ? 🎨'] }],
-      détente: [{ author: 'greg', color: '#5865f2', time: '18:30', lines: ['quelqu’un pour un café ?'] }],
+      détente: [
+        { author: 'greg', color: '#5865f2', avatar: 'avatar', time: '18:30', lines: ['quelqu’un pour un café ?'] },
+      ],
     },
   },
 ];
@@ -260,7 +269,7 @@ export const mount: MountApp = (context) => {
             .join('')}
           <div class="dc-group">⌄ ${context.locale === 'fr' ? 'SALONS VOCAUX' : 'VOICE CHANNELS'}</div>
           ${current.voice.map((name) => `<div class="dc-channel"><i>🔊</i>${escape(name)}</div>`).join('')}
-          <div class="dc-user"><span class="dc-avatar">G<i></i></span><span><b>greg</b><small>${text.online}</small></span><span class="dc-user-tools">🎙 🎧 ⚙</span></div>
+          <div class="dc-user"><span class="dc-avatar" style="background: center / cover url('${context.asset('images/screen/avatar.webp')}')"><i></i></span><span><b>greg</b><small>${text.online}</small></span><span class="dc-user-tools">🎙 🎧 ⚙</span></div>
         </aside>
         <section class="dc-chat">
           <div class="dc-chat-head"><i>#</i>${escape(channel)}</div>
@@ -272,7 +281,7 @@ export const mount: MountApp = (context) => {
               <div class="dc-message">
                 ${
                   message.avatar
-                    ? `<span class="dc-avatar big" style="background:center/cover url('${context.asset(`images/screen/discord/${message.avatar}.webp`)}')"></span>`
+                    ? `<span class="dc-avatar big" style="background:center/cover url('${context.asset(`images/screen/${message.avatar}.webp`)}')"></span>`
                     : `<span class="dc-avatar big" style="background:${message.color}">${escape(message.author.charAt(0).toUpperCase())}</span>`
                 }
                 <div><b style="color:${message.color}">${escape(message.author)}</b><small>${text.today} ${message.time}</small>

@@ -1,9 +1,10 @@
 /**
  * Grégoire's playlists on the screen's Spotify (office spec §6, « Les logiciels »), as he gave them on 2 December 2026:
- * « Coool » opens first, on Luude's Big City Life, paused at 1:09 as on his screenshot of 3 December 2026. The two playlists show their first twenty tracks of the real
- * ones (`count` is the whole playlist's); the others are only in the library. « Coool » has its own cover, cropped from
+ * Electro Chill opens first, on Vaitimbora, paused, as on his screenshot of 3 December 2026, with its tracks and their
+ * covers cropped from it. « Coool » and « Coups de ❤ » show the first twenty tracks of the real ones (`count` is the whole
+ * playlist's); the others are only in the library. « Coool » has its own cover, cropped from
  * his screenshot, and his other playlists theirs, his own photos (his screenshots and word of 3 December 2026); the
- * tracks' covers are gradients of two colours, but for the three first of « Coool »: covers he made himself.
+ * other tracks' covers are gradients of two colours, but for the three first of « Coool »: covers he made himself.
  */
 
 export interface Track {
@@ -15,6 +16,8 @@ export interface Track {
   album?: string;
   /** Its cover, `public/images/screen/spotify/track-<cover>.webp`, otherwise a gradient. */
   cover?: string;
+  /** In Grégoire's liked songs: a green tick before its length. */
+  liked?: boolean;
 }
 
 export interface Playlist {
@@ -33,6 +36,10 @@ export interface Playlist {
   pinned?: boolean;
   /** The day the tracks shown were added, one per track (ISO dates); the last one repeats. */
   added?: string[];
+  /** Or when, for them all, as Spotify words it for recent ones. */
+  ago?: { fr: string; en: string };
+  /** Opened scrolled down to its tracks, the playlist's name in the bar at the top (as on Grégoire's screenshot). */
+  scrolled?: boolean;
   tracks: Track[];
   /** The track in the player, paused at `at` seconds. */
   paused?: number;
@@ -48,7 +55,37 @@ export const PLAYLISTS: Playlist[] = [
     pinned: true,
     tracks: [],
   },
-  { name: 'Electro Chill', owner: 'Spotify', colors: ['#4bd6c8', '#5a3fd6'], pinned: true, tracks: [] },
+  {
+    // Opened first, on Vaitimbora, as on Grégoire's screenshot of 3 December 2026 (its covers cropped from it).
+    name: 'Electro Chill',
+    owner: 'Spotify',
+    colors: ['#0b3f94', '#062a66'],
+    image: 'images/screen/spotify/electro-chill.webp',
+    pinned: true,
+    scrolled: true,
+    ago: { fr: 'il y a 2 semaines', en: '2 weeks ago' },
+    paused: 9,
+    at: 2,
+    tracks: [
+      { title: 'Disfruto', artist: 'French Fuse, Blackrose', duration: '3:26', cover: 'disfruto' },
+      { title: 'Una Mattina', artist: 'Lynnic', duration: '3:20', cover: 'una-mattina' },
+      { title: 'Too Sweet', artist: 'Trinix, The Macarons Project', duration: '2:44', cover: 'too-sweet', liked: true },
+      { title: 'Voyage Voyage', artist: 'NOVEMBER KID', duration: '2:26', cover: 'voyage-voyage', liked: true },
+      { title: 'Children', artist: 'H:dn', duration: '2:28', cover: 'children' },
+      { title: 'gravity', artist: 'all things break', duration: '3:50', cover: 'gravity' },
+      {
+        title: 'Veridis Quo - Edit',
+        artist: 'Daft Punk',
+        album: 'Veridis Quo (Edit)',
+        duration: '2:44',
+        cover: 'veridis-quo',
+        liked: true,
+      },
+      { title: 'Because You Move Me', artist: 'Tinlicker, Helsloot', duration: '3:16', cover: 'because-you-move-me' },
+      { title: 'Spellbound', artist: 'oskar med k', album: 'feel', duration: '2:18', cover: 'spellbound' },
+      { title: 'Vaitimbora', artist: 'Trinix, Mari Froes', duration: '2:15', cover: 'vaitimbora' },
+    ],
+  },
   {
     name: 'Coool',
     owner: 'Grégoire Tinnes',
@@ -57,8 +94,6 @@ export const PLAYLISTS: Playlist[] = [
     count: 66,
     length: [3, 7],
     image: 'images/screen/spotify-coool.webp',
-    paused: 2,
-    at: 69,
     added: [
       '2023-06-20',
       '2023-06-20',
@@ -109,6 +144,7 @@ export const PLAYLISTS: Playlist[] = [
     owner: 'Grégoire Tinnes',
     description: 'my biggest all-time crushes',
     colors: ['#e5304f', '#7a1f8f'],
+    image: 'images/screen/spotify/coups-de-coeur.webp',
     count: 85,
     added: [
       '2021-03-14',
@@ -160,10 +196,10 @@ export const PLAYLISTS: Playlist[] = [
     ],
   },
   {
-    name: 'Club in Berlin',
+    name: 'Vibin House',
     owner: 'Grégoire Tinnes',
     colors: ['#333', '#111'],
-    image: 'images/screen/spotify/club-in-berlin.webp',
+    image: 'images/screen/spotify/vibin-house.webp',
     tracks: [],
   },
   {
@@ -174,10 +210,10 @@ export const PLAYLISTS: Playlist[] = [
     tracks: [],
   },
   {
-    name: 'hidden tek room',
+    name: 'Variété - French Mix',
     owner: 'Grégoire Tinnes',
     colors: ['#333', '#111'],
-    image: 'images/screen/spotify/hidden-tek-room.webp',
+    image: 'images/screen/spotify/variete-french-mix.webp',
     tracks: [],
   },
   {
@@ -185,13 +221,6 @@ export const PLAYLISTS: Playlist[] = [
     owner: 'Grégoire Tinnes',
     colors: ['#333', '#111'],
     image: 'images/screen/spotify/chill-hits.webp',
-    tracks: [],
-  },
-  {
-    name: 'Vibin House',
-    owner: 'Grégoire Tinnes',
-    colors: ['#333', '#111'],
-    image: 'images/screen/spotify/vibin-house.webp',
     tracks: [],
   },
   {
@@ -248,13 +277,6 @@ export const PLAYLISTS: Playlist[] = [
     owner: 'Grégoire Tinnes',
     colors: ['#333', '#111'],
     image: 'images/screen/spotify/german-soft-vibes.webp',
-    tracks: [],
-  },
-  {
-    name: 'Variété - French Mix',
-    owner: 'Grégoire Tinnes',
-    colors: ['#333', '#111'],
-    image: 'images/screen/spotify/variete-french-mix.webp',
     tracks: [],
   },
   {
