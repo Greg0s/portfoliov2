@@ -20,12 +20,11 @@
   color: #ddd;
 }
 
+/* Lightroom's own logo, from the taskbar's icons (Grégoire's note of 3 December 2026). */
 .lr-logo {
+  flex: none;
   width: 16px;
   height: 16px;
-  border-radius: 3px;
-  background: #0f1d36;
-  box-shadow: inset 0 0 0 1px #31a8ff;
 }
 
 .lr-top {

@@ -14,42 +14,97 @@
 .sp-top {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 56px;
+  gap: 12px;
+  height: 64px;
   padding: 0 150px 0 16px;
 }
 
-.sp-dots {
-  width: 40px;
-  color: #b3b3b3;
+.sp-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentcolor;
 }
 
-.sp-nav {
-  width: 24px;
-  color: #b3b3b3;
-  font-size: 22px;
+.sp-icon.line {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  width: 22px;
+  height: 22px;
+}
+
+.sp-icon.dim {
+  opacity: 0.45;
+}
+
+.sp-icon.green {
+  color: #1ed760;
+}
+
+.sp-dots {
+  width: 44px;
+  color: #fff;
+  letter-spacing: 1px;
+}
+
+.sp-top > .sp-icon.line {
+  color: #fff;
 }
 
 .sp-home {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  margin-left: 190px;
+  width: 48px;
+  height: 48px;
+  margin-left: auto;
   border-radius: 50%;
   background: #1f1f1f;
-  font-size: 22px;
+}
+
+.sp-home .sp-icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
 }
 
 .sp-search {
-  width: 420px;
-  height: 46px;
-  padding: 0 18px;
-  border-radius: 23px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 474px;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 24px;
   background: #1f1f1f;
   color: #b3b3b3;
-  line-height: 46px;
+}
+
+.sp-search > span {
+  flex: 1;
+  color: #d0d0d0;
+}
+
+.sp-search > i {
+  width: 1px;
+  height: 24px;
+  background: #7c7c7c;
+}
+
+.sp-search .sp-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.sp-tools {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-left: auto;
+  color: #b3b3b3;
 }
 
 .sp-me {
@@ -58,12 +113,19 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  margin-left: auto;
   border: 6px solid #1f1f1f;
+  box-sizing: content-box;
   border-radius: 50%;
-  background: #f573a0;
-  color: #000;
+  background: #6c9a52;
+  color: #fff;
   font-weight: 700;
+}
+
+.sp-me.small {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  font-size: 11px;
 }
 
 .sp-main {
@@ -82,26 +144,87 @@
 
 .sp-library {
   flex: none;
-  width: 290px;
+  width: 280px;
   padding: 8px;
   overflow: hidden;
 }
 
 .sp-library-head {
   display: flex;
-  justify-content: space-between;
-  padding: 10px 10px 14px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 8px 14px 12px;
   color: #b3b3b3;
+}
+
+.sp-library-head b {
+  flex: 1;
+  color: #fff;
   font-weight: 700;
 }
 
+.sp-round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #1f1f1f;
+}
+
+.sp-chips {
+  display: flex;
+  gap: 8px;
+  padding: 0 8px 10px;
+  white-space: nowrap;
+}
+
 .sp-chips span {
-  display: inline-block;
-  margin: 0 0 10px 8px;
   padding: 6px 12px;
   border-radius: 16px;
   background: #2a2a2a;
   font-size: 13px;
+}
+
+.sp-chips .sp-chip-more {
+  padding: 6px 10px;
+  border-radius: 50%;
+}
+
+.sp-sortline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 8px;
+  color: #b3b3b3;
+  font-size: 13px;
+}
+
+.sp-sortline > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-sortline .sp-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sp-pin {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  fill: #1ed760;
+  vertical-align: -1px;
+}
+
+.sp-cover.liked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
 }
 
 .sp-list {
@@ -120,7 +243,7 @@
   background: #2a2a2a;
 }
 
-.sp-list span:last-child,
+.sp-list > span:last-child,
 .sp-track span:last-child,
 .sp-now span:nth-child(2) {
   display: flex;
@@ -173,11 +296,18 @@
   height: 40px;
 }
 
+.sp-cover.tiny {
+  width: 32px;
+  height: 40px;
+  border: 2px solid #b3b3b3;
+  border-radius: 6px;
+}
+
 .sp-view {
   flex: 1;
   min-width: 0;
   overflow: hidden auto;
-  background: linear-gradient(var(--tint, #535353) 0, #121212 360px);
+  background: linear-gradient(color-mix(in srgb, var(--tint, #535353) 60%, #121212) 0, #121212 520px);
   background-color: #121212;
   scrollbar-width: none;
 }
@@ -185,14 +315,23 @@
 .sp-head {
   display: flex;
   align-items: flex-end;
-  gap: 24px;
-  padding: 60px 24px 24px;
-  background: linear-gradient(transparent, rgb(0 0 0 / 30%));
+  gap: 22px;
+  padding: 28px 24px 24px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 20%));
+}
+
+.sp-head .sp-cover.big {
+  width: 200px;
+  height: 200px;
+}
+
+.sp-kind {
+  font-weight: 500;
 }
 
 .sp-head h1 {
-  margin: 8px 0 12px;
-  font-size: 72px;
+  margin: 4px 0 16px;
+  font-size: 86px;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -207,18 +346,88 @@
   color: #fff;
 }
 
+.sp-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ddd;
+}
+
 .sp-meta b {
+  color: #fff;
   font-weight: 700;
+}
+
+.sp-add-round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 15%);
+}
+
+.sp-add-round .sp-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .sp-actions {
   display: flex;
   align-items: center;
-  gap: 26px;
-  padding: 20px 24px;
+  gap: 22px;
+  padding: 20px 24px 14px;
   background: rgb(0 0 0 / 15%);
   color: #b3b3b3;
-  font-size: 26px;
+}
+
+.sp-actions .sp-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.sp-more {
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+
+.sp-sort {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 14px;
+}
+
+.sp-actions .sp-sort .sp-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.sp-pills {
+  display: flex;
+  gap: 8px;
+  padding: 0 24px 16px;
+  background: rgb(0 0 0 / 15%);
+}
+
+.sp-pills > span,
+.sp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #2a2a2a;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sp-pills .sp-icon,
+.sp-pill .sp-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .sp-big-play {
@@ -239,7 +448,7 @@
 
 .sp-row {
   display: grid;
-  grid-template-columns: 30px 1fr 60px;
+  grid-template-columns: 24px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) 48px;
   align-items: center;
   gap: 16px;
   height: 56px;
@@ -268,10 +477,6 @@
   text-align: right;
 }
 
-.sp-row {
-  padding-right: 120px;
-}
-
 .sp-row > span:last-child {
   text-align: right;
 }
@@ -290,6 +495,106 @@
 
 .sp-track b {
   color: #fff;
+}
+
+.sp-album {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sp-mv .sp-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.sp-row-head .sp-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.sp-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 16px;
+  width: 270px;
+  padding: 16px;
+  border-radius: 8px;
+  background: #121212;
+  overflow: hidden;
+}
+
+.sp-side-cover {
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 1;
+  padding: 14px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background-size: cover;
+}
+
+.sp-side-cover i {
+  color: rgb(255 255 255 / 85%);
+  font-size: 30px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.sp-side .sp-pill {
+  align-self: flex-start;
+}
+
+.sp-side-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sp-side-title > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sp-side-title b {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.sp-artist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 8px;
+  background-size: cover;
+}
+
+.sp-artist small {
+  color: #fff;
+  font-weight: 700;
+}
+
+.sp-artist b {
+  font-size: 18px;
+}
+
+.sp-artist > span {
+  align-self: flex-start;
+  padding: 4px 14px;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .sp-eq {
@@ -357,17 +662,21 @@
 .sp-buttons {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 28px;
   color: #b3b3b3;
-  font-size: 16px;
+}
+
+.sp-buttons .sp-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .sp-play {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: #fff;
   color: #000;
@@ -408,6 +717,15 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 80px;
+  gap: 16px;
   color: #b3b3b3;
+}
+
+.sp-volume .sp-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sp-volume .sp-bar.small {
+  margin-left: -6px;
 }

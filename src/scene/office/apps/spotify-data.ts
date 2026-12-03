@@ -1,8 +1,8 @@
 /**
  * Grégoire's playlists on the screen's Spotify (office spec §6, « Les logiciels »), as he gave them on 2 December 2026:
- * « Coool » opens first, on Luude's Big City Life, paused. The two playlists show their first twenty tracks of the real
- * ones (`count` is the whole playlist's); the others are only in the library. Covers are gradients of two colours,
- * their pictures not being ours to copy.
+ * « Coool » opens first, on Luude's Big City Life, paused at 1:09 as on his screenshot of 3 December 2026. The two playlists show their first twenty tracks of the real
+ * ones (`count` is the whole playlist's); the others are only in the library. « Coool » has its own cover, cropped from
+ * his screenshot; the others are gradients of two colours, the albums' pictures not being ours to copy.
  */
 
 export interface Track {
@@ -10,15 +10,26 @@ export interface Track {
   artist: string;
   /** m:ss */
   duration: string;
+  /** The album, when it isn't the single of the same name. */
+  album?: string;
 }
 
 export interface Playlist {
   name: string;
+  /** Its name in English, when Spotify translates it. */
+  english?: string;
   owner: string;
   description?: string;
   colors: [string, string];
-  /** How many tracks the whole playlist has. */
+  /** How many tracks the whole playlist has, and their length as Spotify shows it (`3 h 7 min`: hours, minutes). */
   count?: number;
+  length?: [number, number];
+  /** Its cover, a picture of `public/` (otherwise the gradient of `colors`). */
+  image?: string;
+  /** Pinned at the top of the library. */
+  pinned?: boolean;
+  /** The day the tracks shown were added, one per track (ISO dates); the last one repeats. */
+  added?: string[];
   tracks: Track[];
   /** The track in the player, paused at `at` seconds. */
   paused?: number;
@@ -27,17 +38,49 @@ export interface Playlist {
 
 export const PLAYLISTS: Playlist[] = [
   {
+    name: 'Titres likés',
+    english: 'Liked Songs',
+    owner: 'Grégoire Tinnes',
+    colors: ['#450af5', '#c4efd9'],
+    pinned: true,
+    tracks: [],
+  },
+  {
     name: 'Coool',
     owner: 'Grégoire Tinnes',
     description: 'official and only cool-fresh-viby mood playlist',
-    colors: ['#1fb8a6', '#2b4fd8'],
+    colors: ['#6f97c4', '#2b4f7a'],
     count: 66,
+    length: [3, 7],
+    image: 'images/screen/spotify-coool.webp',
     paused: 2,
-    at: 51,
+    at: 69,
+    added: [
+      '2023-06-20',
+      '2023-06-20',
+      '2023-06-20',
+      '2023-06-20',
+      '2023-07-02',
+      '2023-07-02',
+      '2023-08-14',
+      '2023-09-03',
+      '2023-09-03',
+      '2023-10-21',
+      '2023-11-12',
+      '2023-12-30',
+      '2024-02-08',
+      '2024-03-17',
+      '2024-05-04',
+      '2024-06-22',
+      '2024-09-01',
+      '2025-01-11',
+      '2025-04-26',
+      '2025-07-19',
+    ],
     tracks: [
-      { title: 'Clouds', artist: 'BUNT., Nate Traveller', duration: '2:38' },
+      { title: 'Clouds', artist: 'BUNT., Nate Traveller', duration: '2:39' },
       { title: 'Sunglasses', artist: 'Imanbek, Baby B3ns', duration: '2:29' },
-      { title: 'Big City Life', artist: 'Luude, Mattafix', duration: '2:26' },
+      { title: 'Big City Life', artist: 'Luude, Mattafix', duration: '2:27' },
       { title: 'Baby Girl', artist: 'Disco Lines', duration: '1:51' },
       { title: 'High You Are (Branchez Remix)', artist: 'What So Not, Branchez', duration: '3:33' },
       { title: 'All Nighter', artist: 'Tiësto', duration: '2:14' },
@@ -63,6 +106,28 @@ export const PLAYLISTS: Playlist[] = [
     description: 'my biggest all-time crushes',
     colors: ['#e5304f', '#7a1f8f'],
     count: 85,
+    added: [
+      '2021-03-14',
+      '2021-03-14',
+      '2021-04-02',
+      '2021-05-23',
+      '2021-06-11',
+      '2021-08-29',
+      '2021-10-03',
+      '2021-12-18',
+      '2022-02-05',
+      '2022-03-26',
+      '2022-05-14',
+      '2022-07-09',
+      '2022-09-17',
+      '2022-11-05',
+      '2023-01-28',
+      '2023-04-15',
+      '2023-08-06',
+      '2024-01-20',
+      '2024-10-12',
+      '2025-06-07',
+    ],
     tracks: [
       { title: 'Burn the House Down', artist: 'EAJR', duration: '3:32' },
       { title: 'Marmalade (feat. Lil Yachty)', artist: 'Macklemore, Lil Yachty', duration: '4:21' },
@@ -91,7 +156,7 @@ export const PLAYLISTS: Playlist[] = [
     ],
   },
   { name: 'Club In Berlin', owner: 'Grégoire Tinnes', colors: ['#2a2a2a', '#c21a5a'], tracks: [] },
-  { name: 'Electro Chill', owner: 'Spotify', colors: ['#4bd6c8', '#5a3fd6'], tracks: [] },
+  { name: 'Electro Chill', owner: 'Spotify', colors: ['#4bd6c8', '#5a3fd6'], pinned: true, tracks: [] },
   { name: 'Vibin House', owner: 'Grégoire Tinnes', colors: ['#f29b38', '#d63c6b'], tracks: [] },
   { name: 'German Soft Vibes', owner: 'Grégoire Tinnes', colors: ['#9bc46a', '#2e6f5e'], tracks: [] },
 ];

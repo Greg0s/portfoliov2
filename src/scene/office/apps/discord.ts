@@ -48,6 +48,7 @@ const SERVERS: Server[] = [
     name: 'IMAC',
     short: 'IMAC',
     color: '#e8590c',
+    icon: 'images/screen/discord-imac.webp',
     channels: ['annonces', 'général', 'projets', 'entraide-code', 'memes'],
     voice: ['Général', 'Projet tutoré'],
     messages: {
@@ -105,6 +106,7 @@ const SERVERS: Server[] = [
     name: 'MMI',
     short: 'MMI',
     color: '#2f9e44',
+    icon: 'images/screen/discord-mmi.webp',
     channels: ['infos', 'général', 'stages', 'design', 'détente'],
     voice: ['Salon vocal', 'Révisions'],
     messages: {

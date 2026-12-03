@@ -99,7 +99,7 @@ export const mount: MountApp = (context) => {
   const photos = context.frame;
   let current = 0;
   body.innerHTML = `
-    <div class="lr-menu"><span class="lr-logo"></span>${context.locale === 'fr' ? 'Fichier&nbsp;&nbsp; Édition&nbsp;&nbsp; Développement&nbsp;&nbsp; Photo&nbsp;&nbsp; Paramètres&nbsp;&nbsp; Outils&nbsp;&nbsp; Affichage&nbsp;&nbsp; Fenêtre&nbsp;&nbsp; Aide' : 'File&nbsp;&nbsp; Edit&nbsp;&nbsp; Develop&nbsp;&nbsp; Photo&nbsp;&nbsp; Settings&nbsp;&nbsp; Tools&nbsp;&nbsp; View&nbsp;&nbsp; Window&nbsp;&nbsp; Help'}</div>
+    <div class="lr-menu"><span class="lr-logo" style="${context.icon(7, 16)}"></span>${context.locale === 'fr' ? 'Fichier&nbsp;&nbsp; Édition&nbsp;&nbsp; Développement&nbsp;&nbsp; Photo&nbsp;&nbsp; Paramètres&nbsp;&nbsp; Outils&nbsp;&nbsp; Affichage&nbsp;&nbsp; Fenêtre&nbsp;&nbsp; Aide' : 'File&nbsp;&nbsp; Edit&nbsp;&nbsp; Develop&nbsp;&nbsp; Photo&nbsp;&nbsp; Settings&nbsp;&nbsp; Tools&nbsp;&nbsp; View&nbsp;&nbsp; Window&nbsp;&nbsp; Help'}</div>
     <div class="lr-top">
       <span class="lr-plate">Lightroom Classic</span>
       <span class="lr-modules">${text.modules.map((name, index) => `<span class="${index === 1 ? 'on' : ''}">${name}</span>`).join('<i>|</i>')}</span>
