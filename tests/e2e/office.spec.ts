@@ -161,6 +161,11 @@ test.describe('on desktop', () => {
     await desktop.locator('[data-ex-photo="2"]').dispatchEvent('click');
     await expect(desktop).toHaveAttribute('data-open', 'photos');
     await expect(desktop.locator('[data-ph-image]')).toHaveJSProperty('complete', true);
+    // Photos has its own icon in the taskbar while it runs, hidden otherwise.
+    await expect(desktop.locator('[data-app="photos"]')).toBeVisible();
+    await expect(desktop.locator('[data-app="photos"]')).toHaveAttribute('data-front', '');
+    await desktop.locator('[data-win="photos"] [data-window="close"]').dispatchEvent('click');
+    await expect(desktop.locator('[data-app="photos"]')).toBeHidden();
 
     // A hover of the contact's links takes over, then the screen goes back to the bare desktop.
     await page.locator('a[data-screen-page="GitHub"]').hover();

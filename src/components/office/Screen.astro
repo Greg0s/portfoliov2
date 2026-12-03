@@ -296,6 +296,12 @@ const binIcon = image('taskbar/recycle-bin.webp');
       {APPS.map((name, index) => (
         <span class="app" data-app={name} style={icon(index, 26)} />
       ))}
+      {/* Photos, not pinned: its icon shows only while it runs (Grégoire's ask of 3 December 2026). */}
+      <span
+        class="app app-photos"
+        data-app="photos"
+        style={`background-image: url('${image('screen/photos-icon.webp')}')`}
+      />
     </div>
     <div class="tray">
       <svg width="16" height="16" viewBox="0 0 16 16" class="thin">
@@ -926,6 +932,14 @@ const binIcon = image('taskbar/recycle-bin.webp');
     flex: none;
     width: 26px;
     height: 26px;
+  }
+
+  .app-photos {
+    background-size: cover;
+  }
+
+  .app-photos:not([data-running]) {
+    display: none;
   }
 
   /* The taskbar's icons and Firefox's tabs answer the mouse once the camera rests (desktop only). */

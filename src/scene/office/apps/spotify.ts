@@ -150,7 +150,7 @@ export const mount: MountApp = (context) => {
   const order = PLAYLISTS.map((_, index) => index).sort(
     (a, b) => Number(Boolean(PLAYLISTS[b]?.pinned)) - Number(Boolean(PLAYLISTS[a]?.pinned)),
   );
-  let open = Math.max(
+  const open = Math.max(
     0,
     PLAYLISTS.findIndex((playlist) => playlist.paused !== undefined),
   );
@@ -204,7 +204,7 @@ export const mount: MountApp = (context) => {
         if (!playlist) return '';
         const liked = playlist.english === 'Liked Songs';
         return `
-      <div class="sp-list${index === open ? ' on' : ''}"${playlist.tracks.length ? ` data-sp-list="${String(index)}"` : ''}>
+      <div class="sp-list${index === open ? ' on' : ''}">
         <span class="sp-cover${liked ? ' liked' : ''}" style="${cover(playlist)}">${liked ? '♥' : ''}</span>
         <span><b class="${index === playingList ? 'green' : ''}">${escape(nameOf(playlist))}</b><small>${playlist.pinned ? PIN : ''}${text.playlist} • ${escape(playlist.owner)}</small></span>
       </div>`;
@@ -326,14 +326,9 @@ export const mount: MountApp = (context) => {
 
   body.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    const list = target?.closest<HTMLElement>('[data-sp-list]')?.dataset.spList;
     const track = target?.closest<HTMLElement>('[data-sp-track]')?.dataset.spTrack;
-    if (list !== undefined) {
-      open = Number(list);
-      draw();
-      if (view) view.scrollTop = 0;
-      stick();
-    } else if (track !== undefined) {
+    // Only Electro Chill opens: the library's playlists stay where they are (Grégoire's choice, 3 December 2026).
+    if (track !== undefined) {
       playingList = open;
       playing = Number(track);
       at = 0;
