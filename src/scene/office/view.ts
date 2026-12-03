@@ -19,6 +19,16 @@ import { reachedBySwitch } from '../../motion/language';
 import { rng } from './steps';
 import type { Moment } from '../time';
 
+/**
+ * Leaning toward the screen while it is used: the screen's right edge comes this far (CSS px) inside the section, over
+ * `LEAN_MS`, and `LEAN_BACK_DELAY` ms after the mouse has left the screen the head comes back. The lean is in the head's
+ * units (the mouse leans it from −1 to 1; the desk slides `par.desk` px for each), at most `LEAN_MAX`.
+ */
+const LEAN_MARGIN = 24;
+const LEAN_MAX = 22;
+const LEAN_MS = 700;
+const LEAN_BACK_DELAY = 1200;
+
 /** The screen's picture, 1280 × 800 like the 16:10 monitor. */
 const SCREEN_PX = [1280, 800] as const;
 
@@ -422,6 +432,55 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     document.documentElement.addEventListener('pointerleave', onLeave);
   }
 
+  // ---- Leaning toward the screen while it is used (computers): a click on it brings the head to the right, just enough
+  // for the whole screen to show, and the head comes back to face the window a moment after the mouse has left it.
+  const lean = { value: 0, from: 0, to: 0, start: 0, timer: 0 };
+  const leanTo = (to: number): void => {
+    if (to === lean.to) return;
+    lean.from = lean.value;
+    lean.to = to;
+    lean.start = -1;
+  };
+  /** How far the head leans for the screen's right edge to come `LEAN_MARGIN` px inside the section. */
+  const leanNeeded = (): number => {
+    const shown = (section.clientWidth - fit.x) / fit.k;
+    const target = shown - LEAN_MARGIN / fit.k;
+    const rightAt = (x: number): number => Math.max(...live.screenAt({ x, y: 0 }).map(([cx]) => cx));
+    // The layers' desk must still cover the section's right edge, the mouse's own lean (up to 1) included.
+    const most = Math.min(LEAN_MAX, (live.bleed + frame.w - shown) / frame.par.desk[0] - 1);
+    if (most <= 0 || rightAt(0) <= target) return 0;
+    if (rightAt(most) > target) return most;
+    // The screen's right edge moves steadily left as the head leans right: halved until it is within a tenth of a px.
+    let [low, high] = [0, most];
+    while (high - low > 0.01) {
+      const mid = (low + high) / 2;
+      if (rightAt(mid) > target) low = mid;
+      else high = mid;
+    }
+    return high;
+  };
+  const onUse = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse' || !leanOn) return;
+    clearTimeout(lean.timer);
+    leanTo(leanNeeded());
+  };
+  const onScreenEnter = (): void => {
+    clearTimeout(lean.timer);
+  };
+  const onScreenLeave = (): void => {
+    clearTimeout(lean.timer);
+    lean.timer = window.setTimeout(() => {
+      leanTo(0);
+    }, LEAN_BACK_DELAY);
+  };
+  let leanOn = false;
+  const contactSection = section.closest<HTMLElement>('.contact');
+  if (desktop && !mob && !options.still) {
+    desktop.element.addEventListener('pointerdown', onUse);
+    desktop.element.addEventListener('pointerenter', onScreenEnter);
+    desktop.element.addEventListener('pointerleave', onScreenLeave);
+  }
+
   // ---- Fitting the frame to the section.
   let fit: Fit = { k: 1, x: 0, y: 0 };
   const resize = (): void => {
@@ -471,7 +530,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     get state() {
       return state;
     },
-    update(arrival, _now, delta) {
+    update(arrival, now, delta) {
       state = arrivalState(arrival, frame, calm, mob);
       play(arrival > 0.01);
       // The head.
@@ -481,8 +540,18 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       if (Math.abs(head.tx - head.x) < 0.0005) head.x = head.tx;
       if (Math.abs(head.ty - head.y) < 0.0005) head.y = head.ty;
       Object.assign(lastHead, head);
+      // The lean toward the screen, eased in and out, added to where the head leans.
+      if (lean.value !== lean.to) {
+        if (lean.start < 0) lean.start = now;
+        const t = reduce ? 1 : Math.min(1, (now - lean.start) / LEAN_MS);
+        const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+        lean.value = t >= 1 ? lean.to : lean.from + (lean.to - lean.from) * e;
+      }
+      const eye: Head = { x: head.x + lean.value, y: head.y };
+      // The contact's text slides as far as the screen, so that it stays beside it rather than over it.
+      if (contactSection) setStyle(contactSection, '--office-lean', px(lean.value * frame.par.desk[0] * fit.k));
       const shift = (par: readonly [number, number]): string =>
-        `translate3d(${(-head.x * par[0]).toFixed(2)}px, ${(-head.y * par[1]).toFixed(2)}px, 0)`;
+        `translate3d(${(-eye.x * par[0]).toFixed(2)}px, ${(-eye.y * par[1]).toFixed(2)}px, 0)`;
       setStyle(far, 'transform', shift(frame.par.far));
       setStyle(skyFront, 'transform', shift(frame.par.far));
       const [sx, sy] = state.jump.shake;
@@ -509,6 +578,12 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       setStyle(button, 'pointer-events', arrival > 0.95 ? 'auto' : 'none');
       // The screen, the Recycle Bin and the cartels answer once the camera is at rest.
       const atRest = arrival > 0.95 && !options.still;
+      // The camera leaves the desk: the head faces the window again.
+      leanOn = atRest;
+      if (!atRest) {
+        clearTimeout(lean.timer);
+        leanTo(0);
+      }
       desktop?.setLive(atRest);
       cartels.setLive(atRest);
       if (arrival <= 0.95) label.classList.remove('on');
@@ -528,12 +603,12 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       setStyle(jumpCanvas, 'opacity', state.jump.on ? state.jump.opacity.toFixed(3) : '0');
       // The scene, then the screen on its corners.
       // Nothing moved: the frame drawn last still holds.
-      const sceneKey = `${arrival.toFixed(5)} ${head.x.toFixed(4)} ${head.y.toFixed(4)} ${String(sized)}`;
+      const sceneKey = `${arrival.toFixed(5)} ${eye.x.toFixed(4)} ${eye.y.toFixed(4)} ${String(sized)}`;
       if (sceneKey !== drawnScene) {
         drawnScene = sceneKey;
         repaint = false;
-        const drawn = live.draw(state, head);
-        cartels.move(head);
+        const drawn = live.draw(state, eye);
+        cartels.move(eye);
         setStyle(screen, 'visibility', drawn.screenShown ? 'visible' : 'hidden');
         if (drawn.screenShown) {
           setStyle(screen, 'transform', quadMatrix(SCREEN_PX[0], SCREEN_PX[1], drawn.placement.screen));
@@ -543,8 +618,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
           // In the sky's layer, which moves with the far sky and the tilt: the town's own moves are made up for.
           const [x, y, r] = drawn.sun;
           const d = r * 14;
-          const left = x + head.x * frame.par.far[0] - sx - d / 2;
-          const top = y + head.y * frame.par.far[1] - sy - state.tiltSkyY - d / 2;
+          const left = x + eye.x * frame.par.far[0] - sx - d / 2;
+          const top = y + eye.y * frame.par.far[1] - sy - state.tiltSkyY - d / 2;
           setStyle(sunHalo, 'width', px(d));
           setStyle(sunHalo, 'height', px(d));
           setStyle(sunHalo, 'transform', `translate(${left.toFixed(2)}px, ${top.toFixed(2)}px)`);
@@ -569,7 +644,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       lastArrival = arrival;
     },
     resize,
-    busy: () => repaint || head.x !== head.tx || head.y !== head.ty,
+    busy: () => repaint || head.x !== head.tx || head.y !== head.ty || lean.value !== lean.to,
     setHead(x, y) {
       head.x = head.tx = x;
       head.y = head.ty = y;
@@ -579,6 +654,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       anims.forEach((a) => {
         a.cancel();
       });
+      clearTimeout(lean.timer);
+      contactSection?.style.removeProperty('--office-lean');
       window.removeEventListener('pointermove', onMove);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       desktop?.dispose();
