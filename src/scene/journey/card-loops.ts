@@ -1,11 +1,12 @@
 /**
  * The cards' video loops (main spec §7.3, journey spec §5.1): each project with `loop: true` has a short muted loop
  * that tours the product, recorded frame by frame and framed like its cover, whose first frame is the cover itself.
- * Only the card in front starts its loop: its video fades in over the cover as soon as it plays. When the card leaves
- * the front, its loop plays on while it moves away, until it is off a phone's screen or blurred behind on a desktop
- * (Grégoire, 2 December 2026), then fades out and rewinds; a dive or a hidden tab stops it at once. The video loads nothing before it is needed: the
- * loading-ahead queue (`src/scene/ahead.ts`) warms the loops of the card in front and of its two neighbours, and a
- * card that comes in front before that loads its own. With "reduce motion" or the data saver, the cover stays.
+ * A card's loop plays while the card is in sight: it starts as the card comes in, still blurred on a desktop or as it
+ * enters a phone's screen (Grégoire, 4 December 2026), and plays on as the card leaves the front, until it is blurred
+ * behind or off the screen again (2 December 2026), then fades out and rewinds; a dive or a hidden tab stops it at
+ * once. Its video fades in over the cover as soon as it plays. The video loads nothing before it is needed: the
+ * loading-ahead queue (`src/scene/ahead.ts`) warms the loops of the card in front and of its two neighbours, a card
+ * that plays warms its own neighbours, and a card that comes in before that loads its own. With "reduce motion" or the data saver, the cover stays.
  *
  * Each loop exists in two sizes (1120 px for a desktop card, 720 px for a phone's) and two codecs (AV1, lighter, and
  * H.264 where AV1 does not play smoothly, as on most Safari versions), in `public/videos/cards/`.
@@ -93,89 +94,92 @@ export async function warmLoops(root: ParentNode, front: number): Promise<void> 
 
 export interface CardLoops {
   /**
-   * The card now in front, or -1 when none is (between cards, during a dive, away from the ring). A card that left the
-   * front plays on while `keep` says it is still in sight; called on each frame of the ring.
+   * Called on each frame of the ring, with which cards are in sight (`index` → whether its loop should play): a card
+   * starts its loop as it comes in, and stops it as it goes, at the same distance from the front either way.
    */
-  front: (index: number, keep?: (index: number) => boolean) => void;
+  show: (inSight: (index: number) => boolean) => void;
   /** Stops every loop, for good. */
   stop: () => void;
 }
 
-/** Plays the loop of the card in front of the journey under `root`, and only that one. */
+/** Plays the loops of the cards in sight on the journey under `root`, and only those. */
 export function cardLoops(root: ParentNode): CardLoops {
   const videos = videosOf(root);
-  let current = -1;
+  const n = videos.length;
   let stopped = false;
-  /** The cards that left the front with their loop still playing. */
-  let leaving: number[] = [];
+  /** The cards whose loop plays, or is about to. */
+  const playing = new Set<number>();
 
-  const rest = (video: HTMLVideoElement): void => {
+  const rest = (index: number): void => {
+    const video = videos[index];
+    if (!video) return;
     video.classList.remove('on');
-    // Once faded out, back to its first frame, the cover's: a card that comes back in front starts over.
+    // Once faded out, back to its first frame, the cover's: a card that comes back starts over.
     window.setTimeout(() => {
-      if (video.classList.contains('on')) return;
+      if (playing.has(index) && !document.hidden) return;
       video.pause();
       if (video.readyState > 0) video.currentTime = 0;
     }, 320);
+  };
+
+  /** Loads ahead the loops of the cards on either side of `index`: the next one to come in is ready to play. */
+  const warmAround = (index: number): void => {
+    for (const i of [index + 1, index - 1]) {
+      const video = videos[((i % n) + n) % n];
+      if (video) void arm(video, true);
+    }
   };
 
   const play = (index: number): void => {
     const video = videos[index];
     if (!video || stopped || document.hidden || !loopsAllowed()) return;
     void arm(video, false).then(() => {
-      if (current !== index || stopped || document.hidden) return;
+      if (!playing.has(index) || stopped || document.hidden) return;
       video.play().then(
         () => {
-          if (current === index && !stopped) video.classList.add('on');
+          if (!playing.has(index) || stopped) return;
+          video.classList.add('on');
+          warmAround(index);
         },
         () => undefined,
       );
     });
   };
 
-  /** Out of the frame that asked: pause() and the classes may update the style. */
-  const restLater = (indexes: number[]): void => {
-    window.setTimeout(() => {
-      for (const i of indexes) {
-        const video = videos[i];
-        if (video && i !== current && !leaving.includes(i)) rest(video);
-      }
-    }, 0);
-  };
-
   const visibility = (): void => {
-    if (document.hidden) {
-      restLater(leaving.splice(0));
-      const video = videos[current];
-      if (video) rest(video);
-    } else play(current);
+    for (const i of playing) {
+      if (document.hidden) rest(i);
+      else play(i);
+    }
   };
   document.addEventListener('visibilitychange', visibility);
 
   return {
-    front(index, keep = () => false) {
+    show(inSight) {
       if (stopped) return;
-      if (index !== current) {
-        const was = current;
-        current = index;
-        leaving = leaving.filter((i) => i !== index);
-        // The card that leaves plays on, if it was playing, while it is in sight.
-        if (was >= 0 && videos[was]?.classList.contains('on')) leaving.push(was);
-        else if (was >= 0) restLater([was]);
-        // Out of the frame that asked: media queries, play() and the classes may all update the style.
-        window.setTimeout(() => {
-          if (!stopped && current === index) play(index);
-        }, 0);
+      const comes: number[] = [];
+      const goes: number[] = [];
+      for (let i = 0; i < n; i += 1) {
+        if (!videos[i]) continue;
+        const wanted = inSight(i);
+        if (wanted && !playing.has(i)) {
+          playing.add(i);
+          comes.push(i);
+        } else if (!wanted && playing.has(i)) {
+          playing.delete(i);
+          goes.push(i);
+        }
       }
-      const gone = leaving.filter((i) => !keep(i));
-      if (gone.length > 0) {
-        leaving = leaving.filter((i) => !gone.includes(i));
-        restLater(gone);
-      }
+      if (comes.length === 0 && goes.length === 0) return;
+      // Out of the frame that asked: media queries, play(), pause() and the classes may all update the style.
+      window.setTimeout(() => {
+        for (const i of goes) if (!playing.has(i)) rest(i);
+        for (const i of comes) if (playing.has(i)) play(i);
+      }, 0);
     },
     stop() {
       stopped = true;
-      leaving = [];
+      playing.clear();
       document.removeEventListener('visibilitychange', visibility);
       for (const video of videos) {
         if (!video) continue;
