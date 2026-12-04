@@ -149,6 +149,40 @@ test.describe('on desktop', () => {
     expect(errors).toEqual([]);
   });
 
+  test('while the screen is in use, the wheel over it never moves the site', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openOffice(page);
+    const root = page.locator('[data-journey-root]');
+    const icon = page.locator('.office-screen [data-app="spotify"]');
+    const box = await icon.boundingBox();
+    if (!box) throw new Error('no icon');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(800);
+    const at = await icon.boundingBox();
+    if (!at) throw new Error('no icon');
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(page.locator('.office-screen .desktop')).toHaveAttribute('data-open', 'spotify');
+    await page.waitForTimeout(900);
+    // Over Spotify's tracks, past the end of the list both ways: the list scrolls, the site stays at the contact.
+    const list = await page.locator('.office-screen [data-win="spotify"]').boundingBox();
+    if (!list) throw new Error('no window');
+    await page.mouse.move(list.x + list.width * 0.5, list.y + list.height * 0.5);
+    const scrollY = await page.evaluate(() => window.scrollY);
+    for (const dy of [600, 600, 600, 600, -600, -600, -600, -600, -600]) {
+      await page.mouse.wheel(0, dy);
+      await page.waitForTimeout(80);
+    }
+    await page.waitForTimeout(800);
+    await expect(root).toHaveAttribute('data-anchor', '2');
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    // Away from the screen, the wheel moves the site again.
+    await page.mouse.move(200, 450, { steps: 4 });
+    await page.waitForTimeout(1500);
+    await page.mouse.wheel(0, -600);
+    await expect(root).not.toHaveAttribute('data-anchor', '2');
+    expect(errors).toEqual([]);
+  });
+
   test('every icon of the taskbar opens its app, loaded only once it is wanted', async ({ page }) => {
     const errors = trackErrors(page);
     const chunks: string[] = [];

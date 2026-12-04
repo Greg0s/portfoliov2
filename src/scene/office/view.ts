@@ -459,8 +459,11 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     }
     return high;
   };
+  /** Whether the screen is in use: from a click on it until the mouse has been away from it `LEAN_BACK_DELAY` ms. */
+  let using = false;
   const onUse = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse' || !leanOn) return;
+    using = true;
     clearTimeout(lean.timer);
     lean.timer = 0;
     leanTo(leanNeeded());
@@ -468,18 +471,27 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   // Whether the mouse is on the screen is told by its own moves, not by the screen's enter and leave: those also fire
   // when the screen slides under a mouse at rest, the lean itself moving it.
   const awayFor = (): void => {
-    if (lean.to === 0 || lean.timer) return;
+    if (!using || lean.timer) return;
     lean.timer = window.setTimeout(() => {
       lean.timer = 0;
+      using = false;
       leanTo(0);
     }, LEAN_BACK_DELAY);
   };
   const onScreenMove = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse' || lean.to === 0) return;
+    if (event.pointerType !== 'mouse' || !using) return;
     if (event.target instanceof Node && desktop?.element.contains(event.target)) {
       clearTimeout(lean.timer);
       lean.timer = 0;
     } else awayFor();
+  };
+  // While the screen is in use, the wheel over it stays in it: a list scrolled to its end, or no list at all, no longer
+  // hands the wheel to the journey, which moved the whole site (Grégoire's report of 4 December 2026). The lists scroll
+  // first (`src/scene/office/screen.ts`, on the same element).
+  const onScreenWheel = (event: WheelEvent): void => {
+    if (!using || event.ctrlKey) return;
+    event.preventDefault();
+    event.stopPropagation();
   };
   let leanOn = false;
   const contactSection = section.closest<HTMLElement>('.contact');
@@ -487,6 +499,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     desktop.element.addEventListener('pointerdown', onUse);
     window.addEventListener('pointermove', onScreenMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', awayFor);
+    desktop.element.addEventListener('wheel', onScreenWheel, { passive: false });
   }
 
   // ---- Fitting the frame to the section.
@@ -591,6 +604,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       if (!atRest) {
         clearTimeout(lean.timer);
         lean.timer = 0;
+        using = false;
         leanTo(0);
       }
       desktop?.setLive(atRest);
@@ -666,6 +680,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       clearTimeout(lean.timer);
       contactSection?.style.removeProperty('--office-lean');
       window.removeEventListener('pointermove', onScreenMove);
+      desktop?.element.removeEventListener('wheel', onScreenWheel);
       document.documentElement.removeEventListener('pointerleave', awayFor);
       window.removeEventListener('pointermove', onMove);
       document.documentElement.removeEventListener('pointerleave', onLeave);
