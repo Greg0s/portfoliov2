@@ -343,3 +343,28 @@
   padding-right: 90px;
   letter-spacing: 8px;
 }
+
+/* The next message of the same author: no picture nor name, closer to the one before. */
+.dc-message.follow {
+  margin-top: -14px;
+}
+
+.dc-gap {
+  flex: none;
+  width: 40px;
+}
+
+.dc-reactions {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.dc-reactions span {
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: #2b2d31;
+  color: #b5bac1;
+  font-size: 12px;
+  line-height: 20px;
+}
