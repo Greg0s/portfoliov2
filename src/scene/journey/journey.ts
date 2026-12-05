@@ -134,7 +134,7 @@ const RING_MARGIN = 14;
 const HOVER_LIFT = 24;
 /**
  * How far from the front (in projects) a card plays its loop, coming in or going: at 0.85 it is nearly as blurred as
- * the neighbours at rest (desktop), or at the edge of the screen (phone). A card that comes in starts its loop there,
+ * the neighbours at rest (desktop), or nearly where the neighbours peek in at rest (phone). A card that comes in starts its loop there,
  * a card that leaves fades it out over the last of its way (Grégoire, 2 and 4 December 2026).
  */
 const LOOP_OFFSET = 0.85;

@@ -20,7 +20,25 @@ describe('the ring of projects', () => {
       expect(pose.opacity).toBeCloseTo(1, 6);
       expect(pose.blur).toBeCloseTo(0, 6);
       expect(pose.scale).toBeCloseTo(1, 6);
-      for (let j = 0; j < 8; j += 1) if (j !== i) expect(ringPose(j, i, 8, view).opacity).toBeLessThan(0.3);
+      // On a phone, the projects just before and after peek in from the edges (Grégoire, 5 December 2026).
+      const peek = (j: number): boolean => view.mobile && Math.abs(offset(j, i, 8)) === 1;
+      for (let j = 0; j < 8; j += 1) if (j !== i && !peek(j)) expect(ringPose(j, i, 8, view).opacity).toBeLessThan(0.3);
+    }
+  });
+
+  it('lets only the projects next to the one in front peek in on a phone, at the edges of the screen', () => {
+    const view = viewFor(390, 844);
+    for (let j = 0; j < 7; j += 1) {
+      const pose = ringPose(j, 0, 7, view);
+      const away = Math.abs(offset(j, 0, 7));
+      if (away === 1) {
+        expect(pose.opacity).toBeCloseTo(0.68, 2);
+        expect(pose.blur).toBeLessThan(4);
+        // Its centre, projected, past the card in front's edge and its inner edge inside the screen.
+        const centre = pose.x / (1 - pose.z);
+        expect(Math.abs(centre)).toBeGreaterThan(0.39 * 390);
+        expect(Math.abs(centre) - ((ringFor(view).card * pose.scale) / (1 - pose.z)) * 0.5).toBeLessThan(195);
+      } else if (away > 1) expect(pose.opacity).toBeLessThan(0.02);
     }
   });
 
