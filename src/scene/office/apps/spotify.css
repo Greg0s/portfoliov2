@@ -536,22 +536,11 @@
 }
 
 .sp-side-cover {
-  display: flex;
-  align-items: flex-end;
+  display: block;
   aspect-ratio: 1;
-  padding: 14px;
   border-radius: 8px;
   box-sizing: border-box;
   background-size: cover;
-}
-
-.sp-side-cover i {
-  color: rgb(255 255 255 / 85%);
-  font-size: 30px;
-  font-style: normal;
-  font-weight: 900;
-  line-height: 1;
-  text-transform: uppercase;
 }
 
 .sp-side .sp-pill {
