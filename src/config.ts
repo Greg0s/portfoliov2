@@ -3,7 +3,7 @@ export const config = {
   name: 'Grégoire Tinnes',
   email: 'gregoire.tinnes@gmail.com',
   links: {
-    linkedin: 'https://www.linkedin.com/in/gr%C3%A9goire-tinnes-6776a41a1/',
+    linkedin: 'https://www.linkedin.com/in/gregoire-tinnes/',
     github: 'https://github.com/Greg0s',
     instagram: 'https://www.instagram.com/gregoire.raw/',
   },
