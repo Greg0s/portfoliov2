@@ -20,7 +20,7 @@ interface Props {
 const { locale } = Astro.props;
 const label = t(locale);
 const image = (path: string): string => withBase(`/images/${path}`);
-const cvFile = config.cv.split('/').at(-1) ?? '';
+const cvFile = config.cv[locale].split('/').at(-1) ?? '';
 /** Grégoire's photos made by `pnpm optimize-screen`: the screen draws one, and another each time the bin is emptied. */
 const WALLPAPERS = [1, 2, 3, 4].map((n) => image(`screen/wallpaper-${String(n)}.webp`));
 
@@ -224,7 +224,7 @@ const binIcon = image('taskbar/recycle-bin.webp');
           <div class="page" data-page={page.name} data-height={page.height} style={`background: ${page.background}`}>
             <div class="scroll" style={`height: ${String(page.height)}px`}>
               {page.name === 'CV' ? (
-                <img class="cv" data-src={image('screen/cv.webp')} alt="" width="794" height="1123" />
+                <img class="cv" data-src={image(`screen/cv-${locale}.webp`)} alt="" width="794" height="1123" />
               ) : (
                 page.slices.map((slice) => <img data-src={image(`screen/${slice}`)} alt="" width="1280" />)
               )}

@@ -18,13 +18,14 @@ interface Props {
 
 const { locale } = Astro.props;
 const label = t(locale);
-// The CV joins the links once its PDF is in public/ (main spec §8.2).
-const hasCv = existsSync(`public${config.cv}`);
+// The CV in the page's language joins the links once its PDF is in public/ (main spec §8.2).
+const cv = config.cv[locale];
+const hasCv = existsSync(`public${cv}`);
 // Each link shows its page on the office's screen when hovered (office spec §6).
 const links = [
   { text: 'LinkedIn', href: config.links.linkedin, page: 'LinkedIn' },
   { text: 'GitHub', href: config.links.github, page: 'GitHub' },
-  ...(hasCv ? [{ text: `${label('contact.cv')} (PDF)`, href: withBase(config.cv), page: 'CV' }] : []),
+  ...(hasCv ? [{ text: `${label('contact.cv')} (PDF)`, href: withBase(cv), page: 'CV' }] : []),
   { text: 'Instagram', href: config.links.instagram, page: 'Instagram' },
 ];
 ---
