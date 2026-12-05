@@ -1,7 +1,8 @@
 /**
  * Grégoire's playlists on the screen's Spotify (office spec §6, « Les logiciels »), as he gave them on 2 December 2026:
- * Electro Chill opens first, on Vaitimbora, paused, as on his screenshot of 3 December 2026, with its tracks and their
- * covers cropped from it. « Coool » and « Coups de ❤ » show the first twenty tracks of the real ones (`count` is the whole
+ * Electro Chill opens first, on Vaitimbora, paused, as on his screenshot of 3 December 2026, with its tracks; Vaitimbora's
+ * cover is cropped from it, the nine others are the full covers he gave on 5 December 2026 (480 px, so that they stay
+ * sharp large on the right). « Coool » and « Coups de ❤ » show the first twenty tracks of the real ones (`count` is the whole
  * playlist's); the others are only in the library. « Coool » has its own cover, cropped from
  * his screenshot, and his other playlists theirs, his own photos (his screenshots and word of 3 December 2026); the
  * other tracks' covers are gradients of two colours, but for the three first of « Coool »: covers he made himself.
@@ -56,7 +57,7 @@ export const PLAYLISTS: Playlist[] = [
     tracks: [],
   },
   {
-    // Opened first, on Vaitimbora, as on Grégoire's screenshot of 3 December 2026 (its covers cropped from it).
+    // Opened first, on Vaitimbora, as on Grégoire's screenshot of 3 December 2026.
     name: 'Electro Chill',
     owner: 'Spotify',
     colors: ['#0b3f94', '#062a66'],
