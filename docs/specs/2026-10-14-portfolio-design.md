@@ -230,7 +230,7 @@ public/
   models/               petit-prince.glb (version optimisée)
   images/               rendus de repli de la planète, couches du bureau, captures de l'écran,
                         fond d'écran, icônes de la barre des tâches
-  cv/                   CV en PDF (en anglais, seule version, sans numéro de téléphone)
+  cv/                   CV en PDF, en anglais et en français (chaque langue du site lie le sien), sans numéro de téléphone
 scripts/                rendu des couches et des images de repli, optimisation des médias
 tests/
   unit/                 Vitest
@@ -313,7 +313,7 @@ Liste et ordre choisis par Grégoire le 31 octobre 2026 : La Fabrique des Mondes
 - les photos et visuels en haute définition des études de cas ;
 - de nouvelles captures de LinkedIn, GitHub et Instagram si ces pages changent avant la mise en service (méthode : spec du bureau, section 6).
 
-Déjà fournis, gardés dans les fichiers du canevas : le CV (en anglais seulement et sans numéro de téléphone ; publié tel quel avec son adresse, décision de Grégoire du 24 octobre 2026, dans `public/cv/`), les captures des pages, le fond d'écran, les icônes de la barre des tâches et de la Corbeille ; l'adresse email à afficher est gregoire.tinnes@gmail.com (choix de Grégoire du 4 novembre 2026, à la place de contact@gregoiretinn.es).
+Déjà fournis, gardés dans les fichiers du canevas : le CV (en anglais et en français depuis la version du 5 décembre 2026, chaque langue du site liant le sien ; sans numéro de téléphone ; publié tel quel avec son adresse, décision de Grégoire du 24 octobre 2026, dans `public/cv/`), les captures des pages, le fond d'écran, les icônes de la barre des tâches et de la Corbeille ; l'adresse email à afficher est gregoire.tinnes@gmail.com (choix de Grégoire du 4 novembre 2026, à la place de contact@gregoiretinn.es).
 
 ## 9. Qualité
 
