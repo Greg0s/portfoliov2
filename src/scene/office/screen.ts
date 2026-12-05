@@ -2,7 +2,8 @@
  * The screen comes alive (office spec §6): the copy of the screen's template laid onto the monitor, run here. On desktop,
  * hovering a link of the contact opens its page in Firefox, from its icon in the taskbar to the full screen in 0.4 s,
  * with the four pages in four tabs, the hovered one in front; the email opens Thunderbird instead, and Firefox shrinks
- * back. A page left under the mouse scrolls slowly down after 1.1 s, to its end in 5 to 12 s (at most 140 px/s); the
+ * back (and Thunderbird when a page is hovered after the email: every hover leaves one window open, Grégoire's ask of
+ * 5 December 2026). A page left under the mouse scrolls slowly down after 1.1 s, to its end in 5 to 12 s (at most 140 px/s); the
  * windows shrink back 0.6 s after the mouse leaves the links. On desktop, the visitor can also click: every icon of the
  * taskbar opens its app (office spec §6, « Les logiciels », Grégoire's ask of 2 December 2026), each in its own window, several at once;
  * a click on the icon of the window in front minimizes it, on another one brings it to the front. Firefox's tabs bring
@@ -418,7 +419,14 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   };
   const enter = (event: Event): void => {
     const page = pageOf(event.target);
-    if (page && live && !crashing) show(page);
+    if (!page || !live || crashing) return;
+    // Every other window shrinks back to the taskbar: the page hovered last is the only one open (Firefox goes when
+    // the email takes over, Thunderbird when a page does, and any app opened by a click before).
+    const win = page === 'Email' ? 'mail' : 'firefox';
+    for (const [name, node] of windows) {
+      if (name !== win && node.hasAttribute('data-shown')) present(name, false);
+    }
+    show(page);
   };
   const leave = (event: Event): void => {
     if (!pageOf(event.target) || crashing) return;

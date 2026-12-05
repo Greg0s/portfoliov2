@@ -47,9 +47,16 @@ test.describe('on desktop', () => {
     }
     expect(requested.length).toBeGreaterThan(0);
 
-    // The email opens the mail app instead.
+    // The email opens the mail app instead, and Firefox shrinks back; a link hovered next shrinks the mail app back.
     await page.locator('.email > a').hover();
     await expect(desktop).toHaveAttribute('data-open', 'mail');
+    await expect(desktop.locator('[data-firefox]')).not.toHaveAttribute('data-shown');
+    await page.locator('a[data-screen-page="LinkedIn"]').hover();
+    await expect(desktop).toHaveAttribute('data-open', 'firefox');
+    await expect(desktop.locator('[data-mail]')).not.toHaveAttribute('data-shown');
+    await page.locator('.email > a').hover();
+    await expect(desktop).toHaveAttribute('data-open', 'mail');
+    await expect(desktop.locator('[data-firefox]')).not.toHaveAttribute('data-shown');
 
     // Away from the links, the window stays 0.6 s, then shrinks back. Timed in the page, from the pointer leaving the
     // link to the window closing: a busy runner delays the test's own steps, never the page's clock.
