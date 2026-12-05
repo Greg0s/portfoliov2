@@ -2,10 +2,10 @@
  * Spotify (office spec §6, « Les logiciels »): Grégoire's playlists, one open, and a track of his selection paused in the player
  * (his ask of 2 December 2026), laid out as his own Spotify on his screenshot of 3 December: the library on the left, the
  * playlist with its album and date columns, the track playing on the right. The play button plays it, silently: the progress moves on, nothing more. A click on
- * a track puts it in the player, on a playlist of the library opens it.
+ * a track puts it in the player; the library's other playlists don't open (Grégoire's choice of 3 December 2026).
  */
 import './spotify.css';
-import { PLAYLISTS, type Playlist, type Track } from './spotify-data';
+import { ELECTRO_CHILL, PLAYLISTS, type Playlist, type Track } from './spotify-data';
 import { escape, frame } from './frame';
 import type { MountApp } from './types';
 
@@ -17,7 +17,6 @@ const TEXT = {
     recent: 'Récents',
     playlist: 'Playlist',
     publicPlaylist: 'Playlist publique',
-    tracks: (count: number, duration: string) => `${String(count)} titres, ${duration}`,
     title: 'Titre',
     album: 'Album',
     added: 'Date d’ajout',
@@ -29,7 +28,6 @@ const TEXT = {
     artist: 'À propos de l’artiste',
     listeners: 'auditeurs mensuels',
     follow: 'S’abonner',
-    months: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
   },
   en: {
     search: 'What do you want to play?',
@@ -38,7 +36,6 @@ const TEXT = {
     recent: 'Recents',
     playlist: 'Playlist',
     publicPlaylist: 'Public Playlist',
-    tracks: (count: number, duration: string) => `${String(count)} songs, ${duration}`,
     title: 'Title',
     album: 'Album',
     added: 'Date added',
@@ -50,7 +47,6 @@ const TEXT = {
     artist: 'About the artist',
     listeners: 'monthly listeners',
     follow: 'Follow',
-    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   },
 };
 
@@ -60,34 +56,8 @@ const seconds = (duration: string): number => {
 };
 const clock = (total: number): string =>
   `${String(Math.floor(total / 60))}:${String(Math.floor(total % 60)).padStart(2, '0')}`;
-/** The whole playlist's length: Spotify's own when we have it, otherwise from the tracks shown and its count. */
-const length = (playlist: Playlist, locale: 'fr' | 'en'): string => {
-  let [hours, minutes] = playlist.length ?? [0, 0];
-  if (!playlist.length) {
-    const shown = playlist.tracks.reduce((sum, track) => sum + seconds(track.duration), 0);
-    const total = (shown / Math.max(1, playlist.tracks.length)) * (playlist.count ?? playlist.tracks.length);
-    const rounded = Math.round(total / 60);
-    hours = Math.floor(rounded / 60);
-    minutes = rounded % 60;
-  }
-  if (hours && !minutes) return `${String(hours)} h`;
-  if (locale === 'fr') return hours ? `${String(hours)} h ${String(minutes)} min` : `${String(minutes)} min`;
-  return hours ? `${String(hours)} hr ${String(minutes)} min` : `${String(minutes)} min`;
-};
 const gradient = (colors: readonly [string, string]): string =>
   `background-image: linear-gradient(135deg, ${colors[0]}, ${colors[1]})`;
-/** A track's cover: a gradient of its own, drawn from its title. */
-const trackCover = (track: Track): string => {
-  let hash = 0;
-  for (const char of track.title + track.artist) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
-  return gradient([`hsl(${String(hash)} 62% 52%)`, `hsl(${String((hash + 70) % 360)} 55% 28%)`]);
-};
-/** A day as Spotify writes it: « 20 juin 2023 », « Jun 20, 2023 ». */
-const day = (iso: string, locale: 'fr' | 'en'): string => {
-  const [year = '', month = 1, date = 1] = iso.split('-').map((part, index) => (index ? Number(part) : part));
-  const name = TEXT[locale].months[Number(month) - 1] ?? '';
-  return locale === 'fr' ? `${String(date)} ${name} ${String(year)}` : `${name} ${String(date)}, ${String(year)}`;
-};
 const PIN =
   '<svg class="sp-pin" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.8 1.1 14.9 7.2l-1.4.4-2.6 2.6.1 3-1.4 1.4-2.8-2.8L3.3 15.2l-.5-.5 3.4-3.5-2.8-2.8L4.8 7l3 .1 2.6-2.6z"/></svg>';
 /** Spotify's icons, drawn as its app draws them, in 24 × 24. */
@@ -138,11 +108,8 @@ export const mount: MountApp = (context) => {
     playlist.image ? `background-image: url('${context.asset(playlist.image)}')` : gradient(playlist.colors);
   const nameOf = (playlist: Playlist): string =>
     context.locale === 'en' && playlist.english ? playlist.english : playlist.name;
-  /** A track's own cover when we have it (covers Grégoire made himself, 3 December 2026), otherwise its gradient. */
   const coverOf = (track: Track): string =>
-    track.cover
-      ? `background-image: url('${context.asset(`images/screen/spotify/track-${track.cover}.webp`)}')`
-      : trackCover(track);
+    `background-image: url('${context.asset(`images/screen/spotify/track-${track.cover}.webp`)}')`;
   /** A liked track's green tick, otherwise the button that adds it. */
   const saved = (track: Track): string =>
     track.liked ? '<span class="sp-liked">✓</span>' : `<span class="sp-save">${icon(ICONS.plus)}</span>`;
@@ -150,13 +117,9 @@ export const mount: MountApp = (context) => {
   const order = PLAYLISTS.map((_, index) => index).sort(
     (a, b) => Number(Boolean(PLAYLISTS[b]?.pinned)) - Number(Boolean(PLAYLISTS[a]?.pinned)),
   );
-  const open = Math.max(
-    0,
-    PLAYLISTS.findIndex((playlist) => playlist.paused !== undefined),
-  );
-  let playingList = open;
-  let playing = PLAYLISTS[open]?.paused ?? 0;
-  let at = PLAYLISTS[open]?.at ?? 72;
+  const open = ELECTRO_CHILL;
+  let playing = open.paused;
+  let at = open.at;
   let isPlaying = false;
   let timer = 0;
 
@@ -194,7 +157,7 @@ export const mount: MountApp = (context) => {
   const end = body.querySelector<HTMLElement>('[data-sp-end]');
   const bar = body.querySelector<HTMLElement>('[data-sp-bar]');
 
-  const current = () => PLAYLISTS[playingList]?.tracks[playing];
+  const current = () => open.tracks[playing];
 
   const drawLists = (): void => {
     if (!lists) return;
@@ -204,30 +167,29 @@ export const mount: MountApp = (context) => {
         if (!playlist) return '';
         const liked = playlist.english === 'Liked Songs';
         return `
-      <div class="sp-list${index === open ? ' on' : ''}">
+      <div class="sp-list${playlist === open ? ' on' : ''}">
         <span class="sp-cover${liked ? ' liked' : ''}" style="${cover(playlist)}">${liked ? '♥' : ''}</span>
-        <span><b class="${index === playingList ? 'green' : ''}">${escape(nameOf(playlist))}</b><small>${playlist.pinned ? PIN : ''}${text.playlist} • ${escape(playlist.owner)}</small></span>
+        <span><b class="${playlist === open ? 'green' : ''}">${escape(nameOf(playlist))}</b><small>${playlist.pinned ? PIN : ''}${text.playlist} • ${escape(playlist.owner)}</small></span>
       </div>`;
       })
       .join('');
   };
   const drawView = (): void => {
-    const playlist = PLAYLISTS[open];
-    if (!view || !playlist) return;
+    const playlist = open;
+    if (!view) return;
     view.style.setProperty('--tint', playlist.colors[0]);
     view.innerHTML = `
-      <div class="sp-sticky" data-sp-sticky><span class="sp-big-play" data-sp-big>${isPlaying && open === playingList ? '❚❚' : '▶'}</span><b>${escape(nameOf(playlist))}</b></div>
+      <div class="sp-sticky" data-sp-sticky><span class="sp-big-play" data-sp-big>${isPlaying ? '❚❚' : '▶'}</span><b>${escape(nameOf(playlist))}</b></div>
       <div class="sp-head">
         <span class="sp-cover big" style="${cover(playlist)}"></span>
         <div>
           <small class="sp-kind">${text.publicPlaylist}</small>
           <h1>${escape(nameOf(playlist))}</h1>
-          ${playlist.description ? `<p>${escape(playlist.description)}</p>` : ''}
-          <span class="sp-meta"><span class="sp-add-round">${icon(ICONS.plus)}</span>${playlist.owner === 'Spotify' ? `<span class="sp-owner-logo" style="${context.icon(6, 22)}"></span>` : `<span class="sp-me small" style="background: center / cover url('${context.asset('images/screen/avatar.webp')}')"></span>`}<b>${escape(playlist.owner)}</b>${playlist.count ? ` • ${text.tracks(playlist.count, length(playlist, context.locale))}` : ''}</span>
+          <span class="sp-meta"><span class="sp-add-round">${icon(ICONS.plus)}</span><span class="sp-owner-logo" style="${context.icon(6, 22)}"></span><b>${escape(playlist.owner)}</b></span>
         </div>
       </div>
       <div class="sp-actions">
-        <span class="sp-big-play" data-sp-big>${isPlaying && open === playingList ? '❚❚' : '▶'}</span>
+        <span class="sp-big-play" data-sp-big>${isPlaying ? '❚❚' : '▶'}</span>
         <span class="sp-cover tiny" style="${cover(playlist)}"></span>
         ${icon(ICONS.shuffle, 'green')}${icon(ICONS.download)}${icon(ICONS.invite)}<span class="sp-more">•••</span>
         <span class="sp-sort">${icon(ICONS.search)}${text.sort} ${icon(ICONS.queue)}</span>
@@ -237,14 +199,12 @@ export const mount: MountApp = (context) => {
         <div class="sp-row sp-row-head"><span>#</span><span>${text.title}</span><span>${text.album}</span><span>${text.added}</span><span>${icon(ICONS.clock)}</span></div>
         ${playlist.tracks
           .map((track, index) => {
-            const added = playlist.added?.[index] ?? playlist.added?.at(-1);
-            const when = playlist.ago ? playlist.ago[context.locale] : added ? day(added, context.locale) : '';
             return `
-          <div class="sp-row${index === playing && open === playingList ? ' on' : ''}" data-sp-track="${String(index)}">
-            <span>${index === playing && open === playingList && isPlaying ? '<i class="sp-eq"><b></b><b></b><b></b></i>' : String(index + 1)}</span>
+          <div class="sp-row${index === playing ? ' on' : ''}" data-sp-track="${String(index)}">
+            <span>${index === playing && isPlaying ? '<i class="sp-eq"><b></b><b></b><b></b></i>' : String(index + 1)}</span>
             <span class="sp-track"><span class="sp-cover small" style="${coverOf(track)}"></span><span><b>${escape(track.title)}</b><small><i class="sp-mv">${icon(ICONS.video)}</i>${escape(track.artist)}</small></span></span>
             <span class="sp-album">${escape(track.album ?? track.title)}</span>
-            <span>${when}</span>
+            <span>${playlist.ago[context.locale]}</span>
             <span class="sp-length">${track.liked ? '<span class="sp-liked">✓</span>' : ''}${track.duration}</span>
           </div>`;
           })
@@ -253,8 +213,7 @@ export const mount: MountApp = (context) => {
   };
   const drawPlayer = (): void => {
     const track = current();
-    const playlist = PLAYLISTS[playingList];
-    if (!track || !playlist) return;
+    if (!track) return;
     if (now)
       now.innerHTML = `<span class="sp-cover mid" style="${coverOf(track)}"></span><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span>${saved(track)}`;
     if (play) play.textContent = isPlaying ? '❚❚' : '▶';
@@ -266,12 +225,11 @@ export const mount: MountApp = (context) => {
   /** The track playing, on the right: its cover large, its title, its artist. */
   const drawSide = (): void => {
     const track = current();
-    const playlist = PLAYLISTS[playingList];
-    if (!side || !track || !playlist) return;
+    if (!side || !track) return;
     const artist = track.artist.split(',')[0] ?? track.artist;
     side.innerHTML = `
-      <b class="sp-side-list">${escape(nameOf(playlist))}</b>
-      <span class="sp-side-cover" style="${coverOf(track)}">${track.cover ? '' : `<i>${escape(track.title)}</i>`}</span>
+      <b class="sp-side-list">${escape(nameOf(open))}</b>
+      <span class="sp-side-cover" style="${coverOf(track)}"></span>
       <span class="sp-pill">${icon(ICONS.video)}${text.video}</span>
       <div class="sp-side-title"><span><b>${escape(track.title)}</b><small>${escape(track.artist)}</small></span>${saved(track)}</div>
       <div class="sp-artist">
@@ -308,8 +266,7 @@ export const mount: MountApp = (context) => {
     if (!track) return;
     at += 1;
     if (at >= seconds(track.duration)) {
-      const playlist = PLAYLISTS[playingList];
-      playing = playlist ? (playing + 1) % playlist.tracks.length : 0;
+      playing = (playing + 1) % open.tracks.length;
       at = 0;
       draw();
       return;
@@ -329,19 +286,11 @@ export const mount: MountApp = (context) => {
     const track = target?.closest<HTMLElement>('[data-sp-track]')?.dataset.spTrack;
     // Only Electro Chill opens: the library's playlists stay where they are (Grégoire's choice, 3 December 2026).
     if (track !== undefined) {
-      playingList = open;
       playing = Number(track);
       at = 0;
       setPlaying(true);
-    } else if (target?.closest('[data-sp-play]')) {
+    } else if (target?.closest('[data-sp-play], [data-sp-big]')) {
       setPlaying(!isPlaying);
-    } else if (target?.closest('[data-sp-big]')) {
-      if (open !== playingList) {
-        playingList = open;
-        playing = 0;
-        at = 0;
-        setPlaying(true);
-      } else setPlaying(!isPlaying);
     }
   });
 
@@ -351,7 +300,7 @@ export const mount: MountApp = (context) => {
     focus: () => {
       if (placed) return;
       placed = true;
-      if (PLAYLISTS[open]?.scrolled) scrollToTracks();
+      scrollToTracks();
     },
     dispose: () => {
       window.clearInterval(timer);
