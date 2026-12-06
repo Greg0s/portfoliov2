@@ -33,7 +33,8 @@ interface Props {
 
 const { locale, project, projects } = Astro.props;
 const label = t(locale);
-const { title, lede, summary, coverAlt, period, stats, outcomes, references, did, challenges } = project.text.data;
+const { title, kind, role, lede, summary, coverAlt, period, stats, outcomes, references, did, challenges } =
+  project.text.data;
 const { cover, coverFocus, colors, order, band, links } = project.data;
 const { Content } = await render(project.text);
 // The context's links to other sites open in a new tab, like every other outside link of the case study.
@@ -66,7 +67,10 @@ const peeks = [
 ] as const;
 const shareImage = shareImagePath(locale, project.slug);
 const absolute = (sitePath: string): string => new URL(withBase(sitePath), Astro.site).href;
-const pageTitle = `${title} · ${config.name}`;
+// What a search engine and a shared link show (choice of 6 December 2026): the project's kind in the title, and the
+// summary followed by the role in the description.
+const pageTitle = `${title} · ${kind} · ${config.name}`;
+const pageDescription = `${summary} ${role.replace(/\.?$/, '.')}`;
 const structuredData = caseStudyData({
   root: absolute(pathFor({ id: 'home' }, defaultLocale)),
   home: absolute(home),
@@ -79,6 +83,7 @@ const structuredData = caseStudyData({
   title: pageTitle,
   name: title,
   description: summary,
+  pageDescription,
   image: absolute(shareImage),
   year: project.data.year,
   keywords: project.data.stack,
@@ -92,7 +97,7 @@ const keep = (value: string): string => value.replaceAll(' ', '\u00a0');
 <Base
   locale={locale}
   title={pageTitle}
-  description={summary}
+  description={pageDescription}
   share={{ image: shareImage, alt: coverAlt, type: 'article' }}
   structuredData={structuredData}
 >

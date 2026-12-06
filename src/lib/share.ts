@@ -90,7 +90,10 @@ export function caseStudyData(options: {
   locale: Locale;
   title: string;
   name: string;
+  /** The project's summary, for the work. */
   description: string;
+  /** The page's meta description, for the page; the summary when left out. */
+  pageDescription?: string;
   image: string;
   year: number;
   keywords: readonly string[];
@@ -108,7 +111,7 @@ export function caseStudyData(options: {
         '@id': `${url}#webpage`,
         url,
         name: title,
-        description,
+        description: options.pageDescription ?? description,
         inLanguage: locale,
         isPartOf: { '@id': ids.website(root) },
         mainEntity: { '@id': work },
