@@ -46,6 +46,35 @@ test('after the page has loaded, the case studies come first, then the office, i
   expect(errors).toEqual([]);
 });
 
+test('a phone fetches only the wall picture and the wallpaper it shows, and shows them at the contact', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'a phone sees the desk frame alone, and never draws again');
+  const wall = /\/_astro\/(?!cover\.).+\.(?:avif|webp)$/;
+  const wallpaper = /\/images\/screen\/wallpaper-\d+\.webp$/;
+  await page.goto('./');
+  await expect
+    .poll(async () => (await fetched(page)).files.some(({ url }) => capture.test(url)), { timeout: 60_000 })
+    .toBe(true);
+  const ahead = (await fetched(page)).files.map(({ url }) => url);
+  expect(ahead.filter((url) => wall.test(url))).toHaveLength(1);
+  expect(ahead.filter((url) => wallpaper.test(url))).toHaveLength(1);
+
+  await page.keyboard.press('End');
+  const shown = page.locator('img.office-layer-picture');
+  await expect(shown).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('.office-screen .wallpaper')).toHaveAttribute('src', /wallpaper-\d+\.webp$/);
+  const pictures = await shown.evaluateAll((images) =>
+    images.map((image) => new URL((image as HTMLImageElement).src).pathname),
+  );
+  const paper = await page
+    .locator('.office-screen .wallpaper')
+    .evaluate((image) => new URL((image as HTMLImageElement).src).pathname);
+  expect(pictures).toEqual(ahead.filter((url) => wall.test(url)));
+  expect([paper]).toEqual(ahead.filter((url) => wallpaper.test(url)));
+});
+
 test.describe('with the data saver on', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
