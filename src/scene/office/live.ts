@@ -7,7 +7,6 @@
  */
 import {
   ACESFilmicToneMapping,
-  Color,
   Mesh,
   MeshStandardMaterial,
   PCFShadowMap,
@@ -394,6 +393,26 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
             texture.dispose();
             return;
           }
+          // Proposal `?cadre=4`: the desk photo's shadows lifted (a gamma of 0.6), as a build step would.
+          if (id === 'desk' && new URLSearchParams(location.search).get('cadre') === '4') {
+            const source = texture.image as HTMLImageElement;
+            const canvas = document.createElement('canvas');
+            canvas.width = source.width;
+            canvas.height = source.height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(source, 0, 0);
+              const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const curve = Array.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** 0.6));
+              for (let i = 0; i < data.data.length; i += 4) {
+                data.data[i] = curve[data.data[i] ?? 0] ?? 0;
+                data.data[i + 1] = curve[data.data[i + 1] ?? 0] ?? 0;
+                data.data[i + 2] = curve[data.data[i + 2] ?? 0] ?? 0;
+              }
+              ctx.putImageData(data, 0, 0);
+              texture.image = canvas as unknown as HTMLImageElement;
+            }
+          }
           texture.colorSpace = SRGBColorSpace;
           texture.anisotropy = 4;
           // Cropped to the frame's shape around its focus, as `object-fit: cover`.
@@ -410,7 +429,6 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
           const material = face.material as MeshStandardMaterial;
           material.map?.dispose();
           material.map = texture;
-          material.color = new Color(0xffffff);
           material.needsUpdate = true;
           // Sent to the GPU now, rather than in the first frame of the arrival that shows it.
           renderer.initTexture(texture);

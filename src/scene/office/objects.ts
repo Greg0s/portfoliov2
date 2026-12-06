@@ -639,9 +639,16 @@ function buildDeskFrame(): Group {
   const face = new Group();
   face.add(new Mesh(moulding, light));
   face.add(box(ow - 0.004, oh - 0.004, 0.003, std(0xb59670, 0.8), 0, oh / 2, -0.0045));
-  const picture = box(iw, ih, 0.0015, std(0xffffff, 0.9), 0, oh / 2, 0.0035);
+  // Proposals (`?cadre=1..3`): the photo's face lit more, or set in a white mat.
+  const proposal = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('cadre') ?? '');
+  const gain = { '1': 1.45, '2': 1.8, '3': 1.25 }[proposal] ?? 1;
+  const mat = proposal === '3' ? 0.016 : 0;
+  if (mat) face.add(box(iw, ih, 0.0015, std(0xf4f1ea, 0.9), 0, oh / 2, 0.0033));
+  const pw = iw - 2 * mat;
+  const ph = ih - 2 * mat;
+  const picture = box(pw, ph, 0.0015, std(new Color(gain, gain, gain), 0.9), 0, oh / 2, 0.0035 + (mat ? 0.0004 : 0));
   picture.name = 'picture-desk';
-  const data: PictureData = { type: 'photo', w: iw, h: ih, d: 0.0015 };
+  const data: PictureData = { type: 'photo', w: pw, h: ph, d: 0.0015 };
   picture.userData = data;
   face.add(picture);
   face.rotation.x = -11 * DEG;
