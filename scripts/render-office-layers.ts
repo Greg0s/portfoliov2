@@ -68,6 +68,8 @@ try {
         page.on('pageerror', (error) => logs.push(`page error: ${error.message}`));
         const scale = SCALES[framing] ?? 1;
         const query = new URLSearchParams({ moment, framing, layer, scale: String(scale), overscan: String(OVERSCAN) });
+        // The office's look proposals (`src/scene/office/ideas.ts`), to render their layers.
+        if (args.idees) query.set('idees', args.idees);
         const started = Date.now();
         await page.goto(`http://127.0.0.1:8767/scripts/office/render.html?${query.toString()}`);
         await page.waitForFunction(() => window.__done === true, null, { timeout: 600_000 });

@@ -19,6 +19,7 @@ import { DEG, ROOM, SCREEN } from './common';
 import type { OfficeMoment } from './moments';
 import type { Desk } from './objects';
 import { CITY } from './town';
+import { screenGlow } from './ideas';
 
 export interface OfficeLights {
   exterior: Group;
@@ -120,7 +121,7 @@ export function buildLights(M: OfficeMoment, desk: Desk, shadowSize = 2048): Off
     tone(winLight, m.room.window);
     tone(bounce, m.room.bounce);
     back.color.set(m.room.window[0]);
-    tone(screenLight, m.room.screen);
+    tone(screenLight, screenGlow(m.room.screen));
   };
   set(M);
   return { exterior, interior, set };

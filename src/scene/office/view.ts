@@ -10,6 +10,7 @@ import type { Framing } from './framings';
 import { drawJump, jumpStars, prepareJump } from './jump';
 import type { Head, OfficeScene, PictureSource } from './live';
 import { MOMENTS } from './moments';
+import { idea, look } from './ideas';
 import { createScreen, type Screen } from './screen';
 import { createCartels, type WallPicture } from './wall';
 import { quadMatrix } from '../../lib/quad';
@@ -100,7 +101,12 @@ function skyDetails(frame: FrameSpec, framing: Framing, moment: Moment, horizon:
   }
   // The town's windows that lit up now and then in the layers took two draws each; the live town lights its own.
   for (let k = 0; k < (mob ? 10 : 18) * 2; k += 1) rand();
-  const tint = moment === 'aube' ? ['255, 214, 220', '214, 196, 236'] : ['255, 196, 160', '232, 160, 170'];
+  const tint =
+    moment === 'aube'
+      ? ['255, 214, 220', '214, 196, 236']
+      : idea(4)
+        ? ['150, 165, 230', '120, 130, 200']
+        : ['255, 196, 160', '232, 160, 170'];
   const clouds = (
     [
       [0.1, horizon - (mob ? 120 : 150), mob ? 210 : 420, mob ? 9 : 12, 0],
@@ -158,7 +164,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const { framing, moment } = options;
   // Its own copy: the planet comes down on screens that crop the sky's top (`planetIn`, set on each resize).
   const frame: FrameSpec = { ...FRAMES[framing], planet: [...FRAMES[framing].planet] };
-  const M = MOMENTS[moment];
+  const M = look(MOMENTS[moment], moment === 'crepuscule');
   const rest = live.rest;
   const horizon = rest.horizon;
   const mob = framing === 'mobile';
@@ -217,7 +223,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     background: `radial-gradient(circle, rgba(${glowRgb}, 1) 0%, rgba(${glowRgb}, 0) 70%)`,
   });
   // The setting sun's halo over the sky; the canvas screens its own twin over the hills and the town.
-  const sunHalo = moment === 'crepuscule' ? el('div', 'office-round office-sun-halo', tilt) : null;
+  const sunHalo = moment === 'crepuscule' && !idea(4) ? el('div', 'office-round office-sun-halo', tilt) : null;
   const life = el('div', 'office-layer', tilt);
   const stars: SkyStar[] = details.stars.map((s) => {
     const node = el('span', 'office-round office-star', life);
@@ -231,7 +237,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     });
     return { node, op: s.op, dur: s.dur, delay: s.delay };
   });
-  if (moment === 'aube') {
+  if (moment === 'aube' || idea(4)) {
     const [x, y, d] = frame.moon;
     const moonHalo = el('div', 'office-round office-moon-halo', life);
     Object.assign(moonHalo.style, { left: px(x - d * 3), top: px(y - d * 3), width: px(d * 6), height: px(d * 6) });
