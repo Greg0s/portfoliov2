@@ -1,5 +1,5 @@
 // Injected by scripts/ios/serve.ts into a page asked with `?ios=<name>`: keeps each WebGL drawing readable, then sends
-// the planet's canvas as a JPEG at 10 s (`POST /shot`). The simulator's own screenshots
+// the planet's canvas as a JPEG once it is ready (`POST /shot`). The simulator's own screenshots
 // hang once the planet plays, so the page takes its own. Then it opens the next page, if `next` names one.
 (() => {
   const params = new URLSearchParams(location.search);
@@ -13,10 +13,14 @@
       type.startsWith('webgl') ? { ...options, preserveDrawingBuffer: true } : options,
     );
   };
-  const shoot = async (at) => {
-    // The planet's own canvas, sharp (600 px at most), on the night's black: what the loops or the live planet draw.
-    const planet = document.querySelector('.planet-canvas');
-    if (!planet || !planet.width) return;
+  // Once the planet says it is ready (and 3 s more, for the scarf to move), its own canvas, sharp (600 px at most),
+  // on the night's black; or, after 60 s, what the page holds instead, as a report.
+  const ready = () => performance.getEntriesByName('journey:planet-ready').length > 0;
+  const shoot = async () => {
+    const planet = [...document.querySelectorAll('.planet-canvas')].find(
+      (canvas) => canvas.width && canvas.isConnected,
+    );
+    if (!planet) return false;
     const size = Math.min(600, planet.width);
     const out = document.createElement('canvas');
     out.width = size;
@@ -25,8 +29,20 @@
     context.fillStyle = '#05070c';
     context.fillRect(0, 0, out.width, out.height);
     context.drawImage(planet, 0, 0, out.width, out.height);
-    await fetch(`/shot?name=${name}-${at}`, { method: 'POST', body: out.toDataURL('image/jpeg', 0.85) });
+    await fetch(`/shot?name=${name}`, { method: 'POST', body: out.toDataURL('image/jpeg', 0.85) });
+    return true;
   };
-  for (const at of [10]) setTimeout(() => shoot(at), at * 1000);
-  if (next) setTimeout(() => location.assign(next), 17000);
+  const started = Date.now();
+  let readyAt = 0;
+  const wait = async () => {
+    if (!readyAt && ready()) readyAt = Date.now();
+    if (readyAt && Date.now() - readyAt >= 3000 && (await shoot())) return true;
+    if (Date.now() - started < 60000) return new Promise((done) => setTimeout(() => done(wait()), 1000));
+    const canvases = [...document.querySelectorAll('canvas')].map((canvas) => `${canvas.className} ${canvas.width}`);
+    await fetch('/report', { method: 'POST', body: JSON.stringify({ page: name, ready: ready(), canvases }) });
+    return false;
+  };
+  void new Promise((done) => setTimeout(done, 3000)).then(wait).then(() => {
+    if (next) location.assign(next);
+  });
 })();
