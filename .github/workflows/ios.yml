@@ -53,29 +53,24 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           mkdir -p shots
 
-      # Safari first opens the probe (a fresh Safari can take a while to answer its first link), then each page of
-      # the planet: screenshots along the way, each also sent as a small thumbnail in a notice, readable from the
-      # run's checks without the artifact. Each simulator command has a minute at most.
+      # Safari opens the probe (a fresh Safari can take a while to answer its first link, so asked again), which then
+      # opens the planet's pages. The simulator's screenshots hang once the planet plays: the pages take their own,
+      # sent as small thumbnails in notices, readable from the run's checks without the artifact.
       - name: What Safari plays, and the planet
-        timeout-minutes: 12
+        timeout-minutes: 8
         run: |
           limit() { "$@" >> sim.log 2>&1 & pid=$!; for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || { wait $pid; return; }; sleep 1; done; pkill -P $pid; kill $pid; echo "timed out: $*"; return 1; }
           open() { for try in 1 2 3 4; do limit xcrun simctl openurl "$UDID" "http://localhost:4321$1" && return; sleep 10; done; }
-          shot() {
-            limit xcrun simctl io "$UDID" screenshot "shots/$1.png" || return 0
-            sips -s format jpeg -s formatOptions 45 -Z 300 "shots/$1.png" --out "shots/$1.jpg" > /dev/null
-            echo "::notice title=shot $1::$(base64 < "shots/$1.jpg" | tr -d '\n')"
-          }
           open /ios-probe.html
-          for i in $(seq 1 30); do sleep 3; [ "$(ls reports 2>/dev/null | wc -l)" -ge 2 ] && break; done
-          shot probe
+          for i in $(seq 1 40); do sleep 3; [ "$(ls reports 2>/dev/null | wc -l)" -ge 2 ] && break; done
           cat reports/*.json || true
-          for page in "default|/?ios=1" "live|/?planete=live&ios=1"; do
-            name=${page%%|*}
-            open "${page#*|}"
-            for t in 3 8 15 25; do sleep $(( t - ${last:-0} )); last=$t; shot "$name-$t"; done
-            last=0
-          done
+          # Then the probe opens the planet, which takes its own screenshots (scripts/ios/shot.js).
+          for i in $(seq 1 40); do sleep 3; [ "$(ls shots/*.jpg 2>/dev/null | wc -l)" -ge 6 ] && break; done
+          ls shots
+
+      - if: always()
+        name: The planet's screenshots
+        run: for shot in shots/*.jpg; do [ -f "$shot" ] && echo "::notice title=shot $(basename "$shot" .jpg)::$(base64 < "$shot" | tr -d '\n')"; done
 
       # Also as notices on the run, readable from its checks without downloading the artifact.
       - if: always()

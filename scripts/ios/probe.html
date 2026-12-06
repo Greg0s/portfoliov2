@@ -124,6 +124,8 @@
       show();
       await report();
       document.title = 'done';
+      // Then the planet as a visitor gets it, and the live planet, each taking its own screenshots (scripts/ios/shot.js).
+      location.assign('/?ios=default&next=' + encodeURIComponent('/?planete=live&ios=live'));
     </script>
   </body>
 </html>

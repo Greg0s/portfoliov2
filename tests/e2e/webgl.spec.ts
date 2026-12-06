@@ -116,6 +116,7 @@ test('where AV1 in 4:4:4 does not play, as in Safari, the loops come in grey H.2
   test.skip(browserName === 'webkit', 'the smoke test alone runs in WebKit');
   // Safari's answer, in Chromium: no AV1, H.264 still.
   await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its element, below
     const canPlay = HTMLMediaElement.prototype.canPlayType;
     HTMLMediaElement.prototype.canPlayType = function (type: string) {
       return type.includes('av01') ? '' : canPlay.call(this, type);

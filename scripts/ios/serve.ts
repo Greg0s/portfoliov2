@@ -4,7 +4,7 @@
  * Usage: `node scripts/ios/serve.ts [port]`.
  */
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 
 const root = resolve('dist');
@@ -46,6 +46,26 @@ createServer((request, response) => {
     });
     return;
   }
+  // A page's own screenshots (scripts/ios/shot.js), as JPEG files in shots/.
+  if (request.method === 'POST' && url.pathname === '/shot') {
+    let body = '';
+    request.on('data', (chunk: Buffer) => {
+      body += chunk.toString();
+    });
+    request.on('end', () => {
+      const name = (url.searchParams.get('name') ?? 'shot').replace(/[^\w-]/g, '');
+      mkdirSync('shots', { recursive: true });
+      writeFileSync(join('shots', `${name}.jpg`), Buffer.from(body.replace(/^data:[^,]*,/, ''), 'base64'));
+      console.log(`shot ${name}`);
+      response.writeHead(204).end();
+    });
+    return;
+  }
+  if (url.pathname === '/ios-shot.js') {
+    response.writeHead(200, { 'content-type': 'text/javascript' });
+    createReadStream(resolve('scripts/ios/shot.js')).pipe(response);
+    return;
+  }
   // The probe of what Safari plays, beside the site.
   let path =
     url.pathname === '/ios-probe.html'
@@ -74,6 +94,13 @@ createServer((request, response) => {
       'accept-ranges': 'bytes',
     });
     createReadStream(path, { start, end }).pipe(response);
+    return;
+  }
+  // A page asked with ?ios= takes its own screenshots, from a script first in its head.
+  if (type.startsWith('text/html') && url.searchParams.has('ios')) {
+    const page = readFileSync(path, 'utf8').replace('<head>', '<head><script src="/ios-shot.js"></script>');
+    response.writeHead(200, { 'content-type': type });
+    response.end(page);
     return;
   }
   response.writeHead(200, { 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes' });
