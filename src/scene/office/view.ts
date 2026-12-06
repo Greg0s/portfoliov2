@@ -7,6 +7,7 @@
 import { arrivalState, type ArrivalState } from './arrival';
 import { coverFit, FRAMES, planetIn, type Fit, type FrameSpec } from './frame';
 import type { Framing } from './framings';
+import { takeFirstPictures } from './first-draw';
 import { drawJump, jumpStars, prepareJump } from './jump';
 import type { Head, OfficeScene, PictureSource } from './live';
 import { MOMENTS } from './moments';
@@ -150,6 +151,13 @@ let lifeTimes: (CSSNumberish | null)[] = [];
 /** A new draw, or, in the other language, the pictures the wall showed (the same files, their labels translated). */
 function firstDraw(pools: ReadonlyMap<string, readonly WallPicture[]>): Map<string, WallPicture> {
   const picks = draw(pools);
+  // On a phone, the draw the loading-ahead queue made, whose files it fetched.
+  const ahead = takeFirstPictures();
+  if (ahead)
+    for (const [frame, index] of ahead) {
+      const picture = pools.get(frame)?.[index];
+      if (picture) picks.set(frame, picture);
+    }
   if (!reachedBySwitch()) return picks;
   for (const [frame, pool] of pools) {
     const src = shown.get(frame)?.src;

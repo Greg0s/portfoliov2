@@ -126,6 +126,9 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
   // The pictures, on the white faces of their frames, which multiply them as paper would take the light.
   const faces = new Map<string, { image: HTMLImageElement; ratio: number }>();
   for (const face of rest.pictures) {
+    // On phones, only the frame on the desk is in the field (`wall.ts`): the wall's pictures, far to the left of the
+    // screen at every point of the arrival, are never laid, so that they never load.
+    if (framing === 'mobile' && face.id !== 'desk') continue;
     const image = el('img', 'office-layer-picture', face.id === 'desk' ? desk : room);
     image.alt = '';
     image.decoding = 'async';

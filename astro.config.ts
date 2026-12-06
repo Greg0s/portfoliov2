@@ -14,6 +14,8 @@ export default defineConfig({
   site: process.env.SITE_URL ?? 'https://gregoiretinn.es',
   base,
   trailingSlash: 'always',
+  // Every stylesheet in its page (about 14 KB compressed on the home): the first paint waits on no other request.
+  build: { inlineStylesheets: 'always' },
   // The old site's URLs (main spec §4); static pages that send the visitor on.
   redirects: buildRedirects(base),
   // Only where the code asks for it: a card's case study, from the first touch (src/motion/dive.ts).
