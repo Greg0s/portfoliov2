@@ -32,6 +32,7 @@ let count = 0;
 
 createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
+  console.log(`${request.method ?? 'GET'} ${url.pathname}${url.search} ${request.headers.range ?? ''}`);
   if (request.method === 'POST' && url.pathname === '/report') {
     let body = '';
     request.on('data', (chunk: Buffer) => {

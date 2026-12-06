@@ -23,7 +23,7 @@ permissions:
 jobs:
   iphone:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 
@@ -53,27 +53,36 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           mkdir -p shots
 
+      # Each simulator command has a minute at most: a Safari that does not answer must not hold the run.
       - name: What Safari plays
         run: |
-          xcrun simctl openurl "$UDID" "http://localhost:4321/ios-probe.html"
+          limit() { "$@" & pid=$!; for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || { wait $pid; return; }; sleep 1; done; kill $pid; echo "timed out: $*"; }
+          limit xcrun simctl launch "$UDID" com.apple.mobilesafari
+          sleep 10
+          limit xcrun simctl openurl "$UDID" "http://localhost:4321/ios-probe.html"
           for i in $(seq 1 30); do sleep 3; [ "$(ls reports 2>/dev/null | wc -l)" -ge 2 ] && break; done
-          xcrun simctl io "$UDID" screenshot shots/probe.png
+          limit xcrun simctl io "$UDID" screenshot shots/probe.png
           cat reports/*.json || true
 
       # The planet as a visitor gets it, then the live planet forced, for the comparison.
       - name: The planet
         run: |
+          limit() { "$@" & pid=$!; for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || { wait $pid; return; }; sleep 1; done; kill $pid; echo "timed out: $*"; }
           for page in "default|/" "live|/?planete=live"; do
             name=${page%%|*}; path=${page#*|}
-            xcrun simctl openurl "$UDID" "http://localhost:4321$path"
+            limit xcrun simctl openurl "$UDID" "http://localhost:4321$path"
             sleep 10
-            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            limit xcrun simctl io "$UDID" screenshot "shots/$name.png"
             xcrun simctl io "$UDID" recordVideo --codec=h264 --force "shots/$name.mp4" &
             recorder=$!
             sleep 12
             kill -INT $recorder
             wait $recorder || true
           done
+
+      - if: always()
+        name: What the server saw
+        run: cat serve.log || true
 
       - if: always()
         uses: actions/upload-artifact@v7
