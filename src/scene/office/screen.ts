@@ -21,6 +21,7 @@
  */
 import { track } from '../../motion/analytics';
 import { reachedBySwitch } from '../../motion/language';
+import { takeFirstWallpaper } from './first-draw';
 import type { AppContext, AppModule, AppName, AppWindow, Photo } from './apps/types';
 
 /** The links' pages; the email opens the mail app. */
@@ -109,11 +110,15 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   // ---- The wallpaper, set before the copy reaches the page so that only the drawn one loads.
   const wallpaper = element.querySelector<HTMLImageElement>('.wallpaper');
   const wallpapers = JSON.parse(wallpaper?.dataset.wallpapers ?? '[]') as string[];
+  // A phone keeps the one the loading-ahead queue drew and fetched.
+  const firstWallpaper = options.mobile ? takeFirstWallpaper() : null;
+  const drawnAhead = firstWallpaper === null ? undefined : wallpapers[firstWallpaper];
   let current = '';
   const drawWallpaper = (keep = false): HTMLImageElement | null => {
     const candidates = wallpapers.length > 1 ? wallpapers.filter((src) => src !== current) : wallpapers;
     const kept = keep && wallpapers.includes(lastWallpaper) ? lastWallpaper : undefined;
-    const next = kept ?? candidates[Math.floor(Math.random() * candidates.length)];
+    const first = current === '' ? drawnAhead : undefined;
+    const next = kept ?? first ?? candidates[Math.floor(Math.random() * candidates.length)];
     if (!wallpaper || next === undefined) return null;
     current = next;
     lastWallpaper = next;
