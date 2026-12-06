@@ -68,7 +68,8 @@ export function onMomentChange(listener: (moment: Moment) => void, search = loca
  * tint is right on the first paint, before any module loads.
  */
 export function applyMoment(): void {
-  const forced = new URLSearchParams(location.search).get('heure');
+  // The moment the visitor chose at the office holds for the visit (proposal `?changer=`).
+  const forced = new URLSearchParams(location.search).get('heure') ?? sessionStorage.getItem('heure');
   const hour = new Date().getHours();
   const moment =
     forced === 'aube' || forced === 'crepuscule' || forced === 'nuit'

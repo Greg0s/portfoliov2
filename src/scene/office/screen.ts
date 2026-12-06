@@ -19,6 +19,7 @@
  * hover would, the next one shrinks Firefox back, the third opens GitHub, and so on through the CV and Instagram, then
  * LinkedIn again; the email is left out. The taskbar's clock shows the visitor's time.
  */
+import { askMoment, CLOCK, LABELS, switchUi } from './moment-switch';
 import { track } from '../../motion/analytics';
 import { reachedBySwitch } from '../../motion/language';
 import { takeFirstWallpaper } from './first-draw';
@@ -601,10 +602,77 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     month: '2-digit',
     year: 'numeric',
   });
+  // Proposal A (`?changer=a`): the clock shows the time of the moment the visitor chose, and opens a flyout with the
+  // three moments, as Windows' own calendar flyout does.
+  const chosenMoment = sessionStorage.getItem('heure');
+  const shownTime =
+    switchUi() === 'a' && (chosenMoment === 'aube' || chosenMoment === 'crepuscule' || chosenMoment === 'nuit')
+      ? CLOCK[chosenMoment]
+      : null;
+  if (switchUi() === 'a') {
+    const time = element.querySelector<HTMLElement>('.time');
+    const flyout = document.createElement('div');
+    Object.assign(flyout.style, {
+      position: 'absolute',
+      right: '10px',
+      bottom: '58px',
+      width: '300px',
+      padding: '14px',
+      borderRadius: '8px',
+      background: 'rgba(36, 36, 42, 0.94)',
+      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.5)',
+      border: '1px solid rgba(255, 255, 255, 0.08)',
+      display: 'none',
+      fontSize: '14px',
+      zIndex: '50',
+      pointerEvents: 'auto',
+    });
+    const lang = options.locale === 'en' ? 'en' : 'fr';
+    const title = document.createElement('div');
+    title.textContent = lang === 'en' ? 'Time of the scene' : 'Heure de la scène';
+    Object.assign(title.style, { fontWeight: '600', marginBottom: '10px', opacity: '0.9' });
+    flyout.append(title);
+    const current = document.documentElement.dataset.moment;
+    const ICONS: Record<string, string> = { aube: '🌅', crepuscule: '🌇', nuit: '🌙' };
+    (['aube', 'crepuscule', 'nuit'] as const).forEach((m) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.innerHTML = `<span>${ICONS[m] ?? ''}&nbsp;&nbsp;${LABELS[m][lang]}</span><span style="opacity:.7">${CLOCK[m]}</span>`;
+      Object.assign(row.style, {
+        display: 'flex',
+        justifyContent: 'space-between',
+        width: '100%',
+        padding: '10px 12px',
+        margin: '2px 0',
+        border: '0',
+        borderRadius: '6px',
+        color: '#fbfbfe',
+        font: 'inherit',
+        cursor: 'pointer',
+        background: m === current ? 'rgba(96, 160, 255, 0.28)' : 'rgba(255, 255, 255, 0.05)',
+      });
+      row.addEventListener('click', (event) => {
+        event.stopPropagation();
+        flyout.style.display = 'none';
+        askMoment(m);
+      });
+      flyout.append(row);
+    });
+    element.append(flyout);
+    if (time) {
+      time.style.cursor = 'pointer';
+      time.style.pointerEvents = 'auto';
+      time.addEventListener('click', (event) => {
+        event.stopPropagation();
+        flyout.style.display = flyout.style.display === 'none' ? 'block' : 'none';
+      });
+    }
+  }
   const tick = (): void => {
     const now = new Date();
     if (clock)
-      clock.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      clock.textContent =
+        shownTime ?? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     if (date) date.textContent = dateFormat.format(now);
   };
   tick();

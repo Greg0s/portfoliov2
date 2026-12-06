@@ -55,7 +55,7 @@ import type { Handoff } from '../planet/handoff';
 import type { LivePlanet } from '../planet/planet';
 import type { OfficeView } from '../office/view';
 import type { OfficeScene } from '../office/live';
-import { asMoment } from '../time';
+import { asMoment, type Moment } from '../time';
 import { withBase } from '../../lib/url';
 import {
   contextAhead,
@@ -2147,6 +2147,53 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       });
   }
 
+  /**
+   * Proposal (`?changer=`): the visitor asks for another moment at the office. Its layers at that moment are prepared
+   * out of sight, then take the office's place in a cross-fade of 1.6 s (a view transition), the sky and the town
+   * changing together. The choice holds for the visit (`sessionStorage`).
+   */
+  function switchMoment(next: Moment): void {
+    if (!office || officeReplacing || !officeView || asMoment(html.dataset.moment) === next) return;
+    const host = office;
+    officeReplacing = true;
+    void import('../office/warmup-layers')
+      .then(({ prepareLayers, framingOf }) => {
+        standInScene = { framing: framingOf(host.clientWidth), moment: next, kind: 'layers' };
+        return prepareLayers(host, host, { moment: next, still: options.still, at: 1 });
+      })
+      .then(async (created) => {
+        const swap = (): void => {
+          html.dataset.moment = next;
+          sessionStorage.setItem('heure', next);
+          officeView?.dispose();
+          officeView = created;
+          officeScene = standInScene;
+          html.dataset.officeScene = 'layers';
+          officeReplacing = false;
+          redraw = true;
+          // Placed now, so that the view transition takes its picture of the new office where it stands.
+          draw(performance.now());
+        };
+        const doc = document as Document & {
+          startViewTransition?: (update: () => void) => { finished: Promise<void> };
+        };
+        if (typeof doc.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          swap();
+          return;
+        }
+        html.classList.add('moment-switching');
+        await doc.startViewTransition(swap).finished.catch(() => undefined);
+        html.classList.remove('moment-switching');
+      })
+      .catch(() => {
+        officeReplacing = false;
+      });
+  }
+  const onMomentAsked = (event: Event): void => {
+    switchMoment((event as CustomEvent<Moment>).detail);
+  };
+  window.addEventListener('office-moment', onMomentAsked);
+
   window.addEventListener('keydown', onKey);
   window.addEventListener('resize', onResize);
   window.addEventListener('hashchange', onHash);
@@ -2397,6 +2444,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     window.removeEventListener('touchmove', onTouchMove);
     window.removeEventListener('touchend', onTouchEnd);
     window.removeEventListener('touchcancel', onTouchCancel);
+    window.removeEventListener('office-moment', onMomentAsked);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('hashchange', onHash);

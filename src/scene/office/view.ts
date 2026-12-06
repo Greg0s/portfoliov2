@@ -11,6 +11,7 @@ import { takeFirstPictures } from './first-draw';
 import { drawJump, jumpStars, prepareJump } from './jump';
 import type { Head, OfficeScene, PictureSource } from './live';
 import { MOMENTS } from './moments';
+import { askMoment, LABELS, nextMoment, switchUi } from './moment-switch';
 import { createScreen, type Screen } from './screen';
 import { createCartels, type WallPicture } from './wall';
 import { quadMatrix } from '../../lib/quad';
@@ -175,6 +176,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const rest = live.rest;
   const horizon = rest.horizon;
   const mob = framing === 'mobile';
+  const ui = switchUi();
   const details = skyDetails(frame, framing, moment, horizon);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const calm = false;
@@ -317,12 +319,68 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         still: options.still,
         reduce,
         locale: options.locale,
-        onEmpty: empty,
+        onEmpty:
+          ui === 'b'
+            ? () => {
+                askMoment(nextMoment(moment));
+              }
+            : empty,
       })
     : null;
   if (desktop) screen.append(desktop.element);
   el('div', 'office-glare', screen);
   const cartels = createCartels(front, root, rest, framing, frame, options.linkLabel);
+  // Proposal C: the sun (or its glow, off the frame on phones) and the moon lead to the next moment.
+  let skyButton: HTMLButtonElement | null = null;
+  if (ui === 'c') {
+    const [x, y, r] =
+      moment === 'crepuscule'
+        ? rest.sun && rest.sun[0] > 0
+          ? [rest.sun[0], rest.sun[1], Math.max(28, rest.sun[2] * 3)]
+          : [Math.max(30, rest.glow[0]), rest.horizon - 20, 40]
+        : [frame.moon[0], frame.moon[1], 30];
+    skyButton = el('button', 'office-sky-button', front);
+    skyButton.type = 'button';
+    skyButton.setAttribute('aria-label', moment === 'crepuscule' ? 'Coucher le soleil' : 'Faire tourner le ciel');
+    Object.assign(skyButton.style, {
+      position: 'absolute',
+      left: px(x - r),
+      top: px(y - r),
+      width: px(2 * r),
+      height: px(2 * r),
+      borderRadius: '50%',
+      border: '0',
+      background: 'transparent',
+      cursor: 'pointer',
+      pointerEvents: 'auto',
+    });
+    skyButton.addEventListener('click', () => {
+      askMoment(nextMoment(moment));
+    });
+  }
+  // Proposal D: a line under the contact's links.
+  let lightLine: HTMLElement | null = null;
+  if (ui === 'd') {
+    const text = options.links.querySelector('.text');
+    if (text) {
+      const lang = options.locale === 'en' ? 'en' : 'fr';
+      lightLine = document.createElement('p');
+      lightLine.className = 'office-light-line';
+      lightLine.append(lang === 'en' ? 'Light: ' : 'Lumière : ');
+      (['aube', 'crepuscule', 'nuit'] as const).forEach((m, i) => {
+        if (i) lightLine?.append(' · ');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = LABELS[m][lang].toLowerCase();
+        if (m === moment) b.setAttribute('aria-pressed', 'true');
+        b.addEventListener('click', () => {
+          askMoment(m);
+        });
+        lightLine?.append(b);
+      });
+      text.append(lightLine);
+    }
+  }
   const skyFront = el('div', 'office-layer', front);
   const planet = el('div', 'office-planet', skyFront);
   /** How far the planet came down from its place in the frame (`planetIn`). */
@@ -699,6 +757,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       document.documentElement.removeEventListener('pointerleave', onLeave);
       desktop?.dispose();
       cartels.dispose();
+      skyButton?.remove();
+      lightLine?.remove();
       live.element.remove();
       root.remove();
       return live;

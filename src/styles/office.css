@@ -369,3 +369,49 @@
     transition: opacity 200ms ease;
   }
 }
+
+/* Moment switch proposals (`?changer=a|b|c|d`, scene/office/moment-switch.ts): the scene cross-fades from one light
+   to the next, slowly enough to be seen. */
+@media (prefers-reduced-motion: no-preference) {
+  html.moment-switching::view-transition-old(root),
+  html.moment-switching::view-transition-new(root) {
+    animation-duration: 1.6s;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+/* Proposal C: the sun or the moon breathes a little on hover, to show it can be clicked. */
+.office-sky-button {
+  transition: box-shadow 0.4s ease;
+}
+
+.office-sky-button:hover,
+.office-sky-button:focus-visible {
+  box-shadow: 0 0 24px 6px rgb(255 240 210 / 35%);
+  outline: none;
+}
+
+/* Proposal D: a quiet line under the contact's links. */
+.office-light-line {
+  margin-top: 0.9em;
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+.office-light-line button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 0.2s;
+}
+
+.office-light-line button:hover,
+.office-light-line button[aria-pressed='true'] {
+  text-decoration-color: currentcolor;
+}
