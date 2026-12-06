@@ -47,6 +47,9 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { box, canvasTexture, DEG, isMesh, LAYERS, onLayer, rng, ROOM, SCREEN, std, type Pause } from './common';
 import type { PictureData } from './room';
 
+/** How much more light the desk photo's face takes than its tilt gives it (`buildDeskFrame`). */
+export const PHOTO_LIGHT = 1.8;
+
 /**
  * Where each object stands on the desk: [x, z], a turn around the vertical axis and, for the mouse on its pad, a lift.
  * The monitor is only slightly turned toward us: at the edge of a wide view, a screen facing the eye looks stretched.
@@ -639,7 +642,11 @@ function buildDeskFrame(): Group {
   const face = new Group();
   face.add(new Mesh(moulding, light));
   face.add(box(ow - 0.004, oh - 0.004, 0.003, std(0xb59670, 0.8), 0, oh / 2, -0.0045));
-  const picture = box(iw, ih, 0.0015, std(0xffffff, 0.9), 0, oh / 2, 0.0035);
+  // The photo's face leans back from the lamp and the window and takes about 60 % of their light (a third at night):
+  // a dark photo went black on it. It takes its light 1.8 times over, as if it faced it, and still never shows brighter
+  // than the white pot beside it, nor clips (Grégoire's choice of 6 December 2026). The phone's layers carry it, being
+  // rendered from this scene.
+  const picture = box(iw, ih, 0.0015, std(new Color(PHOTO_LIGHT, PHOTO_LIGHT, PHOTO_LIGHT), 0.9), 0, oh / 2, 0.0035);
   picture.name = 'picture-desk';
   const data: PictureData = { type: 'photo', w: iw, h: ih, d: 0.0015 };
   picture.userData = data;
