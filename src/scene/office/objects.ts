@@ -1010,8 +1010,26 @@ export async function buildDesk(roseModel: Object3D | null, pause: Pause): Promi
     done = name;
   }
   await pause(done);
+  // Proposal `?cadre=5`: the photo frame and the succulent swap places, the frame nearer the lamp.
+  // `?cadre=6`: the frame forward, in the lamp's pool of light, turned a little toward it.
+  const cadre = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('cadre');
+  const swap = cadre === '5';
+  const forward = cadre === '6';
   for (const [name, object] of Object.entries(objects) as [keyof typeof PLACES, Object3D][]) {
-    const place: readonly number[] = PLACES[name];
+    const place: readonly number[] =
+      forward && name === 'frame'
+        ? [-0.14, -0.88, 0.45]
+        : cadre === '7' && name === 'frame'
+          ? [0.03, -0.93, 0.3]
+          : cadre === '7' && name === 'succulent'
+            ? [0.24, -1.08, 0.3]
+            : swap
+              ? name === 'frame'
+                ? [0.03, -1.07, 0.3]
+                : name === 'succulent'
+                  ? [0.22, -1.08, 0.3]
+                  : PLACES[name]
+              : PLACES[name];
     const [x = 0, z = 0, turn = 0, lift = 0] = place;
     object.position.set(x, deskY + lift, z);
     object.rotation.y = name === 'lamp' ? Math.atan2(z - LAMP_AIM[1], LAMP_AIM[0] - x) : turn;
