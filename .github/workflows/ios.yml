@@ -80,9 +80,13 @@ jobs:
             wait $recorder || true
           done
 
+      # Also as notices on the run, readable from its checks without downloading the artifact.
       - if: always()
         name: What the server saw
-        run: cat serve.log || true
+        run: |
+          cat serve.log || true
+          for report in reports/*.json; do [ -f "$report" ] && echo "::notice title=Safari, $(basename "$report")::$(tr -d '\n' < "$report")"; done
+          echo "::notice title=Planet files asked::$(grep -E '/planet/|/models/|/(planet|loops|pmrem)\.' serve.log | awk '{print $2}' | sort | uniq -c | tr '\n' ';')"
 
       - if: always()
         uses: actions/upload-artifact@v7
