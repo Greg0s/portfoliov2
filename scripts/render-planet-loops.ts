@@ -8,12 +8,18 @@
  * The planet at rest is a still image under them, in AVIF 4:4:4 too. All parts are posed in every frame, each at its own point of its
  * loop: their rectangles never overlap, so that each only holds its own part's motion.
  *
- * Writes `public/images/planet/loops/` (`<framing>-base.avif`, `<framing>-<part>.mp4`) and the player's manifest,
- * `src/scene/planet/loops.json`.
- * Usage: `pnpm render-planet-loops`. ffmpeg with libaom-av1 is needed; Playwright's Chromium draws (CHROMIUM_PATH
- * points to another one).
+ * Safari decodes neither AV1 in 4:4:4 nor H.264 in 4:4:4: for it, each part also has an H.264 video in plain 4:2:0
+ * whose colour does not ride on the chroma at all. Its frame tiles the four channels in grey, red and green on top,
+ * blue and alpha below (`<framing>-<part>-planes.mp4`): every channel at full resolution in the luma, the chroma left
+ * flat, so that the fox's orange keeps its edge there too.
+ *
+ * Writes `public/images/planet/loops/` (`<framing>-base.avif`, `<framing>-<part>.mp4`, `<framing>-<part>-planes.mp4`)
+ * and the player's manifest, `src/scene/planet/loops.json`.
+ * Usage: `pnpm render-planet-loops`. ffmpeg with libaom-av1 and libx264 is needed; Playwright's Chromium draws
+ * (CHROMIUM_PATH points to another one).
  */
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import type { Writable } from 'node:stream';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -44,6 +50,8 @@ const FEATHER = 8;
 const SAMPLES = 24;
 /** The encoder's quality: lower is finer. */
 const CRF = 26;
+/** The same for Safari's H.264, whose grey tiles hold every channel: as close to the AV1 as its weight allows. */
+const CRF_PLANES = 20;
 
 const frames = (part: Part): number => Math.round((LOOPS[part] / 1000) * FPS);
 const even = (value: number, up: boolean): number => (up ? Math.ceil(value / 2) * 2 : Math.floor(value / 2) * 2);
@@ -114,6 +122,14 @@ try {
       PARTS.map((part) => {
         const rect = rectOf(part);
         const file = join(OUT, `${framing}-${part}.mp4`);
+        const planes = encode(join(OUT, `${framing}-${part}-planes.mp4`), [
+          ...['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray'],
+          ...['-s', `${String(rect.w * 2)}x${String(rect.h * 2)}`, '-r', String(FPS), '-i', '-'],
+          ...['-vf', 'scale=out_range=tv', '-pix_fmt', 'yuv420p'],
+          ...['-c:v', 'libx264', '-preset', 'veryslow', '-crf', String(CRF_PLANES), '-profile:v', 'high'],
+          ...['-g', '9999', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-colorspace', 'bt709'],
+          ...['-color_range', 'tv', '-movflags', '+faststart', '-an'],
+        ]);
         const ffmpeg = spawn(
           'ffmpeg',
           [
@@ -133,7 +149,7 @@ try {
             else reject(new Error(`ffmpeg ended with ${String(code)} for ${file}`));
           });
         });
-        return [part, { rect, file, ffmpeg, closed }] as const;
+        return [part, { rect, file, ffmpeg, closed, planes }] as const;
       }),
     );
     const longest = Math.max(...PARTS.map(frames));
@@ -144,13 +160,20 @@ try {
       const wanted = PARTS.filter((part) => k < frames(part));
       const crops = await page.evaluate(([t, r]) => window.__crops?.(t, r) ?? [], [times, wanted.map(rectOf)] as const);
       wanted.forEach((part, i) => {
-        const { rect, ffmpeg } = encoders.get(part) as { rect: Rect; ffmpeg: ReturnType<typeof spawn> };
-        ffmpeg.stdin?.write(stack(Buffer.from(crops[i] ?? '', 'base64'), rect.w * rect.h));
-        if (k === frames(part) - 1) ffmpeg.stdin?.end();
+        const encoder = encoders.get(part);
+        if (!encoder) return;
+        const { rect, ffmpeg, planes } = encoder;
+        const rgba = Buffer.from(crops[i] ?? '', 'base64');
+        ffmpeg.stdin.write(stack(rgba, rect.w * rect.h));
+        planes.ffmpeg.stdin.write(tile(rgba, rect.w, rect.h));
+        if (k === frames(part) - 1) {
+          ffmpeg.stdin.end();
+          planes.ffmpeg.stdin.end();
+        }
       });
       if (k % 30 === 0) console.log(`${framing}: frame ${String(k + 1)} of ${String(longest)}`);
     }
-    await Promise.all([...encoders.values()].map(({ closed }) => closed));
+    await Promise.all([...encoders.values()].flatMap(({ closed, planes }) => [closed, planes.closed]));
     await page.close();
 
     manifest[framing] = {
@@ -160,20 +183,58 @@ try {
       parts: PARTS.map((part) => ({
         name: part,
         src: `${framing}-${part}.mp4`,
+        planes: `${framing}-${part}-planes.mp4`,
         ...rectOf(part),
         period: LOOPS[part],
         frames: frames(part),
       })),
     };
-    const weights = [base, ...PARTS.map((part) => join(OUT, `${framing}-${part}.mp4`))].map(
-      (file) => `${file.split('/').pop() ?? file} ${String(Math.round(statSync(file).size / 1024))} kB`,
-    );
+    const weights = [
+      base,
+      ...PARTS.flatMap((part) => [join(OUT, `${framing}-${part}.mp4`), join(OUT, `${framing}-${part}-planes.mp4`)]),
+    ].map((file) => `${file.split('/').pop() ?? file} ${String(Math.round(statSync(file).size / 1024))} kB`);
     console.log(`${framing}: ${weights.join(', ')}`);
   }
   writeFileSync(resolve('src/scene/planet/loops.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 } finally {
   await browser.close();
   await server.close();
+}
+
+/** An ffmpeg that encodes the raw frames written to its input into `file`, with `args` before it. */
+function encode(
+  file: string,
+  args: string[],
+): { ffmpeg: ChildProcessByStdio<Writable, null, null>; closed: Promise<void> } {
+  const ffmpeg = spawn('ffmpeg', [...args, file], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const closed = new Promise<void>((resolveClosed, reject) => {
+    ffmpeg.on('close', (code) => {
+      if (code === 0) resolveClosed();
+      else reject(new Error(`ffmpeg ended with ${String(code)} for ${file}`));
+    });
+  });
+  return { ffmpeg, closed };
+}
+
+/**
+ * A frame for Safari's encoder, in grey: the red, the green, the blue (premultiplied by the alpha, as in `stack`) and
+ * the alpha, each a `w` × `h` tile, red and green on top, blue and alpha below.
+ */
+function tile(rgba: Buffer, w: number, h: number): Buffer {
+  const tiled = Buffer.alloc(w * h * 4);
+  const row = w * 2;
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      const a = rgba[i + 3] ?? 0;
+      const top = y * row + x;
+      const bottom = (y + h) * row + x;
+      tiled[top] = Math.round(((rgba[i] ?? 0) * a) / 255);
+      tiled[top + w] = Math.round(((rgba[i + 1] ?? 0) * a) / 255);
+      tiled[bottom] = Math.round(((rgba[i + 2] ?? 0) * a) / 255);
+      tiled[bottom + w] = a;
+    }
+  return tiled;
 }
 
 /** A frame for the encoder: the colour, premultiplied by its alpha, on top; the alpha below, in grey. */

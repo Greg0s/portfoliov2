@@ -1,0 +1,85 @@
+name: iPhone
+
+# Safari on an iPhone, without one: the built site in Xcode's iPhone simulator, on a macOS runner (free for a public
+# repository). It reports what Safari plays (scripts/ios/probe.html), films the planet and takes screenshots, kept as
+# the run's artifact. By hand from the Actions tab, or on a push that changes what the planet plays.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - src/scene/planet/**
+      - public/images/planet/**
+      - scripts/ios/**
+      - .github/workflows/ios.yml
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Build
+        run: pnpm build
+
+      - name: Serve the site
+        run: |
+          nohup node scripts/ios/serve.ts 4321 > serve.log 2>&1 &
+          sleep 2
+          curl -sf -o /dev/null http://localhost:4321/
+
+      - name: Boot an iPhone
+        run: |
+          xcrun simctl list devices available
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const all = Object.entries(JSON.parse(require("fs").readFileSync(0, "utf8")).devices)
+              .filter(([runtime]) => runtime.includes("iOS"))
+              .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }))
+              .flatMap(([, devices]) => devices);
+            const phone = all.find((d) => /^iPhone \d+$/.test(d.name)) ?? all.find((d) => d.name.startsWith("iPhone"));
+            console.log(phone.udid);')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p shots
+
+      - name: What Safari plays
+        run: |
+          xcrun simctl openurl "$UDID" "http://localhost:4321/ios-probe.html"
+          for i in $(seq 1 30); do sleep 3; [ "$(ls reports 2>/dev/null | wc -l)" -ge 2 ] && break; done
+          xcrun simctl io "$UDID" screenshot shots/probe.png
+          cat reports/*.json || true
+
+      # The planet as a visitor gets it, then the live planet forced, for the comparison.
+      - name: The planet
+        run: |
+          for page in "default|/" "live|/?planete=live"; do
+            name=${page%%|*}; path=${page#*|}
+            xcrun simctl openurl "$UDID" "http://localhost:4321$path"
+            sleep 10
+            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            xcrun simctl io "$UDID" recordVideo --codec=h264 --force "shots/$name.mp4" &
+            recorder=$!
+            sleep 12
+            kill -INT $recorder
+            wait $recorder || true
+          done
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone
+          path: |
+            shots/
+            reports/
+            serve.log

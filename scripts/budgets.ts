@@ -123,18 +123,31 @@ for (const { dir, pattern, limit, label } of perFile) {
 const sets: { dir: string; pattern: RegExp; limit: number; label: string }[] = [
   { dir: 'images/screen', pattern: /\.(?:avif|webp)$/, limit: 1536 * KB, label: 'screen captures' },
   { dir: 'images/taskbar', pattern: /\.(?:svg|webp)$/, limit: 40 * KB, label: 'taskbar icons' },
-  // The planet in loops (`?planete=images`): its still and its four videos, per framing.
+  // The planet in loops: its still and its four videos, per framing, in AV1 or, for Safari, in grey H.264 tiles (a
+  // visitor loads one or the other).
   {
     dir: 'images/planet/loops',
-    pattern: /\/desktop-[^/]+\.(?:avif|mp4)$/,
+    pattern: /\/desktop-(?:base\.avif|[a-z]+\.mp4)$/,
     limit: 220 * KB,
     label: 'planet loops, desktop',
   },
   {
     dir: 'images/planet/loops',
-    pattern: /\/mobile-[^/]+\.(?:avif|mp4)$/,
+    pattern: /\/mobile-(?:base\.avif|[a-z]+\.mp4)$/,
     limit: 140 * KB,
     label: 'planet loops, mobile',
+  },
+  {
+    dir: 'images/planet/loops',
+    pattern: /\/desktop-(?:base\.avif|[a-z]+-planes\.mp4)$/,
+    limit: 320 * KB,
+    label: 'planet loops for Safari, desktop',
+  },
+  {
+    dir: 'images/planet/loops',
+    pattern: /\/mobile-(?:base\.avif|[a-z]+-planes\.mp4)$/,
+    limit: 190 * KB,
+    label: 'planet loops for Safari, mobile',
   },
 ];
 for (const { dir, pattern, limit, label } of sets) {
