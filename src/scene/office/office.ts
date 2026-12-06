@@ -32,6 +32,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import { buildCity, type City } from './city';
 import { bakeContactShadows, contactPlane } from './contact';
 import { isMesh, LAYERS, noPause, type Pause } from './common';
+import { screenGlow } from './halo';
 import { buildLights, type OfficeLights } from './lighting';
 import { MOMENTS, type OfficeMoment } from './moments';
 import { buildDesk, type Desk } from './objects';
@@ -169,6 +170,7 @@ export async function createOffice(
   scene.fog = new Fog(moment.city.fog, 150, 2700);
   // The desk's contact shadows: the picture made ahead, or made here when there is none (when it is made).
   desk.group.add(contactPlane(contactMap ?? bakeContactShadows(renderer, desk.group).texture));
+  scene.add(screenGlow(desk));
 
   const pmrem = new LightPMREMGenerator(renderer);
   const sky = skyTexture(moment);

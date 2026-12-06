@@ -96,7 +96,7 @@ La rigueur d'un musée d'art moderne (MoMA, MAM Paris), le calme photographique 
 
 ### 5.3 La lumière suit l'heure du visiteur, au bureau
 
-Deux moments selon l'heure locale du visiteur, l'aube avant midi et le crépuscule après midi (les lumières du jour et de la nuit ont été retirées le 23 octobre 2026). Depuis le 12 novembre 2026 (choix de Grégoire, les deux moments ne se distinguaient presque plus sur l'ouverture), seul le bureau du contact les suit : l'ouverture et le parcours gardent à toute heure la lumière du crépuscule, avec une seule image de secours de la planète par cadrage :
+Trois moments selon l'heure locale du visiteur : la nuit de 20 h à 6 h, l'aube de 6 h à midi et le crépuscule de midi à 20 h (les lumières du jour et de la nuit avaient été retirées le 23 octobre 2026 ; la nuit revient au bureau le 6 décembre 2026, choix de Grégoire). Depuis le 12 novembre 2026 (choix de Grégoire, les deux moments ne se distinguaient presque plus sur l'ouverture), seul le bureau du contact les suit : l'ouverture et le parcours gardent à toute heure la lumière du crépuscule, avec une seule image de secours de la planète par cadrage :
 
 | Où                    | Spot             | Ciel (décor) | Étoiles |
 | --------------------- | ---------------- | ------------ | ------- |
@@ -104,9 +104,9 @@ Deux moments selon l'heure locale du visiteur, l'aube avant midi et le crépuscu
 
 - Le fond de la page ne suit plus l'heure : sa teinte en haut de page (rosée à l'aube, orangée au crépuscule) a laissé place aux lueurs de l'accent (section 5.2, décision de Grégoire du 9 novembre 2026).
 
-- Au bureau, l'aube montre un ciel du bleu nuit au rose pâle, la ville dans l'ombre bleutée et la lune pleine ; le crépuscule, un ciel de l'indigo à l'orange profond, le soleil qui se couche entre deux collines et beaucoup de fenêtres allumées (spec du bureau, section 4).
-- Si la période change pendant la visite (à midi), le bureau passe de l'une à l'autre.
-- Un paramètre d'URL `?heure=aube|crepuscule` force une période, pour les tests et les captures.
+- Au bureau, l'aube montre un ciel du bleu nuit au rose pâle, la ville dans l'ombre bleutée et la lune pleine ; le crépuscule, un ciel de l'indigo à l'orange profond, le soleil qui se couche entre deux collines et beaucoup de fenêtres allumées ; la nuit, un ciel bleu nuit avec la lune, la ville illuminée et la pièce éclairée par la lampe et l'écran (spec du bureau, section 4).
+- Si la période change pendant la visite (à 6 h, midi ou 20 h), le bureau passe de l'une à l'autre.
+- Un paramètre d'URL `?heure=aube|crepuscule|nuit` force une période, pour les tests et les captures.
 
 ### 5.4 Mise en page et composants
 
@@ -223,7 +223,7 @@ src/
     planet/             scène du Petit Prince : chargement, relief, lumières, vent
     office/             scène du bureau, reprise de docs/prototypes/bureau
     journey/            caméra du parcours : ancres, paliers, mise au point, saut
-    time.ts             heure du visiteur et moment (aube, crépuscule)
+    time.ts             heure du visiteur et moment (aube, crépuscule, nuit)
   motion/               arrivée, flottements, survols, passage par le noir, menu
   styles/               jetons (variables CSS), base
 public/

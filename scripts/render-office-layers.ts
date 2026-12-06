@@ -24,7 +24,7 @@ const OUT = resolve(args.out ?? 'public/images/office/layers');
 const PREVIEW = args.preview === 'true';
 const LAYERS = PREVIEW ? ['preview'] : (args.layers ?? 'contact,city,room,desk,windows').split(',');
 const CONTACT_FILE = resolve('public/images/office/contact-shadows.png');
-const MOMENTS = (args.moments ?? 'aube,crepuscule').split(',');
+const MOMENTS = (args.moments ?? 'aube,crepuscule,nuit').split(',');
 const FRAMINGS = (args.framings ?? 'desktop,mobile').split(',');
 /** Pixel ratio of each framing's render, and the margin around the frame the head and the arrival move into. */
 const SCALES: Record<string, number> = { desktop: 1.5, mobile: 2 };

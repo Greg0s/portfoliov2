@@ -1,14 +1,23 @@
 /**
- * The visitor's moment (main spec §5.3): dawn before noon, dusk from noon on, in the visitor's local time. The
- * `?heure=aube|crepuscule` URL parameter forces one, for tests and screenshots.
+ * The visitor's moment (main spec §5.3), in the visitor's local time: the night from 8 pm to 6 am, dawn until noon,
+ * dusk from noon. The `?heure=aube|crepuscule|nuit` URL parameter forces one, for tests and screenshots.
  */
 
-export const moments = ['aube', 'crepuscule'] as const;
+export const moments = ['aube', 'crepuscule', 'nuit'] as const;
 export type Moment = (typeof moments)[number];
+
+/** The hours the moment changes at, in the day's order. */
+const CHANGES = [6, 12, 20] as const;
 
 /** The moment at a given local time. */
 export function momentAt(date: Date): Moment {
-  return date.getHours() < 12 ? 'aube' : 'crepuscule';
+  const hour = date.getHours();
+  return hour < 6 || hour >= 20 ? 'nuit' : hour < 12 ? 'aube' : 'crepuscule';
+}
+
+/** A moment read from text (the root element's `data-moment`); dusk for anything else. */
+export function asMoment(value: string | undefined): Moment {
+  return moments.find((moment) => moment === value) ?? 'crepuscule';
 }
 
 /** The moment forced by the URL, if any. */
@@ -22,10 +31,12 @@ export function currentMoment(date: Date, search: string): Moment {
   return momentFromSearch(search) ?? momentAt(date);
 }
 
-/** Milliseconds until the moment changes next (noon or midnight). */
+/** Milliseconds until the moment changes next (6 am, noon or 8 pm). */
 export function msUntilNextChange(date: Date): number {
   const next = new Date(date);
-  next.setHours(date.getHours() < 12 ? 12 : 24, 0, 0, 0);
+  const hour = CHANGES.find((h) => date.getHours() < h);
+  if (hour === undefined) next.setDate(next.getDate() + 1);
+  next.setHours(hour ?? CHANGES[0], 0, 0, 0);
   return next.getTime() - date.getTime();
 }
 
@@ -58,7 +69,14 @@ export function onMomentChange(listener: (moment: Moment) => void, search = loca
  */
 export function applyMoment(): void {
   const forced = new URLSearchParams(location.search).get('heure');
+  const hour = new Date().getHours();
   const moment =
-    forced === 'aube' || forced === 'crepuscule' ? forced : new Date().getHours() < 12 ? 'aube' : 'crepuscule';
+    forced === 'aube' || forced === 'crepuscule' || forced === 'nuit'
+      ? forced
+      : hour < 6 || hour >= 20
+        ? 'nuit'
+        : hour < 12
+          ? 'aube'
+          : 'crepuscule';
   document.documentElement.dataset.moment = moment;
 }

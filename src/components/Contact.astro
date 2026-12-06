@@ -101,7 +101,8 @@ const links = [
     transform: translateY(30px);
   }
 
-  :global(html[data-moment='aube']) .text::before {
+  :global(html[data-moment='aube']) .text::before,
+  :global(html[data-moment='nuit']) .text::before {
     background: radial-gradient(closest-side, rgb(16 24 52 / 53%), rgb(0 0 0 / 0%));
   }
 

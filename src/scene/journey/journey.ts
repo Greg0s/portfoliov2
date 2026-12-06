@@ -55,6 +55,7 @@ import type { Handoff } from '../planet/handoff';
 import type { LivePlanet } from '../planet/planet';
 import type { OfficeView } from '../office/view';
 import type { OfficeScene } from '../office/live';
+import { asMoment } from '../time';
 import { withBase } from '../../lib/url';
 import {
   contextAhead,
@@ -1875,7 +1876,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     officeFraming = scene.view.mobile ? 'mobile' : 'desktop';
     const layers = officeSlow || layersOnly();
     officeLoadingLayers = layers;
-    const moment = html.dataset.moment === 'aube' ? 'aube' : 'crepuscule';
+    const moment = asMoment(html.dataset.moment);
     const abort = new AbortController();
     officeAbort = abort;
     // Out of the frame: preparing reads the section's size, which would force a layout in the middle of a frame.
@@ -1970,7 +1971,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     if (standIn || standInLoading || !office || (officeLoading && officeFromKept)) return;
     const host = office;
     standInLoading = true;
-    const moment = html.dataset.moment === 'aube' ? 'aube' : 'crepuscule';
+    const moment = asMoment(html.dataset.moment);
     void import('../office/warmup-layers')
       .then(({ prepareLayers, framingOf }) => {
         standInScene = { framing: framingOf(host.clientWidth), moment, kind: 'layers' };
@@ -2123,7 +2124,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     if (!office || officeReplacing) return;
     const host = office;
     officeReplacing = true;
-    const moment = html.dataset.moment === 'aube' ? 'aube' : 'crepuscule';
+    const moment = asMoment(html.dataset.moment);
     void import('../office/warmup-layers')
       .then(({ prepareLayers, framingOf }) => {
         standInScene = { framing: framingOf(host.clientWidth), moment, kind: 'layers' };
