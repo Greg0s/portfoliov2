@@ -53,35 +53,29 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           mkdir -p shots
 
-      # First, on a fresh Safari: the planet as a visitor gets it, then the live planet forced, for the comparison.
-      - name: The planet
-        timeout-minutes: 8
+      # Safari first opens the probe (a fresh Safari can take a while to answer its first link), then each page of
+      # the planet: screenshots along the way, each also sent as a small thumbnail in a notice, readable from the
+      # run's checks without the artifact. Each simulator command has a minute at most.
+      - name: What Safari plays, and the planet
+        timeout-minutes: 12
         run: |
           limit() { "$@" >> sim.log 2>&1 & pid=$!; for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || { wait $pid; return; }; sleep 1; done; pkill -P $pid; kill $pid; echo "timed out: $*"; return 1; }
-          for page in "default|/" "live|/?planete=live"; do
-            name=${page%%|*}; path=${page#*|}
-            # A fresh Safari can take a while to answer its first link: asked again, a few times.
-            for try in 1 2 3 4; do limit xcrun simctl openurl "$UDID" "http://localhost:4321$path" && break; sleep 15; done
-            sleep 12
-            limit xcrun simctl io "$UDID" screenshot "shots/$name.png"
-            xcrun simctl io "$UDID" recordVideo --codec=h264 --force "shots/$name.mp4" >> sim.log 2>&1 &
-            recorder=$!
-            sleep 12
-            kill -INT $recorder
-            for i in $(seq 1 20); do kill -0 $recorder 2>/dev/null || break; sleep 1; done
-            kill -9 $recorder 2>/dev/null || true
-          done
-
-      # Each simulator command has a minute at most: a Safari that does not answer must not hold the run.
-      - name: What Safari plays
-        timeout-minutes: 5
-        continue-on-error: true
-        run: |
-          limit() { "$@" >> sim.log 2>&1 & pid=$!; for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || { wait $pid; return; }; sleep 1; done; pkill -P $pid; kill $pid; echo "timed out: $*"; return 1; }
-          for try in 1 2 3; do limit xcrun simctl openurl "$UDID" "http://localhost:4321/ios-probe.html" && break; sleep 15; done
+          open() { for try in 1 2 3 4; do limit xcrun simctl openurl "$UDID" "http://localhost:4321$1" && return; sleep 10; done; }
+          shot() {
+            limit xcrun simctl io "$UDID" screenshot "shots/$1.png" || return 0
+            sips -s format jpeg -s formatOptions 45 -Z 300 "shots/$1.png" --out "shots/$1.jpg" > /dev/null
+            echo "::notice title=shot $1::$(base64 < "shots/$1.jpg" | tr -d '\n')"
+          }
+          open /ios-probe.html
           for i in $(seq 1 30); do sleep 3; [ "$(ls reports 2>/dev/null | wc -l)" -ge 2 ] && break; done
-          limit xcrun simctl io "$UDID" screenshot shots/probe.png
+          shot probe
           cat reports/*.json || true
+          for page in "default|/?ios=1" "live|/?planete=live&ios=1"; do
+            name=${page%%|*}
+            open "${page#*|}"
+            for t in 3 8 15 25; do sleep $(( t - ${last:-0} )); last=$t; shot "$name-$t"; done
+            last=0
+          done
 
       # Also as notices on the run, readable from its checks without downloading the artifact.
       - if: always()
