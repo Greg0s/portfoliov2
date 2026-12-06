@@ -67,17 +67,23 @@ jobs:
           for i in $(seq 1 40); do sleep 3; [ "$(ls reports 2>/dev/null | wc -l)" -ge 2 ] && break; done
           cat reports/*.json || true
           # Then the probe opens the planet, which takes its own screenshots (scripts/ios/shot.js).
-          for i in $(seq 1 40); do sleep 3; [ "$(ls shots/*.jpg 2>/dev/null | wc -l)" -ge 4 ] && break; done
+          for i in $(seq 1 40); do sleep 3; [ "$(ls shots/*.jpg 2>/dev/null | wc -l)" -ge 2 ] && break; done
           ls shots
 
       # A notice holds 4096 characters at most, and a step shows 10 of each kind: each screenshot comes in pieces,
       # one step per page.
       - if: always()
-        name: The planet's screenshots, in images
-        run: node scripts/ios/notices.ts shots default
+        name: The planet in images, screenshot
+        run: node scripts/ios/notices.ts shots default 0
       - if: always()
-        name: The planet's screenshots, live
-        run: node scripts/ios/notices.ts shots live
+        name: The planet in images, screenshot (end)
+        run: node scripts/ios/notices.ts shots default 1
+      - if: always()
+        name: The live planet, screenshot
+        run: node scripts/ios/notices.ts shots live 0
+      - if: always()
+        name: The live planet, screenshot (end)
+        run: node scripts/ios/notices.ts shots live 1
 
       # Also as notices on the run, readable from its checks without downloading the artifact.
       - if: always()
