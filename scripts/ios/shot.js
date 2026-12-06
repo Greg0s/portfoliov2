@@ -1,4 +1,4 @@
-// Injected by scripts/ios/serve.ts into a page asked with `?ios=<name>`: keeps each WebGL drawing readable, then sends
+// Injected by scripts/ios/serve.ts into a page asked with `?ios=<name>`: keeps the planet's drawing readable (its canvas alone: the others, slowed, would mark the device slow), then sends
 // the planet's canvas as a JPEG once it is ready (`POST /shot`). The simulator's own screenshots
 // hang once the planet plays, so the page takes its own. Then it opens the next page, if `next` names one.
 (() => {
@@ -10,7 +10,9 @@
     return getContext.call(
       this,
       type,
-      type.startsWith('webgl') ? { ...options, preserveDrawingBuffer: true } : options,
+      type.startsWith('webgl') && this.classList.contains('planet-canvas')
+        ? { ...options, preserveDrawingBuffer: true }
+        : options,
     );
   };
   // Once the planet says it is ready (and 3 s more, for the scarf to move), its own canvas, sharp (600 px at most),
