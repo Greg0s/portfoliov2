@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Perfmanager card loop (11.7 s, seamless): only the screenshots already public may be shown, so this page walks
+  Perfmanager card loop (12.1 s, seamless): only the screenshots already public may be shown, so this page walks
   through them inside the app's own frame. The frame is the full "Revue de direction" screenshot; a drawn cursor
   clicks the sidebar, and each page slides in where the content was: the process map, an indicator (its chart draws
   itself), a project (its figures count up), the documentation; then back to the review, the loop's first frame. The
@@ -67,12 +67,12 @@ html, body { width: 1280px; height: 720px; overflow: hidden; background: #0c0d0d
   <svg class="cursor" id="cursor" viewBox="0 0 14 20"><path d="M1 1 L1 16 L5 12 L8 19 L10.5 18 L7.5 11 L13 11 Z" fill="#fff" stroke="#111" stroke-width="1.2"/></svg>
 </div>
 <script type="module">
-// 11.7 s: the storyboard's times below run from 1.2 s to 14.4 s. The loop starts on the review with the cursor already
+// 12.1 s: the storyboard's times below run from 1.2 s to 14.4 s. The loop starts on the review with the cursor already
 // on its way to the first page, opened 0.6 s in, and ends as soon as the review is back (Grégoire's choice of
 // 30 November 2026: as little time as possible on the first screen, where nothing happens). The process map, where
-// nothing happens either, skips 1.5 s of its stay once it is open (Grégoire's choice of 6 December 2026): from CUT_AT
-// on, the storyboard runs CUT ahead.
-const DUR = 11.7, SHIFT = 1.2, CUT_AT = 2.9, CUT = 1.5;
+// nothing happens either, skips 1.1 s of its stay once it is open, to stay as long as the documentation, 2.3 s
+// (Grégoire's choices of 6 December 2026): from CUT_AT on, the storyboard runs CUT ahead.
+const DUR = 12.1, SHIFT = 1.2, CUT_AT = 2.9, CUT = 1.1;
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
