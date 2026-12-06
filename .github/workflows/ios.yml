@@ -58,6 +58,8 @@ jobs:
       # sent as small thumbnails in notices, readable from the run's checks without the artifact.
       - name: What Safari plays, and the planet
         timeout-minutes: 8
+        # The simulator is slow and Safari sometimes reopens a page: what came back is in the notices either way.
+        continue-on-error: true
         run: |
           limit() { "$@" >> sim.log 2>&1 & pid=$!; for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || { wait $pid; return; }; sleep 1; done; pkill -P $pid; kill $pid; echo "timed out: $*"; return 1; }
           open() { for try in 1 2 3 4; do limit xcrun simctl openurl "$UDID" "http://localhost:4321$1" && return; sleep 10; done; }
