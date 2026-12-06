@@ -7,7 +7,9 @@
  *    and of its two neighbours (`journey/card-loops.ts`);
  * 2. the office as the contact shows it on this screen and at this moment of the day: its still image, its layers and
  *    where they land (`placement.json`);
- * 3. the pictures of the wall, which the office draws from, and the screen's wallpapers;
+ * 3. the pictures of the wall, which the office draws from, and the screen's wallpapers; on a phone, which keeps one
+ *    draw for the whole visit and sees only the desk's frame, the draw is made here and only its two files load
+ *    (`office/first-draw.ts`);
  * 4. the captures of the screen's pages (LinkedIn, GitHub, the CV, Instagram).
  *
  * It starts after the page's own load, a little later, so that the opening and its first paint never share the
@@ -21,6 +23,7 @@ import { atRest, watchMoves } from './rest';
 import { avifShown } from '../lib/avif';
 import { connection, sparing } from '../lib/connection';
 import { warmLoops } from './journey/card-loops';
+import { drawFirst } from './office/first-draw';
 
 /** How long after the page's load the queue starts, in ms. */
 const START_AFTER = 2000;
@@ -73,13 +76,26 @@ export function planFrom(home: ParentNode, width: number, moment: string, avif =
     const kind = avif ? 'avif' : 'webp';
     for (const layer of ['city', 'room', 'desk']) files.push(`${base}/${moment}-${framing}-${layer}.${kind}`);
     const pools = JSON.parse(office.dataset.pictures ?? '{}') as Record<string, { src: string; avif?: string }[]>;
-    for (const pool of Object.values(pools))
-      for (const picture of pool) files.push(avif && picture.avif ? picture.avif : picture.src);
     const screen = office.querySelector<HTMLTemplateElement>('template[data-screen-template]')?.content;
-    const wallpapers = screen?.querySelector<HTMLElement>('[data-wallpapers]')?.dataset.wallpapers;
-    if (wallpapers) files.push(...(JSON.parse(wallpapers) as string[]));
-    for (const capture of screen?.querySelectorAll<HTMLImageElement>('img[data-src]') ?? [])
-      files.push(capture.dataset.src ?? '');
+    const wallpapers = JSON.parse(
+      screen?.querySelector<HTMLElement>('[data-wallpapers]')?.dataset.wallpapers ?? '[]',
+    ) as string[];
+    const captures = [...(screen?.querySelectorAll<HTMLImageElement>('img[data-src]') ?? [])].map(
+      (capture) => capture.dataset.src ?? '',
+    );
+    const file = (entry: { src: string; avif?: string } | undefined): string =>
+      entry ? (avif && entry.avif ? entry.avif : entry.src) : '';
+    if (framing === 'mobile') {
+      // A phone shows one draw for the whole visit, the desk's frame alone: only those files.
+      const first = drawFirst(pools, wallpapers.length);
+      const desk = first.pictures.get('desk');
+      if (desk !== undefined) files.push(file(pools.desk?.[desk]));
+      files.push(wallpapers[first.wallpaper] ?? '');
+      files.push(...captures);
+    } else {
+      for (const pool of Object.values(pools)) for (const entry of pool) files.push(file(entry));
+      files.push(...wallpapers, ...captures);
+    }
   }
   return { pages, files: [...new Set(files.filter(Boolean))] };
 }
