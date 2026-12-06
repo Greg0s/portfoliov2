@@ -1,14 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { currentMoment, momentAt, momentFromSearch, msUntilNextChange, onMomentChange } from '../../src/scene/time';
+import {
+  asMoment,
+  currentMoment,
+  momentAt,
+  momentFromSearch,
+  msUntilNextChange,
+  onMomentChange,
+} from '../../src/scene/time';
 
 const at = (hours: number, minutes = 0, seconds = 0): Date => new Date(2026, 9, 23, hours, minutes, seconds);
 
 describe('momentAt', () => {
-  it('is dawn before noon and dusk from noon on, bounds included', () => {
-    expect(momentAt(at(0))).toBe('aube');
+  it('is night from 8 pm to 6 am, dawn until noon and dusk from noon on, bounds included', () => {
+    expect(momentAt(at(0))).toBe('nuit');
+    expect(momentAt(at(5, 59, 59))).toBe('nuit');
+    expect(momentAt(at(6))).toBe('aube');
     expect(momentAt(at(11, 59, 59))).toBe('aube');
     expect(momentAt(at(12))).toBe('crepuscule');
-    expect(momentAt(at(23, 59, 59))).toBe('crepuscule');
+    expect(momentAt(at(19, 59, 59))).toBe('crepuscule');
+    expect(momentAt(at(20))).toBe('nuit');
+    expect(momentAt(at(23, 59, 59))).toBe('nuit');
+  });
+
+  it('reads a moment from text, dusk for anything else', () => {
+    expect(asMoment('nuit')).toBe('nuit');
+    expect(asMoment('aube')).toBe('aube');
+    expect(asMoment(undefined)).toBe('crepuscule');
+    expect(asMoment('midi')).toBe('crepuscule');
   });
 });
 
@@ -17,11 +35,12 @@ describe('the ?heure= parameter', () => {
     expect(momentFromSearch('?heure=aube')).toBe('aube');
     expect(currentMoment(at(18), '?heure=aube')).toBe('aube');
     expect(currentMoment(at(8), '?still=1&heure=crepuscule')).toBe('crepuscule');
+    expect(currentMoment(at(8), '?heure=nuit')).toBe('nuit');
   });
 
   it('is ignored when it names no moment', () => {
-    expect(momentFromSearch('?heure=nuit')).toBeUndefined();
-    expect(currentMoment(at(8), '?heure=nuit')).toBe('aube');
+    expect(momentFromSearch('?heure=midi')).toBeUndefined();
+    expect(currentMoment(at(8), '?heure=midi')).toBe('aube');
     expect(currentMoment(at(13), '')).toBe('crepuscule');
   });
 });
@@ -31,10 +50,12 @@ describe('moment changes', () => {
     vi.useRealTimers();
   });
 
-  it('come at noon and at midnight', () => {
+  it('come at 6 am, noon and 8 pm', () => {
+    expect(msUntilNextChange(at(5, 59))).toBe(60_000);
     expect(msUntilNextChange(at(11, 59))).toBe(60_000);
-    expect(msUntilNextChange(at(12))).toBe(12 * 3_600_000);
-    expect(msUntilNextChange(at(23, 0))).toBe(3_600_000);
+    expect(msUntilNextChange(at(12))).toBe(8 * 3_600_000);
+    expect(msUntilNextChange(at(20))).toBe(10 * 3_600_000);
+    expect(msUntilNextChange(at(23, 0))).toBe(7 * 3_600_000);
   });
 
   it('are announced during the visit, unless the URL forces a moment', () => {
@@ -44,11 +65,13 @@ describe('moment changes', () => {
     const stopForced = onMomentChange((moment) => seen.push(`forced ${moment}`), '?heure=aube');
     vi.advanceTimersByTime(2 * 60_000);
     expect(seen).toEqual(['crepuscule']);
-    vi.advanceTimersByTime(12 * 3_600_000);
-    expect(seen).toEqual(['crepuscule', 'aube']);
+    vi.advanceTimersByTime(8 * 3_600_000);
+    expect(seen).toEqual(['crepuscule', 'nuit']);
+    vi.advanceTimersByTime(10 * 3_600_000);
+    expect(seen).toEqual(['crepuscule', 'nuit', 'aube']);
     stop();
     stopForced();
     vi.advanceTimersByTime(24 * 3_600_000);
-    expect(seen).toHaveLength(2);
+    expect(seen).toHaveLength(3);
   });
 });

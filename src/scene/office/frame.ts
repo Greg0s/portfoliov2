@@ -20,7 +20,7 @@ export interface FrameSpec {
   /** The shooting star now and then, and the welcome one: start, length, travel. */
   shoot: { x: number; y: number; w: number; dx: number; dy: number };
   welcome: { x: number; y: number; w: number; dx: number; dy: number };
-  /** The moon at dawn: centre and diameter. */
+  /** The moon at dawn and at night: centre and diameter. */
   moon: [number, number, number];
   /** How far each depth slides when the head follows the mouse, at the edge of the frame (x, y). */
   par: { far: [number, number]; city: [number, number]; room: [number, number]; desk: [number, number] };

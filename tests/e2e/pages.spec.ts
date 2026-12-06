@@ -87,6 +87,18 @@ test('?heure= sets the moment, and the clock sets it otherwise', async ({ page }
   await page.clock.setFixedTime(new Date(2026, 9, 23, 12, 0));
   await page.goto('./');
   await expect(page.locator('html')).toHaveAttribute('data-moment', 'crepuscule');
+  await page.clock.setFixedTime(new Date(2026, 9, 23, 20, 0));
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit');
+  await page.clock.setFixedTime(new Date(2026, 9, 23, 5, 59));
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit');
+});
+
+test("at night the contact's still image is the night's", async ({ page }) => {
+  await page.goto('./?heure=nuit&still=1#contact');
+  await expect(page.locator('.office picture.nuit img')).toBeVisible();
+  await expect(page.locator('.office picture.crepuscule img')).toBeHidden();
 });
 
 test("the page's background glows with the accent's ends, the same at dawn and at dusk", async ({ page }) => {
@@ -130,5 +142,5 @@ test('the moment survives a page change through the client router', async ({ pag
       .click();
   }
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('html')).toHaveAttribute('data-moment', 'crepuscule');
+  await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit');
 });

@@ -1,6 +1,6 @@
 /**
  * The office at the end of the journey (office spec §3 to §6), around its live scene: the sky behind the canvas (its
- * gradient rising from the horizon, the glow behind the hills, the stars, the moon at dawn, thin clouds, a shooting
+ * gradient rising from the horizon, the glow behind the hills, the stars, the moon at dawn and at night, thin clouds, a shooting
  * star now and then), the light-speed jump on the way in, the canvas, then the screen and the planet B 612 in front.
  * The HTML is placed in the frame's pixels, as in the mockup, and the frame covers the contact section.
  */
@@ -94,14 +94,19 @@ function skyDetails(frame: FrameSpec, framing: Framing, moment: Moment, horizon:
     const size = big ? 2.4 + rand() : 1.2 + rand() * 0.8;
     const x = frame.sky.x0 + rand() * (frame.sky.x1 - frame.sky.x0);
     const y = frame.sky.y0 + rand() * rand() * (frame.sky.y1 - frame.sky.y0);
-    const op = (moment === 'aube' ? 0.55 : 0.75) * (0.5 + rand() * 0.5);
+    const op = (moment === 'aube' ? 0.55 : moment === 'nuit' ? 0.9 : 0.75) * (0.5 + rand() * 0.5);
     const dur = Math.round(2600 + rand() * 4000);
     const delay = -Math.round(rand() * 6000);
     stars.push({ x, y, size, big, op, dur, delay });
   }
   // The town's windows that lit up now and then in the layers took two draws each; the live town lights its own.
   for (let k = 0; k < (mob ? 10 : 18) * 2; k += 1) rand();
-  const tint = moment === 'aube' ? ['255, 214, 220', '214, 196, 236'] : ['255, 196, 160', '232, 160, 170'];
+  const tint =
+    moment === 'aube'
+      ? ['255, 214, 220', '214, 196, 236']
+      : moment === 'nuit'
+        ? ['150, 165, 230', '120, 130, 200']
+        : ['255, 196, 160', '232, 160, 170'];
   const clouds = (
     [
       [0.1, horizon - (mob ? 120 : 150), mob ? 210 : 420, mob ? 9 : 12, 0],
@@ -239,7 +244,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     });
     return { node, op: s.op, dur: s.dur, delay: s.delay };
   });
-  if (moment === 'aube') {
+  if (moment !== 'crepuscule') {
     const [x, y, d] = frame.moon;
     const moonHalo = el('div', 'office-round office-moon-halo', life);
     Object.assign(moonHalo.style, { left: px(x - d * 3), top: px(y - d * 3), width: px(d * 6), height: px(d * 6) });

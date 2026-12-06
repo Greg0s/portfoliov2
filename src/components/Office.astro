@@ -2,8 +2,8 @@
 /**
  * The office behind the contact (office spec §3 to §6). Without JavaScript, with "reduce motion" and until the live
  * office is ready, it is a still image: the mockup's layers (sky, town, room, desk, the screen with its wallpaper,
- * the wall pictures) flattened into one picture per moment and framing, with the desk's photo frame redrawn from the
- * site's own desk layer since it changed. Both moments are in the page; only the
+ * the wall pictures) flattened into one picture per moment and framing (the night's rendered from the site's own scene), with the desk's photo frame redrawn from the
+ * site's own desk layer since it changed. The three moments are in the page; only the
  * visitor's shows, and lazy loading leaves the hidden one unloaded. In the journey, it waits for the camera to reach
  * the first project (`data-office` on the root element), and the live office (step 7) lays itself over it: the sky in
  * HTML, the scene in its canvas, the screen. Its data attributes carry what the live office shows: the screen and
@@ -23,7 +23,7 @@ interface Props {
 
 const { locale } = Astro.props;
 
-const moments = ['aube', 'crepuscule'] as const;
+const moments = ['aube', 'crepuscule', 'nuit'] as const;
 const src = (moment: string, framing: string): string => withBase(`/images/office/office-${moment}-${framing}.webp`);
 
 /** Each frame's pictures, at about twice their largest size on screen. */
@@ -109,13 +109,16 @@ for (const entry of await getCollection('wall')) {
     display: none;
   }
 
-  /* Dusk unless the visitor's moment is dawn (also without JavaScript, when no moment is set). */
+  /* Dusk unless the visitor's moment is dawn or night (also without JavaScript, when no moment is set). */
   .aube,
-  :global(html[data-moment='aube']) .crepuscule {
+  .nuit,
+  :global(html[data-moment='aube']) .crepuscule,
+  :global(html[data-moment='nuit']) .crepuscule {
     display: none;
   }
 
-  :global(html[data-moment='aube']) .aube {
+  :global(html[data-moment='aube']) .aube,
+  :global(html[data-moment='nuit']) .nuit {
     display: block;
   }
 

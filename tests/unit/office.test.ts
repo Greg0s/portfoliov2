@@ -89,7 +89,7 @@ describe('the layers', () => {
   >;
 
   it('are placed for every moment and framing', () => {
-    for (const moment of ['aube', 'crepuscule']) {
+    for (const moment of ['aube', 'crepuscule', 'nuit']) {
       for (const framing of ['desktop', 'mobile'] as const) {
         const meta = placement[`${moment}-${framing}`];
         expect(meta).toBeDefined();
@@ -99,7 +99,7 @@ describe('the layers', () => {
         expect(meta.h).toBe(Math.round(FRAMES[framing].h * 1.08));
         expect(meta.screen).toHaveLength(4);
         // The setting sun only at dusk.
-        expect(meta.sun === null).toBe(moment === 'aube');
+        expect(meta.sun === null).toBe(moment !== 'crepuscule');
       }
     }
   });

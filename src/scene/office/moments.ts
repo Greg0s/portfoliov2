@@ -1,7 +1,8 @@
 /**
- * The office's two moments (office spec §4 and §8): the sky from the top of the frame down to the horizon, the glow of
+ * The office's three moments (office spec §4 and §8): the sky from the top of the frame down to the horizon, the glow of
  * the sun behind the hills, the town's and the room's lights. At dusk the sun, a disc a little larger than life
- * (`sunDisc`, degrees), sets behind the hills in a dip between two of them, where the sky glows.
+ * (`sunDisc`, degrees), sets behind the hills in a dip between two of them, where the sky glows. At night the town is
+ * lit up under a dark sky, and the lamp and the screen light the room. The screen's light is as cool as its picture.
  */
 import type { Moment } from '../time';
 
@@ -50,7 +51,7 @@ export const MOMENTS: Record<Moment, OfficeMoment> = {
       window: ['#c8b8ea', 3.4],
       bounce: ['#bdb9dc', 1.2],
       lamp: ['#ffb46a', 7],
-      screen: ['#ffb07a', 0.8],
+      screen: ['#b4c4ff', 3.2],
       exposure: 1,
     },
   },
@@ -73,7 +74,29 @@ export const MOMENTS: Record<Moment, OfficeMoment> = {
       window: ['#ffa47c', 4.1],
       bounce: ['#dcb9a8', 1.2],
       lamp: ['#ffae60', 8],
-      screen: ['#ffa868', 0.9],
+      screen: ['#b4c4ff', 3.6],
+      exposure: 1,
+    },
+  },
+  nuit: {
+    sky: ['#04060e', '#0a0f24', '#121a3c', '#1d2552', '#2b3366'],
+    glow: { azimuth: -9.5, color: '#8ea2ff', strength: 0.25 },
+    city: {
+      hemi: ['#4a5a96', '#0b0b16', 0.55],
+      sun: ['#8a9cff', 0.12],
+      fill: ['#5868b0', 0.22],
+      lit: 0.5,
+      litGlow: 1.35,
+      lamps: 4.6,
+      fog: '#232a4c',
+      hills: '#262b4a',
+    },
+    room: {
+      hemi: ['#46508a', '#120f16', 0.22],
+      window: ['#6474c0', 1.3],
+      bounce: ['#8a88b0', 0.55],
+      lamp: ['#ffae60', 9],
+      screen: ['#b4c4ff', 9.6],
       exposure: 1,
     },
   },
