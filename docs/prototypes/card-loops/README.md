@@ -85,7 +85,7 @@ Grégoire into `.design-assets/perfmanager/` (`qualite_3.jpg`, `qualite_1.png`, 
 `qualite_7.png`).
 
 ```sh
-node record-drawn.cjs perfmanager        # renders/perfmanager/, 12.1 s
+node record-drawn.cjs perfmanager        # renders/perfmanager/, 11.6 s
 ./encode.sh perfmanager renders/perfmanager
 node record-drawn.cjs perfmanager cover  # cover-final.png, saved as src/content/projects/perfmanager/cover.jpg (JPEG, quality 90)
 ```
