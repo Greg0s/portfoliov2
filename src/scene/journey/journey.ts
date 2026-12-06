@@ -133,10 +133,11 @@ const RING_MARGIN = 14;
 /** How far the sharp card stands out toward the mouse over it, in px. */
 const HOVER_LIFT = 24;
 /**
- * How far from the front (in projects) a card that left it still plays its loop: at 0.85 it is nearly as blurred as
- * the neighbours behind (desktop), or off the screen (phone); its loop then fades out over the last of its way.
+ * How far from the front (in projects) a card plays its loop, coming in or going: at 0.85 it is nearly as blurred as
+ * the neighbours at rest (desktop), or nearly where the neighbours peek in at rest (phone). A card that comes in starts its loop there,
+ * a card that leaves fades it out over the last of its way (Grégoire, 2 and 4 December 2026).
  */
-const LOOP_KEEP_OFFSET = 0.85;
+const LOOP_OFFSET = 0.85;
 /** The dive (journey spec §6): the card's flight, the rest fading out over its first third. */
 const DIVE_MS = 900;
 /** Before the dive, the camera's sway comes to rest; it comes back as long after the way back. */
@@ -269,7 +270,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   const cursorElement = root.querySelector<HTMLElement>('[data-cursor]');
   const cursor = cursorElement ? discCursor(cursorElement) : null;
 
-  /** The cards' video loops: the card in front plays its own (`card-loops.ts`). */
+  /** The cards' video loops: the cards in sight play their own (`card-loops.ts`). */
   const loops = cardLoops(root);
   const cards: CardParts[] = [...root.querySelectorAll<HTMLElement>('[data-project]')].flatMap((item) => {
     const place = item.querySelector<HTMLElement>('.place');
@@ -1546,13 +1547,9 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       set(parts.cartel, 'opacity', shown.toFixed(3));
       set(parts.cartel, 'transform', view.mobile ? 'none' : 'translate(0, -50%)');
     });
-    // Only the card in front starts its loop, and not while it dives (it becomes the case study's cover). The card
-    // that leaves the front plays on until it is blurred behind (or off a phone's screen), and stops for a dive or
-    // when the ring goes.
-    loops.front(
-      diving < 0 ? focus : -1,
-      (i) => diving < 0 && presence > 0.9 && Math.abs(showcase.offsetOf(i)) < LOOP_KEEP_OFFSET,
-    );
+    // A card plays its loop while it is in sight, on its way in as on its way out, and not while one dives (it
+    // becomes the case study's cover) nor once the ring goes.
+    loops.show((i) => diving < 0 && presence > 0.9 && Math.abs(showcase.offsetOf(i)) < LOOP_OFFSET);
     return { x: ring.cx, y: ring.cy, diameter: ring.planet };
   }
 

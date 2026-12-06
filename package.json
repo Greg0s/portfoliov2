@@ -48,6 +48,7 @@
     "eslint-plugin-jsx-a11y-x": "^0.2.0",
     "fast-check": "^4.10.2",
     "globals": "^17.13.0",
+    "pdf-lib": "1.17.1",
     "prettier": "^3.9.10",
     "prettier-plugin-astro": "1.1.1",
     "typescript": "~6.0.3",

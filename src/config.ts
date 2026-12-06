@@ -3,12 +3,15 @@ export const config = {
   name: 'Grégoire Tinnes',
   email: 'gregoire.tinnes@gmail.com',
   links: {
-    linkedin: 'https://www.linkedin.com/in/gr%C3%A9goire-tinnes-6776a41a1/',
+    linkedin: 'https://www.linkedin.com/in/gregoire-tinnes/',
     github: 'https://github.com/Greg0s',
     instagram: 'https://www.instagram.com/gregoire.raw/',
   },
-  /** The CV, in English only and without a phone number (main spec §8.2); added to `public/cv/` at step 10. */
-  cv: '/cv/gregoire-tinnes-cv.pdf',
+  /** The CV in each language, without a phone number (main spec §8.2). */
+  cv: {
+    en: '/cv/gregoire-tinnes-cv.pdf',
+    fr: '/cv/gregoire-tinnes-cv-fr.pdf',
+  },
   /** Umami, self-hosted on Vercel, counts the visits (main spec §7.6). */
   analytics: {
     script: 'https://umami-y1mc.vercel.app/script.js',

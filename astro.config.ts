@@ -2,6 +2,7 @@ import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import compressedModel from './src/integrations/compressed-model';
 import contentChecks from './src/integrations/content-checks';
+import pdfMetadata from './src/integrations/pdf-metadata';
 import { sitemapLinks } from './src/lib/sitemap';
 import { buildRedirects } from './src/redirects';
 
@@ -20,6 +21,7 @@ export default defineConfig({
   integrations: [
     contentChecks(),
     compressedModel(),
+    pdfMetadata(),
     sitemap({
       // Each page with its language versions, from the site's routes (the case studies' paths differ by language).
       serialize: (item) => ({ ...item, links: sitemapLinks(item.url, base) }),

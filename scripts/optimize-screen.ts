@@ -8,7 +8,8 @@
  *   emptied.
  * - `linkedin`, `github`, `instagram`: full-page captures, brought to the 1280 px Firefox shows them at; LinkedIn's long
  *   page is cut into slices no taller than 4096 px, which every GPU takes as one texture.
- * - `cv.png`: the CV's page (rendered from `public/cv/`'s PDF), brought to its 794 × 1123 px in Firefox.
+ * - `cv-en.png`, `cv-fr.png`: the CV's page in each language (rendered from `public/cv/`'s PDFs), brought to its
+ *   794 × 1123 px in Firefox.
  * - `logos.png`: one strip of 16 square icons (the taskbar's twelve apps, then the favicons of LinkedIn, GitHub, the
  *   PDF viewer and Instagram), brought to 52 px each: twice their 26 px on the screen.
  * - `recycle-bin.webp`: the Recycle Bin of Windows, 96 px (twice its 48 px).
@@ -73,7 +74,16 @@ for (const name of ['linkedin', 'github', 'instagram']) {
   }
 }
 
-report('cv.webp', await sharp(find('cv')).resize({ width: 794 }).webp({ quality: 80 }).toFile(join(screen, 'cv.webp')));
+for (const locale of ['en', 'fr']) {
+  const file = `cv-${locale}.webp`;
+  report(
+    file,
+    await sharp(find(`cv-${locale}`))
+      .resize({ width: 794 })
+      .webp({ quality: 80 })
+      .toFile(join(screen, file)),
+  );
+}
 
 report(
   'logos.webp',

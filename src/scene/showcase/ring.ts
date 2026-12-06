@@ -60,7 +60,9 @@ export function ringFor(view: View): Ring {
       // Raised all of a piece: the planet, at the centre, by `lift`, and the card in front, nearer the camera, by as
       // much on screen, its ring stretched for it by the share of the lift its depth would add.
       cy: mobileCentre(view) - lift,
-      rx: 0.72 * w,
+      // Narrow enough that the cards beside the one in front peek in from the edges of the screen (Grégoire,
+      // 5 December 2026); 0.72 kept them just out of sight.
+      rx: 0.59 * w,
       ry: 0.145 * view.height * f + rz * lift,
       rz,
       planet: 0.4 * w * f,
@@ -92,15 +94,32 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** On a phone, how opaque the cards next to the one in front are at rest. */
+const PEEK_OPACITY = 0.68;
+
 /** The pose of card `i` of `n`, for the selection `s`. */
 export function ringPose(i: number, s: number, n: number, view: View): Pose {
   const ring = ringFor(view);
   const theta = (2 * Math.PI * offset(i, s, n)) / n;
   const a = Math.abs(theta);
   const near = Math.exp(-((a / 0.5) ** 2));
+  if (view.mobile) {
+    // On a phone, the projects just before and after the one in front peek in from the edges, softly blurred, at
+    // `PEEK_OPACITY`; the ones beyond fade out as they pass a place and a half away (Grégoire, 5 December 2026).
+    const one = (2 * Math.PI) / n;
+    const width = one / Math.sqrt(-Math.log(PEEK_OPACITY));
+    return {
+      ...ringPoint(ring, theta),
+      rotateY: -Math.sin(theta) * 22,
+      rotateZ: -Math.sin(theta) * 5,
+      scale: 0.5 + 0.5 * Math.exp(-((a / 0.7) ** 2)),
+      opacity: Math.exp(-((a / width) ** 2)) * (1 - smooth(1.15 * one, 1.7 * one, a)),
+      blur: 3.5 * (1 - near),
+    };
+  }
   return {
     ...ringPoint(ring, theta),
-    rotateY: -Math.sin(theta) * (view.mobile ? 22 : 28),
+    rotateY: -Math.sin(theta) * 28,
     rotateZ: -Math.sin(theta) * 5,
     scale: 0.5 + 0.5 * near,
     opacity: Math.exp(-((a / 0.68) ** 2)) * (1 - smooth(1.5, 2.1, a)),
