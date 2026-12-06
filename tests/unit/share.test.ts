@@ -22,34 +22,86 @@ describe('share images', () => {
 });
 
 describe('structured data', () => {
-  it('describes the home as a site and the person it presents', () => {
+  const nodes = (data: Record<string, unknown>): Record<string, unknown>[] =>
+    data['@graph'] as Record<string, unknown>[];
+  const ofType = (data: Record<string, unknown>, type: string): Record<string, unknown> | undefined =>
+    nodes(data).find((node) => node['@type'] === type);
+
+  it('describes the home as a profile page about the person, on the site', () => {
     const data = homeData({
-      siteUrl: 'https://example.com/',
-      locale: 'fr',
+      root: 'https://example.com/',
+      url: 'https://example.com/en/',
+      locale: 'en',
+      title: 'Grégoire Tinnes · Creative Developer',
       description: 'Description',
-      jobTitle: 'Développeur créatif',
-      image: 'https://example.com/images/share/fr/home.jpg',
+      jobTitle: 'Creative Developer',
+      image: 'https://example.com/images/share/en/home.jpg',
     });
-    const graph = data['@graph'] as Record<string, unknown>[];
-    expect(graph.map((node) => node['@type'])).toEqual(['Person', 'WebSite']);
-    expect(graph[0]).toMatchObject({ name: 'Grégoire Tinnes', jobTitle: 'Développeur créatif' });
-    expect((graph[0]?.sameAs as string[]).length).toBeGreaterThan(0);
+    expect(nodes(data).map((node) => node['@type'])).toEqual(['ProfilePage', 'Person', 'WebSite']);
+    expect(ofType(data, 'ProfilePage')).toMatchObject({
+      url: 'https://example.com/en/',
+      mainEntity: { '@id': 'https://example.com/#person' },
+    });
+    // One person for both languages: the English home names the same `@id` as the French one.
+    expect(ofType(data, 'Person')).toMatchObject({
+      '@id': 'https://example.com/#person',
+      name: 'Grégoire Tinnes',
+      jobTitle: 'Creative Developer',
+    });
+    expect((ofType(data, 'Person')?.sameAs as string[]).length).toBeGreaterThan(0);
   });
 
-  it('credits a case study to the same person', () => {
+  it('credits a case study to the same person, with its trail and its translation', () => {
     const data = caseStudyData({
-      siteUrl: 'https://example.com/',
+      root: 'https://example.com/',
+      home: 'https://example.com/en/',
+      homeName: 'Grégoire Tinnes',
+      url: 'https://example.com/en/projects/lyrix/',
+      translations: ['https://example.com/projets/lyrix/'],
+      locale: 'en',
+      title: 'Lyrix · Grégoire Tinnes',
+      name: 'Lyrix',
+      description: 'Description',
+      image: 'https://example.com/images/share/en/lyrix.jpg',
+      year: 2026,
+      keywords: ['React', 'TypeScript'],
+      links: ['https://lyrix.example.com/'],
+      jobTitle: 'Creative Developer',
+    });
+    expect(ofType(data, 'CreativeWork')).toMatchObject({
+      dateCreated: '2026',
+      keywords: 'React, TypeScript',
+      author: { '@id': 'https://example.com/#person' },
+      sameAs: ['https://lyrix.example.com/'],
+      translationOfWork: [{ '@id': 'https://example.com/projets/lyrix/#work' }],
+    });
+    expect(ofType(data, 'BreadcrumbList')?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Grégoire Tinnes', item: 'https://example.com/en/' },
+      { '@type': 'ListItem', position: 2, name: 'Lyrix', item: 'https://example.com/en/projects/lyrix/' },
+    ]);
+    expect(ofType(data, 'Person')).toHaveProperty('@id', 'https://example.com/#person');
+  });
+
+  it('gives a French case study its English translation', () => {
+    const data = caseStudyData({
+      root: 'https://example.com/',
+      home: 'https://example.com/',
+      homeName: 'Grégoire Tinnes',
       url: 'https://example.com/projets/lyrix/',
+      translations: ['https://example.com/en/projects/lyrix/'],
       locale: 'fr',
+      title: 'Lyrix · Grégoire Tinnes',
       name: 'Lyrix',
       description: 'Description',
       image: 'https://example.com/images/share/fr/lyrix.jpg',
       year: 2026,
-      keywords: ['React', 'TypeScript'],
+      keywords: ['React'],
+      links: [],
       jobTitle: 'Développeur créatif',
     });
-    expect(data).toMatchObject({ '@type': 'CreativeWork', dateCreated: '2026', keywords: 'React, TypeScript' });
-    expect(data.author).toMatchObject({ '@id': 'https://example.com/#person' });
+    const work = ofType(data, 'CreativeWork');
+    expect(work).toMatchObject({ workTranslation: [{ '@id': 'https://example.com/en/projects/lyrix/#work' }] });
+    expect(work).not.toHaveProperty('sameAs');
   });
 });
 

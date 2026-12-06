@@ -15,7 +15,7 @@ import LanguageSwitch from './LanguageSwitch.astro';
 import NextProject from './NextProject.astro';
 import ProjectFacts from './ProjectFacts.astro';
 import { config } from '../config';
-import { pathFor, t, type Locale } from '../i18n';
+import { defaultLocale, locales, pathFor, t, type Locale } from '../i18n';
 import Base from '../layouts/Base.astro';
 import { inlineParts } from '../lib/inline';
 import { coverWidths, projectNumber, projectTag, type Project } from '../lib/projects';
@@ -66,15 +66,23 @@ const peeks = [
 ] as const;
 const shareImage = shareImagePath(locale, project.slug);
 const absolute = (sitePath: string): string => new URL(withBase(sitePath), Astro.site).href;
+const pageTitle = `${title} · ${config.name}`;
 const structuredData = caseStudyData({
-  siteUrl: absolute(home),
+  root: absolute(pathFor({ id: 'home' }, defaultLocale)),
+  home: absolute(home),
+  homeName: config.name,
   url: absolute(path),
+  translations: locales
+    .filter((other) => other !== locale)
+    .map((other) => absolute(pathFor({ id: 'project', slug: project.slug }, other))),
   locale,
+  title: pageTitle,
   name: title,
   description: summary,
   image: absolute(shareImage),
   year: project.data.year,
   keywords: project.data.stack,
+  links: [links.live, links.gallery].filter((link): link is string => Boolean(link)),
   jobTitle: label('opening.job'),
 });
 /** Figures keep together: "2 000+" never breaks. */
@@ -83,7 +91,7 @@ const keep = (value: string): string => value.replaceAll(' ', '\u00a0');
 
 <Base
   locale={locale}
-  title={`${title} · ${config.name}`}
+  title={pageTitle}
   description={summary}
   share={{ image: shareImage, alt: coverAlt, type: 'article' }}
   structuredData={structuredData}
