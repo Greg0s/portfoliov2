@@ -1,7 +1,7 @@
 ---
 import Home from '../components/Home.astro';
 import { config } from '../config';
-import { pathFor, t } from '../i18n';
+import { defaultLocale, pathFor, t } from '../i18n';
 import Base from '../layouts/Base.astro';
 import { homeData, shareImagePath } from '../lib/share';
 import { withBase } from '../lib/url';
@@ -9,9 +9,12 @@ import { withBase } from '../lib/url';
 const label = t('fr');
 const image = shareImagePath('fr', 'home');
 const absolute = (path: string): string => new URL(withBase(path), Astro.site).href;
+const title = `${label('site.title')} · ${label('opening.job')}`;
 const structuredData = homeData({
-  siteUrl: absolute(pathFor({ id: 'home' }, 'fr')),
+  root: absolute(pathFor({ id: 'home' }, defaultLocale)),
+  url: absolute(pathFor({ id: 'home' }, 'fr')),
   locale: 'fr',
+  title,
   description: label('site.description'),
   jobTitle: label('opening.job'),
   image: absolute(image),
@@ -20,7 +23,7 @@ const structuredData = homeData({
 
 <Base
   locale="fr"
-  title={`${label('site.title')} · ${label('opening.job')}`}
+  title={title}
   description={label('site.description')}
   share={{ image, alt: `${config.name}, ${label('opening.job')}. ${label('opening.planet')}` }}
   structuredData={structuredData}
