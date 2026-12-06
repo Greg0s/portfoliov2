@@ -11,7 +11,9 @@ const [folder = 'shots', page = 'default', part = '0'] = process.argv.slice(2);
 const first = Number(part) * 10;
 const PIECE = 4000;
 const files = existsSync(folder)
-  ? readdirSync(folder).filter((file) => file.startsWith(`${page}-`) && file.endsWith('.jpg'))
+  ? readdirSync(folder).filter(
+      (file) => file === `${page}.jpg` || (file.startsWith(`${page}-`) && file.endsWith('.jpg')),
+    )
   : [];
 for (const file of files) {
   const data = readFileSync(join(folder, file)).toString('base64');
