@@ -68,7 +68,7 @@ export function createRenderer(
   container.prepend(canvas);
   noteContext(gl);
 
-  let lost = false;
+  let isLost = false;
   let generation = 0;
   let pixelRatio = 1;
   let width = 0;
@@ -79,10 +79,10 @@ export function createRenderer(
 
   const onLost = (event: Event): void => {
     event.preventDefault();
-    lost = true;
+    isLost = true;
   };
   const onRestored = (): void => {
-    lost = false;
+    isLost = false;
     generation += 1;
     programs = new Map();
   };
@@ -97,7 +97,7 @@ export function createRenderer(
       return pixelRatio;
     },
     get lost() {
-      return lost;
+      return isLost;
     },
     get generation() {
       return generation;
@@ -131,7 +131,7 @@ export function createRenderer(
       viewOf = viewMatrix(next);
     },
     render() {
-      if (lost || document.hidden) return;
+      if (isLost || document.hidden) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -144,7 +144,7 @@ export function createRenderer(
       programs.clear();
       // Its context is given back now: a browser keeps only so many (8 on a phone) and waits for the garbage
       // collector otherwise, dropping the oldest one meanwhile, which may be a scene still on screen.
-      if (!lost) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (!isLost) gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.remove();
     },
   };

@@ -33,13 +33,13 @@ export function planetHandoff(image: HTMLElement, canvas: HTMLCanvasElement): Ha
 
   return {
     update(wantLive, now) {
-      const done = now - since >= HANDOFF_FADE;
+      const isDone = now - since >= HANDOFF_FADE;
       if (wantLive) {
         if (state === 'image' || state === 'out') enter('in', now);
-        else if (state === 'in' && done) enter('live', now);
+        else if (state === 'in' && isDone) enter('live', now);
       } else if (state === 'in' || state === 'live') {
         enter('out', now);
-      } else if (state === 'out' && done) {
+      } else if (state === 'out' && isDone) {
         enter('image', now);
       }
       return state !== 'image';

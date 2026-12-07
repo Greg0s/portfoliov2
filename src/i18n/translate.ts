@@ -2,8 +2,6 @@ import { en } from './en';
 import { fr, type Key } from './fr';
 import { parsePath, type Locale } from './routes';
 
-export { alternate, defaultLocale, fragments, locales, pathFor, type Locale } from './routes';
-
 const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };
 
 /** Removes the base path from a pathname, so that routes can be read the same in the preview and in production. */

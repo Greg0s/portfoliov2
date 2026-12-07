@@ -76,14 +76,14 @@ export function wheelGestures(): (deltaY: number, time: number) => number {
     if (deltaY === 0) return 0;
     const direction = Math.sign(deltaY);
     const size = Math.abs(deltaY);
-    const pause = time - lastTime > 180;
-    const turn = direction !== lastDirection;
+    const isAfterPause = time - lastTime > 180;
+    const hasTurned = direction !== lastDirection;
     // Inertia only slows down: a wheel speeding up again, well after the gesture started, is a new swipe.
-    const again = time - gestureStart > 600 && size > 12 && size > lastSize * 1.6;
+    const isSpeedingUp = time - gestureStart > 600 && size > 12 && size > lastSize * 1.6;
     lastTime = time;
     lastDirection = direction;
     lastSize = size;
-    if (!pause && !turn && !again) return 0;
+    if (!isAfterPause && !hasTurned && !isSpeedingUp) return 0;
     gestureStart = time;
     return direction;
   };
@@ -121,7 +121,7 @@ export interface Magnet {
 /** The default magnet, the firm one (Grégoire's choice of 11 November 2026). */
 export const MAGNET: Magnet = { follows: true, pass: 0.22, flick: 0.3, settle: 90, pace: 0.8 };
 
-export const MAGNETS: Readonly<Record<string, Magnet>> = {
+const MAGNETS: Readonly<Record<string, Magnet>> = {
   '0': { follows: false, pass: 0, flick: 0, settle: 0, pace: 1 },
   '1': { follows: true, pass: 0.35, flick: 0.5, settle: 240, pace: 1.25 },
   '2': { follows: true, pass: 0.3, flick: 0.4, settle: 160, pace: 1 },
@@ -160,8 +160,8 @@ export function magnetAnchor(
   const end = positions[next];
   if (next === from || end === undefined) return from;
   const share = Math.abs(moved) / Math.max(1, Math.abs(end - start));
-  const fast = speed * way >= magnet.flick && Math.abs(moved) >= FLICK_MIN;
-  return notch || share >= magnet.pass || fast ? next : from;
+  const isFast = speed * way >= magnet.flick && Math.abs(moved) >= FLICK_MIN;
+  return notch || share >= magnet.pass || isFast ? next : from;
 }
 
 /** The anchors on either side of `position`, as indexes: the one it is on, and its neighbours. */
@@ -223,9 +223,9 @@ export interface Finger {
 }
 
 /** The default way, the driven one (Grégoire's choice of 13 November 2026). */
-export const FINGER: Finger = { tight: true, drives: true };
+const FINGER: Finger = { tight: true, drives: true };
 
-export const FINGERS: Readonly<Record<string, Finger>> = {
+const FINGERS: Readonly<Record<string, Finger>> = {
   '0': { tight: false, drives: false },
   '1': { tight: true, drives: false },
   '2': FINGER,

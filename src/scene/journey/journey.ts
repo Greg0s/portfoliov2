@@ -85,7 +85,10 @@ import {
   type KeptOffice,
 } from '../keep';
 import { startComet } from '../showcase/comet';
-import { CARTEL_GAP, fitRing, type Pose, type RingRoom } from '../showcase/ring';
+import { CARTEL_GAP, type Pose } from '../showcase/ring';
+import { findCards, type CardParts, type WorldParts } from './parts';
+import { fitPhoneRing } from './phone-ring';
+import { styler } from './styler';
 
 /**
  * The light on the scene (journey spec §4): how bright the planet's sky and the stars are. The same at any hour: the
@@ -95,44 +98,11 @@ const LIGHT = { sky: 0.7, stars: 0.8 } as const;
 /** How long the time-lapse from one moment to another lasts, in ms (office spec §6). */
 const TIMELAPSE_MS = 3600;
 
-/**
- * Writes styles only when they change, so that a resting scene costs the browser nothing, and remembers them, so
- * that the list gets its own styles back when the journey stops.
- */
-function styler(): {
-  set: (element: HTMLElement, property: string, value: string) => void;
-  reset: () => void;
-} {
-  const last = new Map<HTMLElement, Map<string, string>>();
-  return {
-    set: (element, property, value) => {
-      let values = last.get(element);
-      if (!values) {
-        values = new Map();
-        last.set(element, values);
-      }
-      if (values.get(property) === value) return;
-      values.set(property, value);
-      element.style.setProperty(property, value);
-    },
-    reset: () => {
-      last.forEach((values, element) => {
-        values.forEach((_, property) => {
-          element.style.removeProperty(property);
-        });
-      });
-      last.clear();
-    },
-  };
-}
-
 /** At rest, the time between two frames, in ms. */
 const AMBIENT_FRAME = 50;
 
 /** How far in front of the cards the cartels sit, in px (see where they are placed). */
 const CARTEL_Z = 120;
-/** On a phone, the room kept between the ring and the header above it, the arrows below it, in px. */
-const RING_MARGIN = 14;
 
 /** How far the sharp card stands out toward the mouse over it, in px. */
 const HOVER_LIFT = 24;
@@ -176,23 +146,6 @@ const END_EASE_MS = 160;
 const END_CREEP = END_SPEED / 7;
 /** With `?doigt=1` or `2`, how closely the camera follows a scroll a finger or a glide moves, in ms: a frame or two. */
 const TIGHT_EASE_MS = 24;
-
-interface CardParts {
-  item: HTMLElement;
-  place: HTMLElement;
-  float: HTMLElement;
-  /** The card's turn: the card and its shadow turn with it. */
-  spin: HTMLElement;
-  /** The card's soft shadow, a box the card's size under it. */
-  shade: HTMLElement;
-  link: HTMLAnchorElement;
-  cartel: HTMLElement | null;
-}
-
-interface WorldParts {
-  place: HTMLElement;
-  body: HTMLElement;
-}
 
 /**
  * Under this median rate, in frames per second, a window of the journey's moves lags: while the page still prepares a
@@ -252,9 +205,9 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   // The ring's probe (`?mesure=anneau`, `ring-probe.ts`) stops drawing one part or another: its names, in
   // `data-probe` on the root element.
   const probing = (part: string): boolean => html.dataset.probe?.includes(part) ?? false;
-  const flatCards = CSS.supports('-moz-appearance', 'none');
+  const hasFlatCards = CSS.supports('-moz-appearance', 'none');
   const cardPerspective = (parts: CardParts, x: number, y: number, depth: number, lift: number, view: View): void => {
-    if (!flatCards || probing('perspective')) return;
+    if (!hasFlatCards || probing('perspective')) return;
     set(parts.float, 'perspective', `${Math.max(1, view.perspective * (1 - depth)).toFixed(1)}px`);
     set(parts.float, 'perspective-origin', `${(-x).toFixed(1)}px ${(-y - lift).toFixed(1)}px`);
   };
@@ -276,15 +229,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
 
   /** The cards' video loops: the cards in sight play their own (`card-loops.ts`). */
   const loops = cardLoops(root);
-  const cards: CardParts[] = [...root.querySelectorAll<HTMLElement>('[data-project]')].flatMap((item) => {
-    const place = item.querySelector<HTMLElement>('.place');
-    const float = item.querySelector<HTMLElement>('.float');
-    const spin = item.querySelector<HTMLElement>('.spin');
-    const shade = item.querySelector<HTMLElement>('.shade');
-    const link = item.querySelector<HTMLAnchorElement>('a.card');
-    if (!place || !float || !spin || !shade || !link) return [];
-    return [{ item, place, float, spin, shade, link, cartel: item.querySelector<HTMLElement>('.cartel') }];
-  });
+  const cards = findCards(root);
   /** The cards' indices round the ring, to tell which way one lies from the one in front. */
   const ringOrder = cards.map((_, i) => i);
 
@@ -304,12 +249,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   let scene: Scene;
   let worlds: WorldParts[] = [];
   /** Whether the next frame must be drawn, even at rest. */
-  let redraw = false;
+  let shouldRedraw = false;
   const showcase = createShowcase(
     world3d,
     cards.map(({ item }) => item.querySelector('h3')?.textContent.trim() ?? ''),
     () => {
-      redraw = true;
+      shouldRedraw = true;
     },
     planetFrame,
     // The sky in WebGL, with the stars; `?ciel=2d` keeps the 2D canvases, to compare the two drawings.
@@ -362,51 +307,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     return marker;
   });
 
-  /**
-   * The ring of a phone fitted to its screen (`fitRing`): between the header above and the arrows below, as the CSS
-   * places them, for the cartels as they lay out.
-   */
-  function fitShowcase(view: View): View['ring'] {
-    const top = stage.getBoundingClientRect().top;
-    const header = document.querySelector('[data-site-header]')?.getBoundingClientRect();
-    const arrows = root.querySelector('.showcase-arrows')?.getBoundingClientRect();
-    const limits = arrows && arrows.height > 0 ? [arrows.top - top - RING_MARGIN] : [];
-    // A hidden copy of each cartel, laid out at the width asked: the cartels themselves keep the styles frames set.
-    const copies = cards.flatMap(({ cartel }) => {
-      if (!cartel?.parentElement) return [];
-      const copy = cartel.cloneNode(true) as HTMLElement;
-      copy.removeAttribute('id');
-      copy.setAttribute('aria-hidden', 'true');
-      copy.style.cssText = 'visibility: hidden; translate: none; scale: none; transform: none;';
-      cartel.parentElement.append(copy);
-      return [copy];
-    });
-    const heights = new Map<number, number>();
-    const room: RingRoom = {
-      top: (header ? header.bottom - top : 0) + RING_MARGIN,
-      bottoms: limits.length > 0 ? limits : [view.height - RING_MARGIN],
-      cartel: (width) => {
-        const key = Math.round(width);
-        let height = heights.get(key);
-        if (height === undefined) {
-          for (const copy of copies) copy.style.setProperty('--cartel-width', `${String(key)}px`);
-          height = Math.max(0, ...copies.map((copy) => copy.offsetHeight));
-          heights.set(key, height);
-        }
-        return height;
-      },
-    };
-    const fit = fitRing(view, room);
-    for (const copy of copies) copy.remove();
-    return fit ? { lift: fit.lift, scale: fit.scale } : undefined;
-  }
-
   function layout(): void {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     scene = sceneFor(width, height);
     if (scene.view.mobile) {
-      const ring = fitShowcase(scene.view);
+      const ring = fitPhoneRing(scene.view, stage, root, cards);
       if (ring) scene = { ...scene, view: { ...scene.view, ring } };
     }
     const { view } = scene;
@@ -461,29 +367,29 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
 
   let renderer: Renderer | null = null;
   let stars: StarField | null = null;
-  let stopped = false;
+  let isStopped = false;
   /** Whether the scenes are kept as the journey stops (the home is left for another page), rather than let go. */
-  let keeping = false;
+  let isKeeping = false;
   let swayMatrixOf: ((sway: Sway) => Mat4) | null = null;
   /**
    * Whether the stars' WebGL context was made, or could not be: the live planet waits for it, which tells it, without a
    * context of its own, whether the device draws in software (see `drawsInSoftware()`).
    */
-  let starsSettled = !options.webgl;
+  let areStarsSettled = !options.webgl;
   /** Whether the stars showed in the frame drawn last on their canvas: faded out, they are drawn once more, then not. */
-  let starsDrawnShown = true;
+  let areStarsDrawnShown = true;
   /**
    * The stars' context, made before their code has loaded (none when a former visit's renderer comes back): it says at
    * once whether the device has a GPU, and the live planet loads alongside their code rather than after it.
    */
   let canvasAhead = options.webgl && !hasKept().renderer ? contextAhead() : null;
-  if (canvasAhead) starsSettled = true;
+  if (canvasAhead) areStarsSettled = true;
   if (options.webgl) {
     void Promise.all([import('../renderer'), import('../stars/stars'), import('./camera3d')]).then(
       ([{ createRenderer }, { createStars }, { swayMatrix }]) => {
-        if (stopped) return;
-        starsSettled = true;
-        redraw = true;
+        if (isStopped) return;
+        areStarsSettled = true;
+        shouldRedraw = true;
         // The renderer of a former visit of the home, if any: its canvas comes back into this page.
         const kept = takeRenderer();
         const ahead = canvasAhead;
@@ -507,7 +413,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         renderer.field = stars;
         swayMatrixOf = swayMatrix;
         html.dataset.stars = 'webgl';
-        redraw = true;
+        shouldRedraw = true;
       },
     );
   }
@@ -518,10 +424,10 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     renderer.field = null;
     stars.dispose();
     void import('../stars/stars').then(({ createStars }) => {
-      if (stopped || !renderer) return;
+      if (isStopped || !renderer) return;
       stars = createStars(scene.stars, scene.view, renderer.pixelRatio);
       renderer.field = stars;
-      redraw = true;
+      shouldRedraw = true;
     });
   }
 
@@ -537,42 +443,42 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   const PLANET_SHARP = 3;
   let livePlanet: LivePlanet | null = null;
   let handoff: Handoff | null = null;
-  let planetLoading = false;
+  let isPlanetLoading = false;
   /** Whether the live planet could not be made (no WebGL 2, no model): its image stays. */
-  let planetFailed = false;
+  let didPlanetFail = false;
   let lastPlanetDraw = 0;
   // Its first seconds on screen are measured: kept too slow, it gives way to its image for the rest of the visit.
   let planetSampler: FrameSampler | null = null;
   // `?planete=live` keeps it whatever the rate, for tests and captures on machines without a GPU.
   const planetParam = new URLSearchParams(location.search).get('planete');
-  const planetForced = planetParam === 'live';
+  const isPlanetForced = planetParam === 'live';
   // The planet in loops, rendered at build from the live scene (`src/scene/planet/loops.ts`), wherever they play
   // (Grégoire, 24 November 2026): no model, no Three.js, the same picture. Where they cannot play (Safari), the live
   // planet loads as before; `?planete=live` forces it. `?planete=images` (`echarpe`: the scarf alone) forces the
   // loops, even drawn in software.
-  const loopsForced = planetParam === 'images' || planetParam === 'echarpe';
-  const planetLoops = !planetForced;
-  let loopsFailed = false;
+  const areLoopsForced = planetParam === 'images' || planetParam === 'echarpe';
+  const canUsePlanetLoops = !isPlanetForced;
+  let didLoopsFail = false;
   // A former visit found the live planet too slow: the loops still play, the live planet would not.
-  let planetSlow = !planetForced && !planetLoops && isSlow('planet');
+  let isPlanetSlow = !isPlanetForced && !canUsePlanetLoops && isSlow('planet');
 
   const PLANET_MODEL = withBase('/models/petit-prince.glb');
 
   function loadPlanet(): void {
-    if (planetLoading || planetFailed || !planet) return;
+    if (isPlanetLoading || didPlanetFail || !planet) return;
     const container = planet;
-    planetLoading = true;
+    isPlanetLoading = true;
     // The planet of a former visit of the home, if any: ready at once.
     const kept = takePlanet();
     // Drawn in software, the image stays (below), unless the loops are asked for.
-    if (planetLoops && !loopsFailed && (kept || loopsForced || !drawsInSoftware())) {
+    if (canUsePlanetLoops && !didLoopsFail && (kept || areLoopsForced || !drawsInSoftware())) {
       loadLoops(container, kept);
       return;
     }
     // Drawn in software (a machine without a GPU, Lighthouse's), the image stays, and nothing more is downloaded.
-    if (!kept && !planetForced && drawsInSoftware()) {
-      planetLoading = false;
-      planetSlow = true;
+    if (!kept && !isPlanetForced && drawsInSoftware()) {
+      isPlanetLoading = false;
+      isPlanetSlow = true;
       markSlow('planet');
       return;
     }
@@ -591,12 +497,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
           kept ??
           (await createPlanet(container, {
             modelUrl: PLANET_MODEL,
-            forced: planetForced,
+            forced: isPlanetForced,
             mobile: scene.view.mobile,
             size: planetSize,
           }).catch((error: unknown) => {
             if (error instanceof SlowRenderer) {
-              planetSlow = true;
+              isPlanetSlow = true;
               markSlow('planet');
             }
             throw error;
@@ -605,30 +511,30 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
           created.dispose();
           throw new Error('The planet lost its WebGL context.');
         }
-        if (stopped || !planetLoading) {
+        if (isStopped || !isPlanetLoading) {
           // Ready as the home is left: kept for the way back.
-          if (stopped && keeping) keepPlanet(created);
+          if (isStopped && isKeeping) keepPlanet(created);
           else created.dispose();
           return;
         }
         // Its programs linked slowly: the live office would link five times as many, seconds of halting frames on the
         // ring, and turn out too slow anyway. Its layers show from the start.
-        if (!kept && created.linksSlowly && officeMode !== 'live' && !officeLoading) {
-          officeSlow = true;
+        if (!kept && created.linksSlowly && officeMode !== 'live' && !isOfficeLoading) {
+          isOfficeSlow = true;
           markSlow('office');
         }
         livePlanet?.dispose();
         livePlanet = created;
         created.whenLost(onPlanetLost);
         handoff = planetHandoff(container, created.canvas);
-        planetSampler = planetForced ? null : frameSampler();
+        planetSampler = isPlanetForced ? null : frameSampler();
         performance.mark('journey:planet-ready');
-        redraw = true;
+        shouldRedraw = true;
       })
       .catch(() => {
         // Without WebGL or the model, the fallback image stays (and a relief started ahead is let go).
         cancelRelief();
-        if (!stopped && planetLoading) planetFailed = true;
+        if (!isStopped && isPlanetLoading) didPlanetFail = true;
       });
   }
 
@@ -645,8 +551,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
             size: planetSize,
             scarfOnly: planetParam === 'echarpe',
           }));
-        if (stopped || !planetLoading) {
-          if (stopped && keeping) keepPlanet(created);
+        if (isStopped || !isPlanetLoading) {
+          if (isStopped && isKeeping) keepPlanet(created);
           else created.dispose();
           return;
         }
@@ -656,12 +562,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         handoff = planetHandoff(container, created.canvas);
         planetSampler = null;
         performance.mark('journey:planet-ready');
-        redraw = true;
+        shouldRedraw = true;
       })
       .catch(() => {
-        loopsFailed = true;
-        planetLoading = false;
-        if (!planetForced && isSlow('planet')) planetSlow = true;
+        didLoopsFail = true;
+        isPlanetLoading = false;
+        if (!isPlanetForced && isSlow('planet')) isPlanetSlow = true;
       });
   }
 
@@ -671,16 +577,16 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    */
   let planetLosses = 0;
   function onPlanetLost(): void {
-    if (stopped || !livePlanet) return;
+    if (isStopped || !livePlanet) return;
     planetLosses += 1;
     planetSampler = null;
     freePlanet();
-    if (planetLosses > 1) planetFailed = true;
-    redraw = true;
+    if (planetLosses > 1) didPlanetFail = true;
+    shouldRedraw = true;
   }
 
   function freePlanet(keep = false): void {
-    planetLoading = false;
+    isPlanetLoading = false;
     handoff?.reset();
     // Kept, it answers to the journey that takes it back (`src/scene/keep.ts` lets go of one lost meanwhile).
     livePlanet?.whenLost(null);
@@ -701,32 +607,32 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
 
   /** Draws the live planet when it shows, loads it near the opening and lets it go past the middle. */
   function drawPlanet(now: number, u: number, blur: number): void {
-    if (!options.webgl || planetSlow || planetFailed) {
+    if (!options.webgl || isPlanetSlow || didPlanetFail) {
       settlePlanet('image');
       return;
     }
     if (u > PLANET_FREE) {
-      if (planetLoading) freePlanet();
+      if (isPlanetLoading) freePlanet();
       return;
     }
     if (!livePlanet || !handoff) {
       // A planet kept from a former visit of the home is ready: it comes back at once.
-      if ((starsSettled || ambient.started() || hasKept().planet) && u <= PLANET_KEEP) loadPlanet();
+      if ((areStarsSettled || ambient.started() || hasKept().planet) && u <= PLANET_KEEP) loadPlanet();
       return;
     }
     const previousDraw = lastPlanetDraw;
     const delta = !options.still && previousDraw > 0 ? Math.min(100, now - previousDraw) : 0;
     lastPlanetDraw = now;
-    const draws = handoff.update(blur < PLANET_SHARP, now);
+    const isHandoffDrawing = handoff.update(blur < PLANET_SHARP, now);
     html.dataset.planet = handoff.state();
-    if (draws) settlePlanet('live');
-    if (!draws || probing('planete')) return;
+    if (isHandoffDrawing) settlePlanet('live');
+    if (!isHandoffDrawing || probing('planete')) return;
     // The planet moves from its first frame on screen, and the weightless motions around it with it.
     if (!options.still) ambient.start();
     livePlanet.render(delta);
     if (planetSampler && previousDraw > 0) {
       // Measured at every frame, not at the resting pace.
-      redraw = true;
+      shouldRedraw = true;
       const verdict = planetSampler.add(now - previousDraw);
       if (verdict === 'fast') planetSampler = null;
       else if (verdict === 'lagging' && lowerResolution(window.devicePixelRatio || 1, scene.view.mobile)) {
@@ -736,7 +642,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       } else if (verdict === 'slow') {
         // Only the planet gives way, to its image: the journey has its own measure, and turns to the list only when
         // its own frames stay too slow (main spec §6.3).
-        planetSlow = true;
+        isPlanetSlow = true;
         markSlow('planet');
         freePlanet();
       }
@@ -768,7 +674,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   function followCamera(delta: number): void {
     // With `?doigt=1` or `2`, on a touch screen, the view keeps to a scroll a finger or a glide moves: the glide is
     // eased already, and an eased follow on top of it trails behind the finger, then drifts on after the page stopped.
-    const tight = finger.tight && coarse.matches && (touching || glide !== null || fingerDrive !== null) && !hold;
+    const isTight = finger.tight && coarse.matches && (isTouching || glide !== null || fingerDrive !== null) && !hold;
     const edge = LAST_PROJECT - 1 / range;
     // While the office finishes getting ready, the camera waits on the last project.
     const aim = hold?.reason === 'arrival' ? Math.min(target, LAST_PROJECT) : target;
@@ -779,17 +685,17 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       const q = endClock(current);
       const goal = endClock(aim);
       const d = goal - q;
-      const cap = (wheel || touching || tight ? END_DRIVEN_SPEED : END_SPEED) * delta;
+      const cap = (wheel || isTouching || isTight ? END_DRIVEN_SPEED : END_SPEED) * delta;
       // The approach never slows below a creep, so that it ends in a moment, however long the frames: a pure
       // exponential tail took several more frames, which without a graphics card last seconds each.
-      const eased = Math.min(cap, Math.abs(d) * (1 - Math.exp(-delta / (tight ? TIGHT_EASE_MS : END_EASE_MS))));
+      const eased = Math.min(cap, Math.abs(d) * (1 - Math.exp(-delta / (isTight ? TIGHT_EASE_MS : END_EASE_MS))));
       const step = Math.min(Math.abs(d), Math.max(eased, END_CREEP * delta));
       if (Math.abs(d) < 1e-4 || step >= Math.abs(d)) current = aim;
       else current = endProgressAt(q + Math.sign(d) * step);
       return;
     }
     // Elsewhere it eases toward the scroll, like a light inertia.
-    current += (aim - current) * (1 - Math.exp(-delta / (tight ? TIGHT_EASE_MS : scene.view.mobile ? 150 : 130)));
+    current += (aim - current) * (1 - Math.exp(-delta / (isTight ? TIGHT_EASE_MS : scene.view.mobile ? 150 : 130)));
     if (Math.abs(aim - current) < 0.00002) current = aim;
   }
 
@@ -859,20 +765,20 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     }
     direction = Math.sign(to - from);
     // Between the opening and the showcase, one long, even move: the camera draws back and turns toward the ring.
-    const toShowcase = Math.min(from, to) < 2 && Math.abs(Math.max(from, to) - (positions[1] ?? 0)) < 2;
+    const isGlidingToShowcase = Math.min(from, to) < 2 && Math.abs(Math.max(from, to) - (positions[1] ?? 0)) < 2;
     // Through the end, the glide keeps the arrival's own even pace, which the camera follows.
-    const throughEnd = Math.max(from, to) > (positions[1] ?? 0) + ON_ANCHOR;
+    const isPassingEnd = Math.max(from, to) > (positions[1] ?? 0) + ON_ANCHOR;
     const clock = Math.abs(endClock(progressOf(to)) - endClock(progressOf(from)));
     const endDuration = END_RAMP_MS + clock / END_SPEED;
-    const duration = throughEnd
+    const duration = isPassingEnd
       ? endDuration * magnet.pace
-      : (toShowcase ? SHOWCASE_GLIDE_MS : glideDuration(to - from)) * magnet.pace;
+      : (isGlidingToShowcase ? SHOWCASE_GLIDE_MS : glideDuration(to - from)) * magnet.pace;
     const ramp = (END_RAMP_MS * magnet.pace) / duration;
     // With `?doigt=1` or `2`, a glide between the ring and the contact moves evenly on the end's clock rather than
     // on the page: evenly on the page, it crept through the ring's leaving (the first 12 % of the end over 0.3
     // screen), then sped up at once to the arrival's pace, which held the camera back. It leaves at the finger's speed.
     const ringAt = (positions[1] ?? 0) - ON_ANCHOR;
-    if (finger.tight && coarse.matches && throughEnd && Math.min(from, to) >= ringAt) {
+    if (finger.tight && coarse.matches && isPassingEnd && Math.min(from, to) >= ringAt) {
       const q0 = endClock(progressOf(from));
       const q1 = endClock(progressOf(to));
       const mean = Math.abs(q1 - q0) / duration;
@@ -882,9 +788,9 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       glide = { from, to, start: -1, duration, ease: easeLaunch(start, ramp), clock: [q0, q1] };
       return;
     }
-    const ease = throughEnd
+    const ease = isPassingEnd
       ? easeRamp(ramp)
-      : toShowcase
+      : isGlidingToShowcase
         ? easeInOutSine
         : speed > 0
           ? easeFrom((speed * duration) / Math.abs(to - from))
@@ -926,11 +832,11 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
 
   // A scroll left between two anchors (a browser without snapping, an interrupted glide) comes to rest on one.
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
-  let touching = false;
+  let isTouching = false;
   function settleSoon(): void {
     clearTimeout(settleTimer);
     settleTimer = setTimeout(() => {
-      if (glide || touching || wheel) return;
+      if (glide || isTouching || wheel) return;
       const at = window.scrollY;
       if (anchorAt(at, positions) >= 0) return;
       // A few px off an anchor (the anchors moved under the page, or the browser nudged it), the page goes back onto it,
@@ -952,7 +858,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   function reanchorSoon(): void {
     clearTimeout(reanchorTimer);
     reanchorTimer = setTimeout(() => {
-      if (glide || touching || wheel || hold) return;
+      if (glide || isTouching || wheel || hold) return;
       const at = window.scrollY;
       if (anchorAt(at, positions) >= 0) return;
       const near = nearestAnchor(at, positions);
@@ -1015,7 +921,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   } | null = null;
   let wheelTimer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the current wheel gesture started with a mouse's notch. */
-  let wheelNotch = false;
+  let isWheelNotch = false;
   const sidewaysOf = wheelGestures();
   /** Whether the camera is on the showcase's stop, or going there. */
   const atShowcase = (): boolean => Math.abs(target - SHOWCASE_AT) < 0.01;
@@ -1051,13 +957,13 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       const at = window.scrollY;
       const [below, above] = bracket(at, positions);
       const on = anchorAt(at, positions);
-      if (started !== 0) wheelNotch = isNotch(event.deltaY, event.deltaMode);
+      if (started !== 0) isWheelNotch = isNotch(event.deltaY, event.deltaMode);
       wheel = {
         from: on >= 0 ? on : way > 0 ? below : above,
         low: positions[below] ?? 0,
         high: positions[above] ?? 0,
         at,
-        notch: wheelNotch,
+        notch: isWheelNotch,
       };
       direction = way;
     }
@@ -1090,15 +996,15 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   let touchStartX = 0;
   let touchX = 0;
   /** Whether the finger turns the ring rather than the page. */
-  let sideways = false;
+  let isSideways = false;
   /** Whether the finger has gone far enough for that to be told, once for the whole touch. */
-  let decided = false;
+  let hasDecided = false;
   /**
    * Whether the journey has held back one of this touch's moves. Firefox for Android then drops the whole touch's
    * click (it takes a prevented first move for a gesture the page handles), however short the move: a real finger
    * always slides a px or two, so a tap on a card lit it without opening it. Such a tap is clicked by the journey.
    */
-  let heldMove = false;
+  let hasHeldMove = false;
   let touchStartAt = 0;
   let touchY = 0;
   let touchFrom = 0;
@@ -1106,7 +1012,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   let touchScroll = 0;
   let touchTime = 0;
   let touchSpeed = 0;
-  let pinching = false;
+  let isPinching = false;
   /**
    * With `?doigt=2`, the journey moves the page under the finger, the browser's own scrolling held back: from where the
    * page was (`base`), over the stretch between the anchors on either side, `gain` px of page for a px of finger.
@@ -1138,8 +1044,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   }
   const onTouchStart = (event: TouchEvent): void => {
     // Two fingers zoom the page: not a swipe.
-    pinching = event.touches.length > 1;
-    if (pinching) return;
+    isPinching = event.touches.length > 1;
+    if (isPinching) return;
     touchScroll = window.scrollY;
     touchFrom = glide ? glide.to : touchScroll;
     interrupt();
@@ -1148,14 +1054,14 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       clearTimeout(wheelTimer);
     }
     setSnap(false);
-    touching = true;
+    isTouching = true;
     touchStartY = event.touches[0]?.clientY ?? 0;
     touchY = touchStartY;
     touchStartX = event.touches[0]?.clientX ?? 0;
     touchX = touchStartX;
-    sideways = false;
-    decided = false;
-    heldMove = false;
+    isSideways = false;
+    hasDecided = false;
+    hasHeldMove = false;
     touchStartAt = event.timeStamp;
     touchTime = event.timeStamp;
     touchSpeed = 0;
@@ -1169,21 +1075,21 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // the page holds still under it (the browser's own scrolling held back, up to the finger's last move, however it
     // drifts); else the page scrolls and the ring stays.
     const across = touchStartX - touchX;
-    if (!decided && Math.max(Math.abs(across), Math.abs(touchStartY - y)) > SIDEWAYS_SLOP) {
-      decided = true;
-      sideways = atShowcase() && Math.abs(across) > Math.abs(touchStartY - y);
+    if (!hasDecided && Math.max(Math.abs(across), Math.abs(touchStartY - y)) > SIDEWAYS_SLOP) {
+      hasDecided = true;
+      isSideways = atShowcase() && Math.abs(across) > Math.abs(touchStartY - y);
     }
-    if (sideways) {
+    if (isSideways) {
       if (event.cancelable) event.preventDefault();
       showcase.drag(across / (scene.view.width * 0.9));
-    } else if (drivesFinger() && !pinching && event.touches.length === 1 && !isMenuOpen()) {
+    } else if (drivesFinger() && !isPinching && event.touches.length === 1 && !isMenuOpen()) {
       // `?doigt=2`: the browser never scrolls the page itself (nor pulls it to refresh, nor hides its bar); once the
       // finger is told to go up or down, the journey moves the page.
       if (event.cancelable) {
         event.preventDefault();
-        heldMove = true;
+        hasHeldMove = true;
       }
-      if (decided) driveFinger(y);
+      if (hasDecided) driveFinger(y);
     }
     if (y !== touchY) direction = Math.sign(touchY - y);
     // The finger's speed, smoothed, in px/ms (positive: scrolling down).
@@ -1194,8 +1100,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   };
   const onTouchEnd = (event: TouchEvent): void => {
     if (event.touches.length > 0) return;
-    touching = false;
-    if (pinching) {
+    isTouching = false;
+    if (isPinching) {
       setSnap(true);
       return;
     }
@@ -1203,8 +1109,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // Chrome would still send, is held back too, so that it never clicks twice).
     const lifted = event.changedTouches[0];
     if (
-      heldMove &&
-      !decided &&
+      hasHeldMove &&
+      !hasDecided &&
       lifted &&
       event.cancelable &&
       event.timeStamp - touchStartAt < TAP_MS &&
@@ -1229,11 +1135,11 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       });
     }
     const moved = touchStartY - touchY;
-    if (sideways) {
+    if (isSideways) {
       // A swipe of more than a few px brings the next project, or the previous one; the page stays on the ring.
       const across = touchStartX - touchX;
       showcase.release(Math.abs(across) > 40 ? Math.sign(across) : 0);
-      sideways = false;
+      isSideways = false;
       glideTo(settleAnchor(touchFrom, positions, 0));
     } else if (fingerDrive) {
       // `?doigt=2`: the magnet goes on at the speed the finger gave the page.
@@ -1263,15 +1169,15 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   // ends without a `touchend`: left as it was, the journey would go on waiting for the finger to lift, the snapping
   // off, and the page could rest between two anchors. It comes back to the anchor the touch started on.
   const onTouchCancel = (event: TouchEvent): void => {
-    if (event.touches.length > 0 || !touching) return;
-    touching = false;
-    if (pinching) {
+    if (event.touches.length > 0 || !isTouching) return;
+    isTouching = false;
+    if (isPinching) {
       setSnap(true);
       return;
     }
-    if (sideways) {
+    if (isSideways) {
       showcase.release(0);
-      sideways = false;
+      isSideways = false;
     }
     fingerDrive = null;
     glideTo(settleAnchor(touchFrom, positions, 0));
@@ -1353,7 +1259,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     const element = event.target instanceof Element ? event.target : null;
     const item = element?.closest<HTMLElement>('[data-project]');
     hovered = item && element?.closest('a.card') ? Number(item.dataset.project) : -1;
-    redraw = true;
+    shouldRedraw = true;
   };
 
   // A fragment in the address (an old link, a case study's way back) lands directly on its anchor.
@@ -1373,8 +1279,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       const width = stage.clientWidth;
       const height = stage.clientHeight;
       // On phones, the address bar coming and going changes the height a little: the journey keeps its track.
-      const mobile = width < 768;
-      if (width === scene.view.width && (Math.abs(height - screen) < (mobile ? 160 : 1) || height === screen)) {
+      const isMobile = width < 768;
+      if (width === scene.view.width && (Math.abs(height - screen) < (isMobile ? 160 : 1) || height === screen)) {
         // The page keeps its last screen of scroll under the contact, and some more, so that the arrival still ends
         // on the contact whatever the bar does.
         if (height !== trackScreen) {
@@ -1396,7 +1302,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       rebuildStars();
       livePlanet?.resize(planetSize, scene.view.mobile);
       // The office's framing follows the width: across the phone's limit, it is prepared again.
-      if (officeLoading && officeFraming !== (scene.view.mobile ? 'mobile' : 'desktop')) freeOffice();
+      if (isOfficeLoading && officeFraming !== (scene.view.mobile ? 'mobile' : 'desktop')) freeOffice();
       else officeView?.resize();
       jumpTo(settleAnchor(Math.round(progress * range), positions, 0));
       reanchorSoon();
@@ -1451,8 +1357,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     } else set(world3d, 'transform', 'none');
     // The card in front is lit (its cartel, its hover, its click) as soon as the ring has nearly stopped on it.
     const selected = showcase.selected();
-    const inFront = Math.abs(showcase.offsetOf(selected)) < 0.04 && presence > 0.9;
-    focus = diving >= 0 ? diving : inFront ? selected : -1;
+    const isInFront = Math.abs(showcase.offsetOf(selected)) < 0.04 && presence > 0.9;
+    focus = diving >= 0 ? diving : isInFront ? selected : -1;
     const cardWidth = ring.card;
     const cardHeight = (cardWidth * 9) / 16;
     showcasePoses = scene.cards.map((_, i) => showcase.pose(i, view));
@@ -1465,7 +1371,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       const was = hoverGlow[i] ?? 0;
       const eased = was + (want - was) * (1 - Math.exp(-glowDelta / (want > was ? 150 : 220)));
       hoverGlow[i] = Math.abs(want - eased) < 0.004 ? want : eased;
-      if (hoverGlow[i] !== want) redraw = true;
+      if (hoverGlow[i] !== want) shouldRedraw = true;
     });
     showcasePoses.forEach((pose, i) => {
       const parts = cards[i];
@@ -1473,7 +1379,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       if (!parts || !place) return;
       const z = Math.min(pose.z + plane.depth, 0.72);
       const scale = 1 / (1 - z);
-      const lit = focus === i && diving < 0;
+      const isLit = focus === i && diving < 0;
       // The probe's "cards held still": the cards keep the styles of the frame before, whatever the ring does.
       if (probing('cartes')) return;
       const lift = options.still ? 0 : 10 * swing(time, place.floatDuration, place.floatDelay) * (1 - floatRest);
@@ -1499,7 +1405,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         set(parts.shade, 'border-radius', `${(dive.radius * (1 - k)).toFixed(2)}px`);
       } else {
         // A card the mouse is over, beside the one in front, lights up a little: a click brings it in front.
-        const over = lit ? 0 : (hoverGlow[i] ?? 0);
+        const over = isLit ? 0 : (hoverGlow[i] ?? 0);
         const opacity = Math.min(1, pose.opacity * (1 + 0.6 * over) + 0.12 * over) * plane.opacity * others;
         const blur = Math.max(pose.blur * (1 - 0.5 * over), plane.blur);
         set(parts.place, 'transform', cssTransform(pose.x, pose.y, z, view, sway));
@@ -1511,14 +1417,14 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         set(
           parts.spin,
           'transform',
-          `rotateY(${pose.rotateY.toFixed(2)}deg) rotateZ(${pose.rotateZ.toFixed(2)}deg) translateZ(${lit && hovered === i ? String(HOVER_LIFT) : '0'}px) scale(${pose.scale.toFixed(4)})`,
+          `rotateY(${pose.rotateY.toFixed(2)}deg) rotateZ(${pose.rotateZ.toFixed(2)}deg) translateZ(${isLit && hovered === i ? String(HOVER_LIFT) : '0'}px) scale(${pose.scale.toFixed(4)})`,
         );
         set(parts.link, 'box-shadow', '');
         set(parts.shade, 'box-shadow', '');
         set(parts.link, 'border-radius', '');
         set(parts.shade, 'border-radius', '');
       }
-      parts.item.classList.toggle('lit', lit);
+      parts.item.classList.toggle('lit', isLit);
       if (!parts.cartel) return;
       // The cartel of the card in front: beside it on desktop, under it on a phone. It fades in as the ring settles,
       // rising a few px.
@@ -1603,16 +1509,16 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     const starsK = 1 - smoothstep(0, 0.04, arrival);
     const time = options.still ? 0 : ambient.time(now);
     const light = LIGHT;
-    const tiltOn = !view.mobile && !options.still;
+    const isTiltOn = !view.mobile && !options.still;
     // The dive: how far the card has flown (0 to 1, eased), how much the rest still shows, how much has come to rest.
     let diveT = 0;
-    let flying = false;
+    let isFlying = false;
     if (dive) {
       if (dive.start < 0) dive.start = now;
       const e = Math.min(1, (now - dive.start) / DIVE_MS);
       diveT = dive.forward ? e : 1 - e;
-      flying = e < 1;
-      if (!flying) {
+      isFlying = e < 1;
+      if (!isFlying) {
         const ended = dive;
         if (ended.forward) dive = { ...ended, done: () => undefined };
         else {
@@ -1634,14 +1540,14 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       const f = easeInOutCubic(Math.min(1, elapsed / DIVE_MS));
       swayRest = rest.forward ? s : 1 - s;
       floatRest = rest.forward ? f : 1 - f;
-      if (elapsed < DIVE_MS) flying = true;
+      if (elapsed < DIVE_MS) isFlying = true;
       else if (!rest.forward) rest = null;
     }
-    if (flying) redraw = true;
+    if (isFlying) shouldRedraw = true;
     const swing0 = 1 - swayRest;
     const moving: Sway = options.still
       ? noSway
-      : { ...drift(time), ...(tiltOn ? tiltToward(pointer.pointer) : { tiltX: 0, tiltY: 0 }) };
+      : { ...drift(time), ...(isTiltOn ? tiltToward(pointer.pointer) : { tiltX: 0, tiltY: 0 }) };
     const sway: Sway = {
       dx: moving.dx * swing0,
       dy: moving.dy * swing0,
@@ -1659,9 +1565,9 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       const parts = worlds[i];
       if (!parts) return;
       const look = worldLook(world, depth);
-      const shown = look.opacity * worldsK >= 0.01;
-      set(parts.body, 'visibility', shown ? 'visible' : 'hidden');
-      if (!shown) return;
+      const isShown = look.opacity * worldsK >= 0.01;
+      set(parts.body, 'visibility', isShown ? 'visible' : 'hidden');
+      if (!isShown) return;
       set(parts.place, 'transform', cssTransform(world.x, world.y, look.depth, view, sway));
       set(parts.body, 'opacity', (look.opacity * (0.55 + 0.45 * light.stars) * starsK * others * worldsK).toFixed(3));
       set(parts.body, 'filter', blurFilter(look.blur));
@@ -1741,9 +1647,9 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       set(intro, 'pointer-events', fade < 0.5 ? 'auto' : 'none');
     }
     if (cta) {
-      const atOpening = depth < 0.004;
-      set(cta, 'opacity', atOpening ? '1' : '0');
-      set(cta, 'visibility', atOpening ? 'visible' : 'hidden');
+      const isAtOpening = depth < 0.004;
+      set(cta, 'opacity', isAtOpening ? '1' : '0');
+      set(cta, 'visibility', isAtOpening ? 'visible' : 'hidden');
     }
 
     // The end: the office arrives, then the contact. The live office plays its own arrival; its image fades in.
@@ -1774,11 +1680,11 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // The click hint: over the sharp card, it opens it; over a card beside it, it brings it in front, the shorter way
     // round the ring.
     if (cursor) {
-      const resting = !view.mobile && cards[focus] !== undefined && cards[hovered] !== undefined && diving < 0;
+      const isResting = !view.mobile && cards[focus] !== undefined && cards[hovered] !== undefined && diving < 0;
       cursor.update(
         pointer.pointer.clientX,
         pointer.pointer.clientY,
-        !resting ? null : hovered === focus ? 'see' : sideOf(ringOrder, focus, hovered),
+        !isResting ? null : hovered === focus ? 'see' : sideOf(ringOrder, focus, hovered),
       );
     }
 
@@ -1786,16 +1692,16 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // would be cleared and drawn transparent at each frame, and composited over the whole screen: drawn once so, it
     // is hidden until they show again. While the camera moves (the arrival) they are drawn as before: drawn in
     // software (CI's machines), the arrival's frames, each 250 ms of it at most, come quicker so.
-    const starsShown = starsK * others > 0 || current !== target;
-    if (renderer) set(renderer.canvas, 'visibility', starsShown || starsDrawnShown ? '' : 'hidden');
-    if (renderer && stars && swayMatrixOf && !probing('etoiles') && (starsShown || starsDrawnShown)) {
-      starsDrawnShown = starsShown;
+    const areStarsShown = starsK * others > 0 || current !== target;
+    if (renderer) set(renderer.canvas, 'visibility', areStarsShown || areStarsDrawnShown ? '' : 'hidden');
+    if (renderer && stars && swayMatrixOf && !probing('etoiles') && (areStarsShown || areStarsDrawnShown)) {
+      areStarsDrawnShown = areStarsShown;
       stars.update({
         time,
         depth,
         farScale: farStarsScale(depth),
-        farShiftX: (tiltOn ? pointer.pointer.x * 18 * swing0 : 0) + sway.dx,
-        farShiftY: (tiltOn ? pointer.pointer.y * 11 * swing0 : 0) + sway.dy,
+        farShiftX: (isTiltOn ? pointer.pointer.x * 18 * swing0 : 0) + sway.dx,
+        farShiftY: (isTiltOn ? pointer.pointer.y * 11 * swing0 : 0) + sway.dy,
         farOpacity: light.stars * starsK * others,
         farFade: 1 - smoothstep(0.15, 0.75, tEnd),
         nearOpacity: (0.55 + 0.45 * light.stars) * starsK * others,
@@ -1805,7 +1711,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     }
 
     // Where the camera rests, for the navigation and the tests.
-    const resting = current === target && !glide && !touching && !wheel ? restingAnchor(scrolled) : -1;
+    const resting = current === target && !glide && !isTouching && !wheel ? restingAnchor(scrolled) : -1;
     root.dataset.anchor = resting >= 0 ? String(resting) : '';
   }
 
@@ -1842,12 +1748,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    */
   const layersOnly = (): boolean => scene.view.mobile && officeMode !== 'live';
   let officeView: OfficeView | null = null;
-  let officeLoading = false;
+  let isOfficeLoading = false;
   /** Whether the office getting ready is its layers: decoding their pictures holds no frame. */
-  let officeLoadingLayers = false;
+  let isOfficeLoadingLayers = false;
   let officeSampler: FrameSampler | null = null;
-  let officeSlow = officeMode === 'layers' || !options.webgl || (officeMode !== 'live' && isSlow('office'));
-  let officeFailed = false;
+  let isOfficeSlow = officeMode === 'layers' || !options.webgl || (officeMode !== 'live' && isSlow('office'));
+  let didOfficeFail = false;
   let lastOfficeDraw = 0;
   // The office a moment's time-lapse leaves, drawn under the sweep until it is gone.
   let setting: OfficeView | null = null;
@@ -1856,7 +1762,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   let officeScene: Omit<KeptOffice, 'scene'> = { framing: 'desktop', moment: 'crepuscule', kind: 'live' };
   /** The layers, ready to play the arrival if it comes before the live office, and what stops the live office then. */
   let standIn: OfficeView | null = null;
-  let standInLoading = false;
+  let isStandInLoading = false;
   let officeAbort: AbortController | null = null;
   /** When the live office started getting ready, in ms. */
   let officeStartedAt = 0;
@@ -1865,38 +1771,38 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * so its layers are not prepared meanwhile. Laid in the section, they would show their warm-up draws, the arrival's
    * steps, in front of the visitor already at the contact (the language switch there).
    */
-  let officeFromKept = false;
+  let isOfficeFromKept = false;
   /** How long the live office gets to be ready before its layers get ready too, in ms. */
   const STAND_IN_DELAY = 2500;
   /** Whether the live planet is still to be put together here: the ring shows it, so it comes before the office. */
   const planetComing = (): boolean =>
-    options.webgl && !planetSlow && !planetFailed && !livePlanet && current <= PLANET_KEEP;
+    options.webgl && !isPlanetSlow && !didPlanetFail && !livePlanet && current <= PLANET_KEEP;
 
   function loadOffice(): void {
-    if (officeLoading || !office) return;
+    if (isOfficeLoading || !office) return;
     const host = office;
-    officeLoading = true;
+    isOfficeLoading = true;
     officeStartedAt = performance.now();
-    officeFromKept = hasKept().office !== null;
+    isOfficeFromKept = hasKept().office !== null;
     officeFraming = scene.view.mobile ? 'mobile' : 'desktop';
-    const layers = officeSlow || layersOnly();
-    officeLoadingLayers = layers;
+    const shouldUseLayers = isOfficeSlow || layersOnly();
+    isOfficeLoadingLayers = shouldUseLayers;
     const moment = asMoment(html.dataset.moment);
     const abort = new AbortController();
     officeAbort = abort;
     // Out of the frame: preparing reads the section's size, which would force a layout in the middle of a frame.
     // The layers' module imports no three.js: a phone never loads the live scene's code, which a computer fetches at
     // once. (One import or the other in a single expression would preload what both need, whichever is taken.)
-    if (!layers) void import('../office/warmup');
+    if (!shouldUseLayers) void import('../office/warmup');
     void new Promise((resolve) => setTimeout(resolve))
       .then(() => import('../office/warmup-layers'))
       .then(async ({ prepareLayersScene, viewOffice, framingOf }) => {
         const framing = framingOf(host.clientWidth);
         // The scene of a former visit of the home, if it fits: only its HTML is laid again.
-        let kind: 'live' | 'layers' = layers ? 'layers' : 'live';
+        let kind: 'live' | 'layers' = shouldUseLayers ? 'layers' : 'live';
         const kept = takeOffice(framing, moment, kind);
         // Let go for not fitting, or lost: the office is made afresh, and its layers may then be needed.
-        officeFromKept = kept !== null;
+        isOfficeFromKept = kept !== null;
         const live = async (): Promise<OfficeScene> => {
           const { prepareOfficeScene, SlowOffice } = await import('../office/warmup');
           return prepareOfficeScene(host, {
@@ -1907,7 +1813,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
             signal: abort.signal,
           }).catch((error: unknown) => {
             if (error instanceof SlowOffice) {
-              officeSlow = true;
+              isOfficeSlow = true;
               markSlow('office');
               kind = 'layers';
               return prepareLayersScene(host, host, { moment });
@@ -1915,11 +1821,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
             throw error;
           });
         };
-        const made: OfficeScene = kept ?? (await (layers ? prepareLayersScene(host, host, { moment }) : live()));
+        const made: OfficeScene =
+          kept ?? (await (shouldUseLayers ? prepareLayersScene(host, host, { moment }) : live()));
         /** Whether the home was left meanwhile: the scene is kept for the way back, or let go. */
         const left = (scene: OfficeScene): boolean => {
-          if (!stopped && officeLoading && !abort.signal.aborted) return false;
-          if (stopped && keeping) keepOffice({ scene, framing, moment, kind });
+          if (!isStopped && isOfficeLoading && !abort.signal.aborted) return false;
+          if (isStopped && isKeeping) keepOffice({ scene, framing, moment, kind });
           else scene.dispose();
           return true;
         };
@@ -1927,10 +1834,10 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         // Its context lost on the way (see `onOfficeLost`): its layers are prepared instead, at the next frame.
         const gone = (): boolean => {
           if (!made.isLost()) return false;
-          officeLoading = false;
+          isOfficeLoading = false;
           officeAbort = null;
-          officeSlow = true;
-          redraw = true;
+          isOfficeSlow = true;
+          shouldRedraw = true;
           return true;
         };
         if (gone()) {
@@ -1957,14 +1864,14 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         // Which one draws it, for the measurement run: the live scene or its layers.
         html.dataset.officeScene = kind;
         performance.mark('journey:office-ready');
-        redraw = true;
+        shouldRedraw = true;
       })
       .catch(() => {
         // Stopped for its layers, which play the arrival.
         if (abort.signal.aborted) return;
-        officeLoading = false;
+        isOfficeLoading = false;
         // Without the model, the worker or the layers, the still image stays, for the rest of the page.
-        officeFailed = true;
+        didOfficeFail = true;
       });
   }
 
@@ -1973,9 +1880,9 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
 
   /** Gets the layers ready to play the arrival in place of the live office, if it comes first. */
   function loadStandIn(): void {
-    if (standIn || standInLoading || !office || (officeLoading && officeFromKept)) return;
+    if (standIn || isStandInLoading || !office || (isOfficeLoading && isOfficeFromKept)) return;
     const host = office;
-    standInLoading = true;
+    isStandInLoading = true;
     const moment = asMoment(html.dataset.moment);
     void import('../office/warmup-layers')
       .then(({ prepareLayers, framingOf }) => {
@@ -1983,26 +1890,26 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         return prepareLayers(host, host, { moment, still: options.still });
       })
       .then((created) => {
-        if (stopped || !standInLoading || officeView) {
+        if (isStopped || !isStandInLoading || officeView) {
           created.dispose();
           return;
         }
-        standInLoading = false;
+        isStandInLoading = false;
         standIn = created;
       })
       .catch(() => {
-        standInLoading = false;
+        isStandInLoading = false;
       });
   }
 
   function freeStandIn(): void {
-    standInLoading = false;
+    isStandInLoading = false;
     standIn?.dispose();
     standIn = null;
   }
 
   function freeOffice(keep = false): void {
-    officeLoading = false;
+    isOfficeLoading = false;
     // Kept, a preparation under way goes on, for the way back.
     if (!keep) officeAbort?.abort();
     officeAbort = null;
@@ -2025,13 +1932,13 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * office is next asked for.
    */
   function onOfficeLost(): void {
-    if (stopped || !officeView || officeScene.kind !== 'live') return;
-    officeSlow = true;
+    if (isStopped || !officeView || officeScene.kind !== 'live') return;
+    isOfficeSlow = true;
     officeSampler = null;
     const arrival = arrivalAt(current);
     if (arrival > 0) replaceOffice(arrival);
     else freeOffice();
-    redraw = true;
+    shouldRedraw = true;
   }
 
   /** What played the first arrival of the page, and when, for the measurement run: the live office, its layers or its image. */
@@ -2047,37 +1954,37 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   function drawOffice(now: number, u: number, arrival: number): void {
     if (!officeView) {
       // An office kept from a former visit of the home has nothing left to link: it comes back at once.
-      if (hasKept().office && !officeFailed) loadOffice();
+      if (hasKept().office && !didOfficeFail) loadOffice();
       // While the planet measures its first seconds on screen, the office's links would count against it.
-      const planetMeasured =
+      const isPlanetMeasured =
         planetSampler !== null && html.dataset.planet !== undefined && html.dataset.planet !== 'image';
       // On a computer, it starts at the opening already, a little after the opening's arrival has played (the page's own
       // load comes first), once the planet is ready:
       // the visitor going fast through the projects then never meets its preparation.
       if (ambientAt === 0 && ambient.started()) ambientAt = now;
-      const early =
+      const isEarly =
         !scene.view.mobile &&
         ambientAt > 0 &&
         now - ambientAt > OFFICE_EARLY_DELAY &&
-        !(planetLoading && !livePlanet && !planetSlow && !planetFailed && options.webgl);
-      const from = early ? 0 : OFFICE_START - 0.01;
+        !(isPlanetLoading && !livePlanet && !isPlanetSlow && !didPlanetFail && options.webgl);
+      const from = isEarly ? 0 : OFFICE_START - 0.01;
       // On the ring, the planet, which shows there, is put together first: back from a case study, the planet, the
       // office and its layers all got ready at once, and held the ring's first seconds (Grégoire, 4 November 2026). A
       // visitor heading for the contact gets the office at once (see the frame loop). A phone's layers wait for
       // nothing: decoding their pictures holds no frame, and the contact is one swipe from the ring.
-      const due = layersOnly()
+      const isDue = layersOnly()
         ? u >= from
-        : !planetComing() && (u >= OFFICE_WARM - 0.01 || (u >= from && !planetMeasured));
-      if (!officeFailed && due) loadOffice();
+        : !planetComing() && (u >= OFFICE_WARM - 0.01 || (u >= from && !isPlanetMeasured));
+      if (!didOfficeFail && isDue) loadOffice();
       // Its layers get ready too only if the live office is slow to come: a few seconds after it started, or as soon
       // as the visitor heads for the contact. They then play the arrival rather than a loading pause. (A phone's office
       // is its layers already.)
       if (
         u >= OFFICE_WARM - 0.01 &&
-        !officeSlow &&
+        !isOfficeSlow &&
         !layersOnly() &&
         officeMode !== 'live' &&
-        officeLoading &&
+        isOfficeLoading &&
         (pastRing(target) || now - officeStartedAt > STAND_IN_DELAY)
       ) {
         loadStandIn();
@@ -2099,11 +2006,11 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     const previousDraw = lastOfficeDraw;
     lastOfficeDraw = now;
     // While the layers get ready to take over, the live office stays as it is.
-    if (arrival <= 0 || officeReplacing) return;
+    if (arrival <= 0 || isOfficeReplacing) return;
     officeView.update(arrival, now, previousDraw ? now - previousDraw : 16);
     setting?.update(arrival, now, previousDraw ? now - previousDraw : 16);
     if (officeSampler && previousDraw > 0) {
-      redraw = true;
+      shouldRedraw = true;
       const verdict = officeSampler.add(now - previousDraw);
       if (verdict === 'fast') officeSampler = null;
       else if (verdict === 'lagging' && lowerResolution(window.devicePixelRatio || 1, scene.view.mobile)) {
@@ -2112,7 +2019,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         officeSampler.reset();
       } else if (verdict === 'slow') {
         // Too slow: the layers take over, from the same point of the arrival.
-        officeSlow = true;
+        isOfficeSlow = true;
         markSlow('office');
         officeSampler = null;
         replaceOffice(arrival);
@@ -2125,11 +2032,11 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * where the arrival is, then goes. Freed first, the office would vanish and come back, and the layers' warming draws
    * (the arrival's start, its fades and its end) would blink on screen.
    */
-  let officeReplacing = false;
+  let isOfficeReplacing = false;
   function replaceOffice(arrival: number): void {
-    if (!office || officeReplacing) return;
+    if (!office || isOfficeReplacing) return;
     const host = office;
-    officeReplacing = true;
+    isOfficeReplacing = true;
     const moment = asMoment(html.dataset.moment);
     void import('../office/warmup-layers')
       .then(({ prepareLayers, framingOf }) => {
@@ -2137,8 +2044,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         return prepareLayers(host, host, { moment, still: options.still, at: arrival });
       })
       .then((created) => {
-        officeReplacing = false;
-        if (stopped || !officeLoading) {
+        isOfficeReplacing = false;
+        if (isStopped || !isOfficeLoading) {
           created.dispose();
           return;
         }
@@ -2146,10 +2053,10 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         officeView = created;
         officeScene = standInScene;
         html.dataset.officeScene = 'layers';
-        redraw = true;
+        shouldRedraw = true;
       })
       .catch(() => {
-        officeReplacing = false;
+        isOfficeReplacing = false;
       });
   }
 
@@ -2158,15 +2065,15 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * horizon up toward the day.
    */
   function sweep(incoming: HTMLElement, next: Moment, ms: number): Animation {
-    const down = next === 'nuit';
-    const mask = `linear-gradient(${down ? 'to bottom' : 'to top'}, #000 38%, transparent 62%)`;
+    const isSweepingDown = next === 'nuit';
+    const mask = `linear-gradient(${isSweepingDown ? 'to bottom' : 'to top'}, #000 38%, transparent 62%)`;
     for (const prefix of ['', '-webkit-']) {
       incoming.style.setProperty(`${prefix}mask-image`, mask);
       incoming.style.setProperty(`${prefix}mask-size`, '100% 300%');
       incoming.style.setProperty(`${prefix}mask-repeat`, 'no-repeat');
     }
     incoming.style.opacity = '1';
-    const [from, to] = down ? ['0 100%', '0 0%'] : ['0 0%', '0 100%'];
+    const [from, to] = isSweepingDown ? ['0 100%', '0 0%'] : ['0 0%', '0 100%'];
     const animation = incoming.animate(
       [
         { maskPosition: from, webkitMaskPosition: from },
@@ -2212,20 +2119,20 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * the hour that turns during the visit (6 am, noon, 8 pm) plays the same change, kept for nothing.
    */
   function switchMoment(next: Moment, chosen: boolean): boolean {
-    if (!office || officeReplacing || !officeView || asMoment(html.dataset.moment) === next) return false;
+    if (!office || isOfficeReplacing || !officeView || asMoment(html.dataset.moment) === next) return false;
     const host = office;
     const outgoing = [...host.querySelectorAll<HTMLElement>(':scope > .office-live')].pop();
     if (!outgoing) return false;
-    officeReplacing = true;
+    isOfficeReplacing = true;
     if (chosen) keepMoment(next);
     outgoing.classList.add('outgoing');
     const former = officeView;
-    const live = officeScene.kind === 'live' && !layersOnly();
+    const isLive = officeScene.kind === 'live' && !layersOnly();
     void import('../office/warmup-layers')
       .then(async ({ prepareLayersScene, viewOffice, framingOf }) => {
         const framing = framingOf(host.clientWidth);
-        let kind: 'live' | 'layers' = live ? 'live' : 'layers';
-        const made = live
+        let kind: 'live' | 'layers' = isLive ? 'live' : 'layers';
+        const made = isLive
           ? await import('../office/warmup')
               .then(({ prepareOfficeScene }) =>
                 prepareOfficeScene(host, {
@@ -2247,7 +2154,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       })
       .then(async (created) => {
         // The home was left meanwhile: the new office goes, the former one with the rest of the page.
-        if (stopped) {
+        if (isStopped) {
           created.dispose();
           return;
         }
@@ -2256,8 +2163,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         officeView = created;
         officeScene = standInScene;
         html.dataset.officeScene = standInScene.kind;
-        officeReplacing = false;
-        redraw = true;
+        isOfficeReplacing = false;
+        shouldRedraw = true;
         draw(performance.now());
         if (incoming instanceof HTMLElement && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           // Two frames first, so that the incoming office is painted, hidden, before its fade starts.
@@ -2279,14 +2186,14 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       })
       .catch(() => {
         outgoing.classList.remove('outgoing');
-        officeReplacing = false;
+        isOfficeReplacing = false;
       });
     return true;
   }
   // The visitor's choice at the screen's clock, or the hour that turned (Base.astro): taken, the event is cancelled.
   const onMomentAsked = (event: Event): void => {
-    const { moment, chosen } = (event as CustomEvent<MomentAsked>).detail;
-    if (switchMoment(moment, chosen)) event.preventDefault();
+    const { moment, chosen: isChosen } = (event as CustomEvent<MomentAsked>).detail;
+    if (switchMoment(moment, isChosen)) event.preventDefault();
   };
   window.addEventListener(MOMENT_EVENT, onMomentAsked);
 
@@ -2307,7 +2214,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   // and leave the main thread free. A glide, the camera catching up, the mouse or a hover draw at every frame.
   let lastDraw = 0;
   /** Whether the frame where the camera came to rest has been drawn. */
-  let restDrawn = true;
+  let isRestDrawn = true;
   // The glide scrolls first in the frame, before the job title or anything else writes a style.
   const stopGlideTick = onTick(stepGlide, { first: true });
   // The camera keeps its pace when frames are slow: the ticker caps a frame at 64 ms, which would stretch the 3.5 s
@@ -2322,17 +2229,17 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   // (`?mesure=`) and `?lite=0` keep the journey; so do automated browsers, which draw in software on CI, unless
   // `?lite=auto` asks for the measure.
   const params = new URLSearchParams(location.search);
-  const judged =
+  const isJudged =
     params.get('lite') === 'auto' || (!navigator.webdriver && !params.has('mesure') && params.get('lite') !== '0');
   // The loading pauses play in the measurement run too, which reports them; not in automated browsers, unless
   // `?lite=auto` or `?pause=1` asks for them.
-  const pauses = params.get('lite') === 'auto' || params.get('pause') === '1' || !navigator.webdriver;
-  let journeySampler: FrameSampler | null = judged ? frameSampler(JOURNEY_MIN_FPS) : null;
-  const lagSampler: FrameSampler | null = pauses ? frameSampler(LAG_FPS, undefined, 1) : null;
-  let liteDue = false;
-  let lagDue = false;
-  let lagHeld = false;
-  let arrivalHeld = false;
+  const canPause = params.get('lite') === 'auto' || params.get('pause') === '1' || !navigator.webdriver;
+  let journeySampler: FrameSampler | null = isJudged ? frameSampler(JOURNEY_MIN_FPS) : null;
+  const lagSampler: FrameSampler | null = canPause ? frameSampler(LAG_FPS, undefined, 1) : null;
+  let isLiteDue = false;
+  let isLagDue = false;
+  let isLagHeld = false;
+  let isArrivalHeld = false;
 
   /**
    * Whether a scene is still being prepared: the planet, or the live office (or its layers taking its place). The layers
@@ -2340,11 +2247,11 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * the ring, where a pause would show for nothing.
    */
   const preparing = (): boolean =>
-    (planetLoading && !livePlanet && !planetSlow && !planetFailed) ||
-    (officeLoading && !officeView && !officeFailed && !officeLoadingLayers) ||
-    officeReplacing;
+    (isPlanetLoading && !livePlanet && !isPlanetSlow && !didPlanetFail) ||
+    (isOfficeLoading && !officeView && !didOfficeFail && !isOfficeLoadingLayers) ||
+    isOfficeReplacing;
   /** Whether the live office is still getting ready, not found too slow: worth waiting for at the arrival. */
-  const officeComing = (): boolean => officeLoading && !officeView && !officeFailed && !officeSlow;
+  const officeComing = (): boolean => isOfficeLoading && !officeView && !didOfficeFail && !isOfficeSlow;
   /**
    * Whether the arrival would have nothing to play it: the live office still getting ready, and its layers not ready
    * either. Once they are, they play it at once, without a pause.
@@ -2390,35 +2297,35 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     const elapsed = delta >= 64 && lastFrame > 0 ? Math.min(250, frame) : delta;
     lastFrame = now;
     // The way to the ring and the ring itself, while the camera moves or the ring turns.
-    const onProjects = current > 0 && current <= LAST_PROJECT + 1 / range;
-    const moving = glide !== null || current !== target || !showcase.settled();
-    if (frame > 0 && onProjects && !hold && moving) {
+    const isOnProjects = current > 0 && current <= LAST_PROJECT + 1 / range;
+    const isMoving = glide !== null || current !== target || !showcase.settled();
+    if (frame > 0 && isOnProjects && !hold && isMoving) {
       const verdict = journeySampler?.add(frame);
       if (verdict === 'slow') {
         // Kept too slow: a scene still being prepared may be the cause, and gets its pause first.
-        if (preparing() && !lagHeld) lagDue = true;
+        if (preparing() && !isLagHeld) isLagDue = true;
         else {
           markSlow('lite');
-          liteDue = true;
+          isLiteDue = true;
           journeySampler = null;
         }
       }
-      if (lagSampler?.add(frame) === 'slow' && preparing() && !lagHeld) lagDue = true;
+      if (lagSampler?.add(frame) === 'slow' && preparing() && !isLagHeld) isLagDue = true;
     }
     // A visitor heading for the contact needs the office now, before the camera leaves the ring: one long frame may
     // carry it past.
-    if (pastRing(target) && !officeView && !officeFailed) loadOffice();
+    if (pastRing(target) && !officeView && !didOfficeFail) loadOffice();
     if (hold) {
       const waited = now - hold.start;
-      const waiting = hold.reason === 'arrival' ? arrivalWaits() : preparing();
-      if (waited >= HOLD_MAX || (waited >= HOLD_MIN && !waiting)) endHold(now);
-    } else if (lagDue && !glide && current === target) {
-      lagDue = false;
-      lagHeld = true;
+      const isWaiting = hold.reason === 'arrival' ? arrivalWaits() : preparing();
+      if (waited >= HOLD_MAX || (waited >= HOLD_MIN && !isWaiting)) endHold(now);
+    } else if (isLagDue && !glide && current === target) {
+      isLagDue = false;
+      isLagHeld = true;
       if (preparing()) startHold(now, 'lag');
     } else if (
-      pauses &&
-      !arrivalHeld &&
+      canPause &&
+      !isArrivalHeld &&
       pastRing(target) &&
       current <= LAST_PROJECT &&
       arrivalWaits() &&
@@ -2426,29 +2333,29 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     ) {
       // The arrival comes before the live office and its layers are ready: the camera waits on the ring, for a few
       // seconds at most, rather than playing it with the still image.
-      arrivalHeld = true;
+      isArrivalHeld = true;
       startHold(now, 'arrival');
     }
-    if (liteDue && !glide && current === target && !hold) {
-      liteDue = false;
+    if (isLiteDue && !glide && current === target && !hold) {
+      isLiteDue = false;
       options.onLite?.(here());
       return;
     }
     pointer.update(delta);
     followCamera(elapsed);
-    if (showcase.update(elapsed)) redraw = true;
+    if (showcase.update(elapsed)) shouldRedraw = true;
     holdWhileTurning(!showcase.settled());
-    const atRest =
-      !glide && current === target && pointer.settled() && !redraw && !officeView?.busy() && !setting?.busy();
+    const isAtRest =
+      !glide && current === target && pointer.settled() && !shouldRedraw && !officeView?.busy() && !setting?.busy();
     // Before the ambient motions start, nothing moves at rest: the frame drawn last still holds. The frame where the
     // camera comes to rest is always drawn, so that it says where it rests.
-    if (atRest && restDrawn && (now - lastDraw < AMBIENT_FRAME || !ambient.started())) {
+    if (isAtRest && isRestDrawn && (now - lastDraw < AMBIENT_FRAME || !ambient.started())) {
       blowPlanet(now);
       return;
     }
-    restDrawn = atRest;
+    isRestDrawn = isAtRest;
     lastDraw = now;
-    redraw = false;
+    shouldRedraw = false;
     draw(now);
   });
 
@@ -2481,7 +2388,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     glideTo,
     turn: (way) => {
       showcase.step(way);
-      redraw = true;
+      shouldRedraw = true;
     },
     turned: () => showcase.settled(),
     dive: (id) => {
@@ -2497,7 +2404,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       return new Promise<void>((resolve) => {
         dive = { index: index - 1, forward: true, start: -1, radius, lift, top: coverTop(), done: resolve };
         rest = { forward: true, start: -1 };
-        redraw = true;
+        shouldRedraw = true;
       });
     },
     undive: (id) => {
@@ -2518,8 +2425,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   });
 
   return (keep = false) => {
-    stopped = true;
-    keeping = keep;
+    isStopped = true;
+    isKeeping = keep;
     canvasAhead?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
     canvasAhead = null;
     stopTick();

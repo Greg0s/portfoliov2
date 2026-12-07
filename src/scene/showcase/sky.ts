@@ -76,8 +76,8 @@ export function canvasPainter(canvas: HTMLCanvasElement): SkyPainter | null {
     return value;
   };
   let fill = '';
-  let holed = false;
-  let pen = false;
+  let isHoled = false;
+  let isPenDown = false;
   return {
     webgl: false,
     clear() {
@@ -90,9 +90,9 @@ export function canvasPainter(canvas: HTMLCanvasElement): SkyPainter | null {
       fill = '';
     },
     hole(box) {
-      if (holed) {
+      if (isHoled) {
         ctx.restore();
-        holed = false;
+        isHoled = false;
         fill = '';
       }
       if (!box) return;
@@ -102,7 +102,7 @@ export function canvasPainter(canvas: HTMLCanvasElement): SkyPainter | null {
       ctx.rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
       ctx.clip('evenodd');
       ctx.beginPath();
-      holed = true;
+      isHoled = true;
     },
     grain(x, y, size, alpha, rgb) {
       const style = colorOf(rgb);
@@ -117,9 +117,9 @@ export function canvasPainter(canvas: HTMLCanvasElement): SkyPainter | null {
       ctx.globalAlpha = 1;
     },
     lineMove(x, y) {
-      if (!pen) {
+      if (!isPenDown) {
         ctx.beginPath();
-        pen = true;
+        isPenDown = true;
       }
       ctx.moveTo(x, y);
     },
@@ -127,12 +127,12 @@ export function canvasPainter(canvas: HTMLCanvasElement): SkyPainter | null {
       ctx.lineTo(x, y);
     },
     lineDone(rgb, alpha) {
-      if (!pen) return;
+      if (!isPenDown) return;
       ctx.strokeStyle = cssRgb(rgb, alpha);
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.beginPath();
-      pen = false;
+      isPenDown = false;
     },
     body(kind, x, y, size, alpha, glowRgb) {
       const r = size / 2;
@@ -372,8 +372,8 @@ export function webglPainter(canvas: HTMLCanvasElement, onLost?: () => void): Sk
   if (!context) return null;
   const gl: WebGL2RenderingContext = context;
 
-  let lost = false;
-  let disposed = false;
+  let isLost = false;
+  let isDisposed = false;
   let lostCallback = onLost ?? null;
   let grainProgram: Program;
   let lineProgram: Program;
@@ -462,14 +462,14 @@ export function webglPainter(canvas: HTMLCanvasElement, onLost?: () => void): Sk
   }
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
-    lost = true;
-    if (!disposed) lostCallback?.();
+    isLost = true;
+    if (!isDisposed) lostCallback?.();
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    if (disposed) return;
+    if (isDisposed) return;
     try {
       setUp();
-      lost = false;
+      isLost = false;
     } catch {
       // The sky stays blank until the page is left.
     }
@@ -494,13 +494,13 @@ export function webglPainter(canvas: HTMLCanvasElement, onLost?: () => void): Sk
   return {
     webgl: true,
     get lost() {
-      return lost;
+      return isLost;
     },
     whenLost(callback) {
       lostCallback = callback;
     },
     clear() {
-      if (lost) return;
+      if (isLost) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT);
     },
@@ -530,7 +530,7 @@ export function webglPainter(canvas: HTMLCanvasElement, onLost?: () => void): Sk
       grainCount += 1;
     },
     grainsDone() {
-      if (lost || grainCount === 0) {
+      if (isLost || grainCount === 0) {
         grainCount = 0;
         return;
       }
@@ -550,7 +550,7 @@ export function webglPainter(canvas: HTMLCanvasElement, onLost?: () => void): Sk
       points.push(x * map.scale + map.x, y * map.scale + map.y);
     },
     lineDone(rgb, alpha) {
-      if (lost || points.length === 0) {
+      if (isLost || points.length === 0) {
         points = [];
         runs = [];
         return;
@@ -605,7 +605,7 @@ export function webglPainter(canvas: HTMLCanvasElement, onLost?: () => void): Sk
       gl.bindVertexArray(null);
     },
     body(kind, x, y, size, alpha, glow) {
-      if (lost) return;
+      if (isLost) return;
       frame(bodyProgram);
       gl.uniform2f(bodyProgram.uniforms.uCenter ?? null, x, y);
       gl.uniform1f(bodyProgram.uniforms.uRadius ?? null, size / 2);
@@ -617,9 +617,9 @@ export function webglPainter(canvas: HTMLCanvasElement, onLost?: () => void): Sk
       gl.bindVertexArray(null);
     },
     dispose() {
-      if (disposed) return;
-      disposed = true;
-      lost = true;
+      if (isDisposed) return;
+      isDisposed = true;
+      isLost = true;
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };

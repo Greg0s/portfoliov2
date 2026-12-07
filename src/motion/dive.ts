@@ -33,19 +33,19 @@ const SLIDE_IN_MS = 500;
 /** How long the way back waits for the journey to rest on the project before giving up on the shrink. */
 const WAIT_MS = 4000;
 
-let ready = false;
-let diving = false;
+let isReady = false;
+let isDiving = false;
 /** The project whose case study the visitor is leaving for the home. */
 let returning: string | null = null;
 /** The dive showed the case study's opening rising already: the page shows it in place. */
-let landing = false;
+let isLanding = false;
 /**
  * The way back's picture, made on the case study before the page changes, decoded and drawn, on the root element, which
  * the router keeps: made after the change, a new picture paints nothing for a few frames, a blink.
  */
 let prepared: Overlay | null = null;
 /** The case study was left scrolled past its opening media: the page fades into the picture rather than slide it. */
-let fading = false;
+let isFading = false;
 
 function isPlainClick(event: MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -172,13 +172,13 @@ const RISE_DELAY_MS = 100;
  */
 const adopting = new Map<string, Promise<void>>();
 /** Once the router has the page, a stylesheet is its to load: the dive adopts none any more. */
-let handedOver = false;
+let hasHandedOver = false;
 
 /** A stylesheet of the case study's page, loaded into this one before its opening shows. */
 function adoptStylesheet(link: HTMLLinkElement): Promise<void> {
   const href = link.getAttribute('href');
   if (!href) return Promise.resolve();
-  if (handedOver) return Promise.resolve();
+  if (hasHandedOver) return Promise.resolve();
   const pending = adopting.get(href);
   if (pending) return pending;
   if (document.head.querySelector(`link[rel=stylesheet][href="${href}"]`)) return Promise.resolve();
@@ -203,7 +203,7 @@ function adoptStylesheet(link: HTMLLinkElement): Promise<void> {
  * The router drops the copies when it swaps the page, for the case study's own, identical.
  */
 function adoptInlineStyles(page: Document): void {
-  if (handedOver) return;
+  if (hasHandedOver) return;
   const present = new Set(Array.from(document.querySelectorAll('style'), (style) => style.textContent));
   for (const style of page.head.querySelectorAll<HTMLStyleElement>('style')) {
     const id = style.dataset.viteDevId;
@@ -257,8 +257,8 @@ const siteHeader = (): HTMLElement | null => document.querySelector<HTMLElement>
  * fragment the home keeps, and whose card the journey flies.
  */
 async function dive(href: string, image: HTMLImageElement, slug: string | null, target: string): Promise<void> {
-  if (diving) return;
-  diving = true;
+  if (isDiving) return;
+  isDiving = true;
   // The case study loads during the flight, rather than after it with the picture waiting on screen.
   prefetch(href, { ignoreSlowConnection: true });
   const release = holdScroll();
@@ -305,13 +305,13 @@ async function dive(href: string, image: HTMLImageElement, slug: string | null, 
       // The content ends its rise, then the page takes over with it in place.
       const rising = ahead.opening.getAnimations({ subtree: true }).map(({ finished }) => finished);
       await Promise.race([Promise.allSettled(rising), wait(400)]);
-      landing = true;
+      isLanding = true;
       // The picture is in place under the content: the page takes over without a named transition, which would draw
       // the picture over the content while the router changes the page.
       cover.querySelector<HTMLElement>('.dive-picture')?.style.removeProperty('view-transition-name');
     }
     // The case study's stylesheets being loaded into this page, the router would not wait for them.
-    handedOver = true;
+    hasHandedOver = true;
     await Promise.allSettled(adopting.values());
     await navigate(href);
     // The router swaps the page, the picture with it. Still there a moment later, the page never changed (the
@@ -320,12 +320,12 @@ async function dive(href: string, image: HTMLImageElement, slug: string | null, 
     if (cover.isConnected) location.assign(href);
   } finally {
     ahead.flown = true;
-    handedOver = false;
-    landing = false;
+    hasHandedOver = false;
+    isLanding = false;
     ahead.opening?.remove();
     release();
     still();
-    diving = false;
+    isDiving = false;
   }
 }
 
@@ -388,7 +388,7 @@ async function flyBack(slug: string, faded: boolean): Promise<void> {
   // Faded, the picture does not wait for the page to be gone: it shrinks as the page fades away from over it.
   const start = performance.now();
   // The journey starts once the home has loaded, then lands on the project's fragment; the list only needs a frame.
-  let landed = false;
+  let hasLanded = false;
   for (;;) {
     await frame();
     if (!root.isConnected) {
@@ -397,8 +397,8 @@ async function flyBack(slug: string, faded: boolean): Promise<void> {
     }
     const journey = currentJourney();
     // Anything that moved the page meanwhile, the journey goes back to the project, once.
-    if (journey && !landed) {
-      landed = true;
+    if (journey && !hasLanded) {
+      hasLanded = true;
       if (!journey.isAt(slug)) journey.jumpTo(slug);
     }
     if (journey?.isAt(slug)) {
@@ -554,8 +554,8 @@ function stopFling(): void {
 }
 
 export function initDive(): void {
-  if (ready) return;
-  ready = true;
+  if (isReady) return;
+  isReady = true;
   // On the root element, which the router keeps: after the journey's own handling (a blurred card comes into focus
   // first), before the router's.
   document.documentElement.addEventListener('click', (event) => {
@@ -596,11 +596,11 @@ export function initDive(): void {
     const media = document.querySelector<HTMLImageElement>('[data-case-slug] .cover img');
     prepared?.root.remove();
     prepared = null;
-    fading = Boolean(returning && media && media.getBoundingClientRect().bottom < innerHeight / 4);
-    if (fading) media?.style.setProperty('view-transition-name', 'none');
+    isFading = Boolean(returning && media && media.getBoundingClientRect().bottom < innerHeight / 4);
+    if (isFading) media?.style.setProperty('view-transition-name', 'none');
     // From its opening media, everything around the picture eases away, sinking a little, while the home loads: the
     // router's quick fade then only has the picture and the dark to hand over.
-    if (returning && !fading && !prefersReducedMotion()) {
+    if (returning && !isFading && !prefersReducedMotion()) {
       const load = event.loader;
       const target = returning;
       const decoded = media?.currentSrc ? new Image() : null;
@@ -621,15 +621,15 @@ export function initDive(): void {
   // The overlay already shows the page as it opens: it changes at once, without the router's fade.
   document.addEventListener('astro:page-load', warmHome);
   document.addEventListener('astro:before-swap', (event) => {
-    if (landing) event.viewTransition.skipTransition();
+    if (isLanding) event.viewTransition.skipTransition();
   });
   document.addEventListener('astro:after-swap', () => {
     // Set before the page is drawn: the router has just given the root element the new page's attributes.
-    if (landing) document.documentElement.dataset.diveLanded = '';
-    if (fading) document.documentElement.dataset.diveFade = '';
-    const faded = fading;
-    landing = false;
-    fading = false;
+    if (isLanding) document.documentElement.dataset.diveLanded = '';
+    if (isFading) document.documentElement.dataset.diveFade = '';
+    const wasFading = isFading;
+    isLanding = false;
+    isFading = false;
     stopFling();
     const slug = returning;
     returning = null;
@@ -638,6 +638,6 @@ export function initDive(): void {
       prepared = null;
       return;
     }
-    void shrink(slug, faded);
+    void shrink(slug, wasFading);
   });
 }

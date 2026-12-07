@@ -34,7 +34,7 @@ export function loopUrl(base: string, slug: string, size: LoopSize, codec: LoopC
 let codecFound: Promise<LoopCodec> | null = null;
 
 /** AV1 where this browser decodes it smoothly at the loops' size, H.264 elsewhere. Asked once per document. */
-export function loopCodec(): Promise<LoopCodec> {
+function loopCodec(): Promise<LoopCodec> {
   codecFound ??= (async (): Promise<LoopCodec> => {
     if (!document.createElement('video').canPlayType(AV1)) return 'h264';
     if (!('mediaCapabilities' in navigator)) return 'av1';
@@ -52,7 +52,7 @@ export function loopCodec(): Promise<LoopCodec> {
 }
 
 /** Whether loops may play at all here: not with "reduce motion", nor with the data saver or a slow connection. */
-export function loopsAllowed(): boolean {
+function loopsAllowed(): boolean {
   return !prefersReducedMotion() && !sparing(connection());
 }
 
@@ -106,7 +106,7 @@ export interface CardLoops {
 export function cardLoops(root: ParentNode): CardLoops {
   const videos = videosOf(root);
   const n = videos.length;
-  let stopped = false;
+  let isStopped = false;
   /** The cards whose loop plays, or is about to. */
   const playing = new Set<number>();
 
@@ -132,12 +132,12 @@ export function cardLoops(root: ParentNode): CardLoops {
 
   const play = (index: number): void => {
     const video = videos[index];
-    if (!video || stopped || document.hidden || !loopsAllowed()) return;
+    if (!video || isStopped || document.hidden || !loopsAllowed()) return;
     void arm(video, false).then(() => {
-      if (!playing.has(index) || stopped || document.hidden) return;
+      if (!playing.has(index) || isStopped || document.hidden) return;
       video.play().then(
         () => {
-          if (!playing.has(index) || stopped) return;
+          if (!playing.has(index) || isStopped) return;
           video.classList.add('on');
           warmAround(index);
         },
@@ -156,16 +156,16 @@ export function cardLoops(root: ParentNode): CardLoops {
 
   return {
     show(inSight) {
-      if (stopped) return;
+      if (isStopped) return;
       const comes: number[] = [];
       const goes: number[] = [];
       for (let i = 0; i < n; i += 1) {
         if (!videos[i]) continue;
-        const wanted = inSight(i);
-        if (wanted && !playing.has(i)) {
+        const isWanted = inSight(i);
+        if (isWanted && !playing.has(i)) {
           playing.add(i);
           comes.push(i);
-        } else if (!wanted && playing.has(i)) {
+        } else if (!isWanted && playing.has(i)) {
           playing.delete(i);
           goes.push(i);
         }
@@ -178,7 +178,7 @@ export function cardLoops(root: ParentNode): CardLoops {
       }, 0);
     },
     stop() {
-      stopped = true;
+      isStopped = true;
       playing.clear();
       document.removeEventListener('visibilitychange', visibility);
       for (const video of videos) {

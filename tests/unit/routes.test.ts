@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getLocale, stripBase } from '../../src/i18n';
+import { getLocale, stripBase } from '../../src/i18n/translate';
 import { alternate, fragments, locales, parsePath, pathFor, translateFragment } from '../../src/i18n/routes';
 
 describe('pathFor', () => {

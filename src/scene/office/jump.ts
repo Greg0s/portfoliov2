@@ -63,9 +63,9 @@ export function drawJump(
 ): void {
   const { v, travel, burst } = state.jump;
   const [px, py] = frame.planet;
-  const mob = frame.w < 768;
+  const isMobile = frame.w < 768;
   // The glow around the planet, under the streaks.
-  const glowD = mob ? 300 : 500;
+  const glowD = isMobile ? 300 : 500;
   round(ctx, px, py, glowD, 0.45 * v, [
     [0, 'rgba(232, 228, 255, 0.5)'],
     [0.34, 'rgba(170, 160, 255, 0.16)'],
@@ -74,7 +74,7 @@ export function drawJump(
   const C = Math.hypot(frame.w, frame.h) * 0.75;
   const bins = new Map<string, Path2D>();
   const halo = new Path2D();
-  let haloUsed = false;
+  let isHaloUsed = false;
   for (const st of stars) {
     const z = 1 + 11 * ((st.z + travel * 9) % 1);
     const zn = (z - 1) / 11;
@@ -110,14 +110,14 @@ export function drawJump(
       path.closePath();
     }
     if (zn < 0.3) {
-      haloUsed = true;
+      isHaloUsed = true;
       halo.moveTo(...at(rh, hw * 3));
       halo.lineTo(...at(rh + (rt - rh) * 0.7, 0));
       halo.lineTo(...at(rh, -hw * 3));
       halo.closePath();
     }
   }
-  if (haloUsed) {
+  if (isHaloUsed) {
     ctx.fillStyle = `rgba(170, 160, 255, ${(0.1 * v).toFixed(3)})`;
     ctx.fill(halo);
   }
@@ -128,7 +128,7 @@ export function drawJump(
     ctx.fill(path);
   }
   // The core of light on the planet, the flash, and the flare.
-  round(ctx, px, py, mob ? 40 : 56, 0.75 * v, [
+  round(ctx, px, py, isMobile ? 40 : 56, 0.75 * v, [
     [0, 'rgba(255, 255, 255, 0.95)'],
     [0.3, 'rgba(235, 232, 255, 0.45)'],
     [0.7, 'rgba(220, 215, 255, 0)'],

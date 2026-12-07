@@ -15,7 +15,8 @@ import LanguageSwitch from './LanguageSwitch.astro';
 import NextProject from './NextProject.astro';
 import ProjectFacts from './ProjectFacts.astro';
 import { config } from '../config';
-import { defaultLocale, locales, pathFor, t, type Locale } from '../i18n';
+import { t } from '../i18n/translate';
+import { defaultLocale, locales, pathFor, type Locale } from '../i18n/routes';
 import Base from '../layouts/Base.astro';
 import { inlineParts } from '../lib/inline';
 import { coverWidths, projectNumber, projectTag, type Project } from '../lib/projects';
@@ -35,7 +36,7 @@ const { locale, project, projects } = Astro.props;
 const label = t(locale);
 const { title, kind, role, lede, summary, coverAlt, period, stats, outcomes, references, did, challenges } =
   project.text.data;
-const { cover, coverFocus, colors, order, band, links } = project.data;
+const { cover, coverFocus, colors, order, band: hasBand, links } = project.data;
 const { Content } = await render(project.text);
 // The context's links to other sites open in a new tab, like every other outside link of the case study.
 const contextHtml = project.text.rendered?.html.replace(
@@ -57,7 +58,7 @@ const ring = JSON.stringify(projects.map(projectPath));
 const accent = projectAccent(colors);
 
 /** A neighbour, for a swipe: its page, and its cover's sources, loaded ahead so that the page slides in with it. */
-const peek = async (other: Project) => {
+const peek = async (other: Project): Promise<{ href: string; title: string; srcset: string; src: string }> => {
   const image = await getImage({ src: other.data.cover, widths: coverWidths(other.data.cover), sizes: '100vw' });
   return { href: projectPath(other), title: other.text.data.title, srcset: image.srcSet.attribute, src: image.src };
 };
@@ -279,7 +280,7 @@ const keep = (value: string): string => value.replaceAll(' ', '\u00a0');
             </div>
           </div>
 
-          {band && links.live && (
+          {hasBand && links.live && (
             <div class="band">
               <p>{label('case.online').replace('{title}', title)}</p>
               <a class="band-button pill-button" href={links.live} target="_blank" rel="noopener">

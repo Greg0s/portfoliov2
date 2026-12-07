@@ -162,7 +162,7 @@ function shadeTrees(geometry: BufferGeometry): void {
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
 }
 
-export function unpack(packed: PackedGeometry): BufferGeometry {
+function unpack(packed: PackedGeometry): BufferGeometry {
   const geometry = new BufferGeometry();
   for (const [name, { array, itemSize }] of Object.entries(packed.attributes)) {
     geometry.setAttribute(name, new BufferAttribute(array, itemSize));

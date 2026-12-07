@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync, constants } from 'node:zlib';
 import type { AstroIntegration } from 'astro';
 
-export function gzipModels(dir: string): string[] {
+function gzipModels(dir: string): string[] {
   const models = join(dir, 'models');
   return readdirSync(models)
     .filter((name) => name.endsWith('.glb'))

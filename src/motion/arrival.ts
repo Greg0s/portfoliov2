@@ -15,19 +15,19 @@
 export function applyArrival(fragment: string): void {
   const html = document.documentElement;
   const hash = decodeURIComponent(location.hash.slice(1));
-  let fromSite = false;
+  let isFromSite = false;
   try {
-    fromSite = document.referrer !== '' && new URL(document.referrer).origin === location.origin;
+    isFromSite = document.referrer !== '' && new URL(document.referrer).origin === location.origin;
   } catch {
     // An unreadable referrer is another site's.
   }
-  const plays =
+  const shouldPlay =
     html.dataset.journey === 'on' &&
     document.readyState === 'loading' &&
     new URLSearchParams(location.search).get('still') !== '1' &&
-    !fromSite &&
+    !isFromSite &&
     (hash === '' || hash === fragment);
-  if (plays) html.dataset.arrival = 'waiting';
+  if (shouldPlay) html.dataset.arrival = 'waiting';
   else delete html.dataset.arrival;
 }
 
@@ -53,7 +53,7 @@ export function playArrival(): void {
   const animations: Animation[] = [];
   const restores: (() => void)[] = [];
   let speed = 1;
-  let done = false;
+  let isDone = false;
 
   const play = (element: Element | null, keyframes: Keyframe[], options: KeyframeAnimationOptions): void => {
     if (!element) return;
@@ -200,8 +200,8 @@ export function playArrival(): void {
 
   /** Lets the opening go back to its own styles and text, as the arrival leaves them. */
   const finish = (): void => {
-    if (done) return;
-    done = true;
+    if (isDone) return;
+    isDone = true;
     unlisten();
     document.removeEventListener('astro:before-swap', finish);
     restores.forEach((restore) => {
@@ -215,7 +215,7 @@ export function playArrival(): void {
   document.addEventListener('astro:before-swap', finish);
 
   const start = (): void => {
-    if (done || html.dataset.arrival !== 'waiting') return;
+    if (isDone || html.dataset.arrival !== 'waiting') return;
     const planet = opening.querySelector('.planet-image');
     // In the dark, the planet lights up at once (it was waited for already), a little past its light before it settles.
     play(planet, [{ opacity: 0, offset: 0 }], { duration: 1200, easing: EASE_FLOAT });

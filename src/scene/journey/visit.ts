@@ -41,12 +41,12 @@ interface ScreenPage {
   readyMs: number | null;
 }
 
-let running = false;
+let isRunning = false;
 
 /** Starts the run, once per document. */
 export function startVisit(): void {
-  if (running) return;
-  running = true;
+  if (isRunning) return;
+  isRunning = true;
   void run();
 }
 
@@ -171,9 +171,9 @@ async function run(): Promise<void> {
   await wait(6000);
   const arrival = document.documentElement.dataset.officeArrival ?? '';
 
-  const mobile = matchMedia('(pointer: coarse)').matches;
+  const isMobile = matchMedia('(pointer: coarse)').matches;
   const element = document.querySelector<HTMLElement>('.office-screen .desktop');
-  if (mobile && element) {
+  if (isMobile && element) {
     // A tap opens a page, the next one closes it.
     for (let page = 0; page < 4; page += 1) {
       // Each page its own step: which one holds the frames.

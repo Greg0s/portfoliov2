@@ -1,7 +1,8 @@
 ---
 import Home from '../components/Home.astro';
 import { config } from '../config';
-import { defaultLocale, pathFor, t } from '../i18n';
+import { t } from '../i18n/translate';
+import { defaultLocale, pathFor } from '../i18n/routes';
 import Base from '../layouts/Base.astro';
 import { homeData, shareImagePath } from '../lib/share';
 import { withBase } from '../lib/url';

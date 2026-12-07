@@ -149,13 +149,13 @@ export const mount: MountApp = (context) => {
   const logo = body.querySelector<HTMLElement>('.vs-logo');
   logo?.setAttribute('style', context.icon(2, 16));
   const scroller = body.querySelector<HTMLElement>('.vs-code');
-  let placed = false;
+  let isPlaced = false;
   return {
     element,
     // Once on the screen (a detached element keeps no scroll), the first time only: then the visitor scrolls.
     focus: () => {
-      if (placed || !scroller) return;
-      placed = true;
+      if (isPlaced || !scroller) return;
+      isPlaced = true;
       // 19 px a line (`code.css`).
       scroller.scrollTop = Math.max(0, anchor - 6) * 19;
     },

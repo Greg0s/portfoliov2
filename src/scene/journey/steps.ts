@@ -5,7 +5,7 @@
  * projects, without a jolt.
  */
 
-export const STEP_K = 0.75;
+const STEP_K = 0.75;
 
 /** The camera's position through a project's stretch, for a progress `s` through it (both from 0 to 1). */
 export function step(s: number, k = STEP_K): number {

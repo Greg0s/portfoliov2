@@ -94,7 +94,7 @@ export async function viewOffice(
     kept?: boolean;
   },
 ): Promise<OfficeView> {
-  const avif = await avifShown();
+  const isAvifShown = await avifShown();
   // In a task of its own: a promise (a picture's decoding, a shader's compiling) can settle during a frame, and laying
   // the view in the page reads its size, which would force a layout in the middle of that frame.
   await new Promise((resolve) => setTimeout(resolve));
@@ -104,7 +104,7 @@ export async function viewOffice(
     Object.entries(JSON.parse(host.dataset.pictures ?? '{}') as Record<string, PictureData[]>).map(([frame, pool]) => [
       frame,
       pool.map((picture) => ({
-        src: avif && picture.avif ? picture.avif : picture.src,
+        src: isAvifShown && picture.avif ? picture.avif : picture.src,
         focus: focusOf(picture.focus),
         cartel: picture.cartel ?? null,
         link: picture.link ?? null,

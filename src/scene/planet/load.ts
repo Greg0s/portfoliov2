@@ -117,18 +117,18 @@ export async function loadPlanetModel(url: string, beforeParse?: () => Promise<v
   const roseName = PropertyBinding.sanitizeNodeName('pétale.003');
   root.traverse((mesh) => {
     if (!isMesh(mesh)) return;
-    let hide = false;
-    let inRose = false;
+    let shouldHide = false;
+    let isInRose = false;
     for (let n: Object3D | null = mesh; n && n !== root; n = n.parent) {
-      if (hidden.has(n.name)) hide = true;
-      if (n.name === roseName) inRose = true;
+      if (hidden.has(n.name)) shouldHide = true;
+      if (n.name === roseName) isInRose = true;
     }
-    if (hide) {
+    if (shouldHide) {
       mesh.visible = false;
       return;
     }
     // The rose casts a hard spot on the planet that reads as a hole: it casts no shadow.
-    mesh.castShadow = !inRose;
+    mesh.castShadow = !isInRose;
     mesh.receiveShadow = true;
   });
   // What is hidden is left out of the scene: no draw, no shader to compile.

@@ -7,7 +7,7 @@
 const OUT = { duration: 250, easing: 'cubic-bezier(0.32, 0, 0.67, 0)' } as const;
 const IN = { duration: 350, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } as const;
 
-let running = false;
+let isRunning = false;
 
 function veil(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-veil]');
@@ -21,19 +21,14 @@ function nextFrame(): Promise<void> {
   });
 }
 
-/** Whether a cut is under way. */
-export function isCutting(): boolean {
-  return running;
-}
-
 /** Runs `inDark` behind the veil. A cut asked for while another runs does the change at once, without a second veil. */
 export async function blackout(inDark: () => void | Promise<void>): Promise<void> {
   const element = veil();
-  if (running || !element || typeof element.animate !== 'function') {
+  if (isRunning || !element || typeof element.animate !== 'function') {
     await inDark();
     return;
   }
-  running = true;
+  isRunning = true;
   element.style.pointerEvents = 'auto';
   try {
     await element.animate([{ opacity: 0 }, { opacity: 1 }], { ...OUT, fill: 'forwards' }).finished;
@@ -47,6 +42,6 @@ export async function blackout(inDark: () => void | Promise<void>): Promise<void
       animation.cancel();
     });
     element.style.pointerEvents = '';
-    running = false;
+    isRunning = false;
   }
 }

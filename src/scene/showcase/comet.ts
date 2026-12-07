@@ -51,13 +51,13 @@ function lap(orbit: Orbit, phone: boolean): Keyframe[] {
     const py = y[k] ?? 0;
     const pz = z[k] ?? 0;
     // Hidden behind the planet's disc, as the ring's dust is.
-    const behind = pz < 0 && planet !== null && Math.hypot(px - planet.x, py - planet.y) < planet.r * 0.94;
+    const isBehind = pz < 0 && planet !== null && Math.hypot(px - planet.x, py - planet.y) < planet.r * 0.94;
     // Brighter on the ring's front, as its dust is.
     const front = 0.55 + 0.45 * (0.5 + 0.5 * Math.cos((2 * Math.PI * k) / last));
     return {
       offset: (times[j] ?? 0) / total,
       transform: `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`,
-      opacity: behind ? 0 : front,
+      opacity: isBehind ? 0 : front,
     };
   });
 }
@@ -124,12 +124,12 @@ export function startComet(
     };
   }
 
-  let on = false;
+  let isOn = false;
   const observer = new MutationObserver(() => {
-    const loading = root.hasAttribute('data-loading');
-    if (loading === on) return;
-    on = loading;
-    if (on) start();
+    const isLoading = root.hasAttribute('data-loading');
+    if (isLoading === isOn) return;
+    isOn = isLoading;
+    if (isOn) start();
     else end();
   });
   observer.observe(root, { attributes: true, attributeFilter: ['data-loading'] });

@@ -157,7 +157,7 @@ export const mount: MountApp = (context) => {
   const end = body.querySelector<HTMLElement>('[data-sp-end]');
   const bar = body.querySelector<HTMLElement>('[data-sp-bar]');
 
-  const current = () => open.tracks[playing];
+  const current = (): Track | undefined => open.tracks[playing];
 
   const drawLists = (): void => {
     if (!lists) return;
@@ -165,10 +165,10 @@ export const mount: MountApp = (context) => {
       .map((index) => {
         const playlist = PLAYLISTS[index];
         if (!playlist) return '';
-        const liked = playlist.english === 'Liked Songs';
+        const isLikedSongs = playlist.english === 'Liked Songs';
         return `
       <div class="sp-list${playlist === open ? ' on' : ''}">
-        <span class="sp-cover${liked ? ' liked' : ''}" style="${cover(playlist)}">${liked ? '♥' : ''}</span>
+        <span class="sp-cover${isLikedSongs ? ' liked' : ''}" style="${cover(playlist)}">${isLikedSongs ? '♥' : ''}</span>
         <span><b class="${playlist === open ? 'green' : ''}">${escape(nameOf(playlist))}</b><small>${playlist.pinned ? PIN : ''}${text.playlist} • ${escape(playlist.owner)}</small></span>
       </div>`;
       })
@@ -294,12 +294,12 @@ export const mount: MountApp = (context) => {
     }
   });
 
-  let placed = false;
+  let isPlaced = false;
   return {
     element,
     focus: () => {
-      if (placed) return;
-      placed = true;
+      if (isPlaced) return;
+      isPlaced = true;
       scrollToTracks();
     },
     dispose: () => {

@@ -128,7 +128,7 @@ export function createShowcase(
   webgl = true,
 ): Showcase {
   const n = titles.length;
-  const french = document.documentElement.lang.startsWith('fr');
+  const isFrench = document.documentElement.lang.startsWith('fr');
   const html = document.documentElement;
   html.dataset.showcase = 'ring';
 
@@ -171,7 +171,7 @@ export function createShowcase(
     if (planet) [farPainter, farCanvas] = painterOf(farCanvas, '2d');
     html.dataset.sky = '2d';
     farSide = 0;
-    blank = false;
+    isBlank = false;
     onMove();
   }
   // The sky of a former visit of the home, if any: its WebGL contexts and programs come back as they were, rather than
@@ -208,9 +208,9 @@ export function createShowcase(
   const total = String(n).padStart(2, '0');
   ui.innerHTML = `
     <div class="showcase-arrows">
-      <button type="button" class="showcase-arrow" data-way="-1" aria-label="${french ? 'Projet précédent' : 'Previous project'}">${arrowIcon('prev')}</button>
+      <button type="button" class="showcase-arrow" data-way="-1" aria-label="${isFrench ? 'Projet précédent' : 'Previous project'}">${arrowIcon('prev')}</button>
       <span class="showcase-count" aria-hidden="true"><span class="now">01</span> / ${total}</span>
-      <button type="button" class="showcase-arrow" data-way="1" aria-label="${french ? 'Projet suivant' : 'Next project'}">${arrowIcon('next')}</button>
+      <button type="button" class="showcase-arrow" data-way="1" aria-label="${isFrench ? 'Projet suivant' : 'Next project'}">${arrowIcon('next')}</button>
     </div>
     <p class="visually-hidden" aria-live="polite"></p>`;
   space.after(ui);
@@ -267,7 +267,7 @@ export function createShowcase(
   let target = 0;
   /** How far a finger pulls the ring, in projects. */
   let pull = 0;
-  let moving = false;
+  let isMoving = false;
   const wrap = (i: number): number => ((Math.round(i) % n) + n) % n;
 
   function goTo(to: number, instant = false): void {
@@ -278,8 +278,8 @@ export function createShowcase(
       turn.v = 0;
       dust.x = to;
       dust.v = 0;
-      moving = false;
-    } else moving = true;
+      isMoving = false;
+    } else isMoving = true;
     const shown = wrap(target);
     count(shown, way);
     if (live) live.textContent = `${String(shown + 1)} / ${String(n)} : ${titles[shown] ?? ''}`;
@@ -298,7 +298,7 @@ export function createShowcase(
 
   let ratio = 1;
   /** Whether both canvases are cleared and hidden, away from the ring. */
-  let blank = false;
+  let isBlank = false;
   /** The far canvas's square on screen, in CSS px: its side (0 until placed) and its top-left corner. */
   let farSide = 0;
   let farLeft = 0;
@@ -315,7 +315,7 @@ export function createShowcase(
   /** The probe's ratio the canvases were last sized for. */
   let lastProbeRatio = '';
   function resize(view: View): void {
-    blank = false;
+    isBlank = false;
     const dpr = window.devicePixelRatio || 1;
     ratio = Math.min(2, dpr);
     // The ring's probe (`?mesure=anneau`) draws the sky at a lower ratio, to weigh what its pixels cost.
@@ -522,18 +522,18 @@ export function createShowcase(
     }
     paint.grainsDone();
     // A faint line along the ring, in the accent's turquoise.
-    let pen = false;
+    let isPenDown = false;
     for (let k = 0; k <= 180; k += 1) {
       const z = placed.lz[k] ?? 0;
       const x = placed.lx[k] ?? 0;
       const y = placed.ly[k] ?? 0;
       if (!inHalf(z, half) || hidden(x, y, z, planet)) {
-        pen = false;
+        isPenDown = false;
         continue;
       }
-      if (pen) paint.lineTo(x, y);
+      if (isPenDown) paint.lineTo(x, y);
       else paint.lineMove(x, y);
-      pen = true;
+      isPenDown = true;
     }
     paint.lineDone(lineShade, 0.13);
     // The stellar bodies between the projects.
@@ -589,20 +589,20 @@ export function createShowcase(
             },
           },
     selected: () => wrap(target),
-    settled: () => !moving,
+    settled: () => !isMoving,
     offsetOf: (i) => offset(i, turn.x, n),
     step(way) {
       goTo(target + Math.sign(way));
     },
     drag(amount) {
       pull = Math.max(-0.9, Math.min(0.9, amount));
-      moving = true;
+      isMoving = true;
       onMove();
     },
     release(way) {
       pull = 0;
       if (way !== 0) goTo(target + Math.sign(way));
-      else moving = true;
+      else isMoving = true;
     },
     select(i, instant = false) {
       const forward = (((i - target) % n) + n) % n;
@@ -611,7 +611,7 @@ export function createShowcase(
       goTo(target + delta, instant);
     },
     update(delta) {
-      if (!moving) return false;
+      if (!isMoving) return false;
       // In steps of at most 8 ms, so that a slow frame never throws the spring off.
       let left = Math.min(250, delta) / 1000;
       while (left > 0) {
@@ -628,7 +628,7 @@ export function createShowcase(
         turn.v = 0;
         dust.x = target;
         dust.v = 0;
-        moving = false;
+        isMoving = false;
       }
       return true;
     },
@@ -636,8 +636,8 @@ export function createShowcase(
     ring: ringFor,
     draw(frame) {
       if (!painter) return;
-      const shown = frame.presence >= 0.004;
-      const opacity = shown ? frame.presence.toFixed(3) : '0';
+      const isShown = frame.presence >= 0.004;
+      const opacity = isShown ? frame.presence.toFixed(3) : '0';
       if (canvas.style.opacity !== opacity) {
         canvas.style.opacity = opacity;
         farCanvas.style.opacity = opacity;
@@ -651,19 +651,19 @@ export function createShowcase(
       if (arrows && arrows.style.pointerEvents !== pointer) arrows.style.pointerEvents = pointer;
       // Away from the ring (the opening, the office), its two screen-sized canvases are cleared once, then left alone
       // and out of the page's drawing, rather than cleared at every frame.
-      if (!shown && blank) return;
+      if (!isShown && isBlank) return;
       if ((html.dataset.probeRatio ?? '') !== lastProbeRatio) resize(frame.view);
-      if (!shown) {
+      if (!isShown) {
         painter.clear();
         farPainter?.clear();
       }
-      blank = !shown;
-      const visibility = shown ? '' : 'hidden';
+      isBlank = !isShown;
+      const visibility = isShown ? '' : 'hidden';
       if (canvas.style.visibility !== visibility) {
         canvas.style.visibility = visibility;
         farCanvas.style.visibility = visibility;
       }
-      if (!shown) return;
+      if (!isShown) return;
       const zoom = frame.zoom ?? { k: 1, x: 0, y: 0 };
       painter.begin(ratio * zoom.k, ratio * zoom.x, ratio * zoom.y);
       let box: Box | null = null;

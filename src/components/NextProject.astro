@@ -6,7 +6,8 @@
  * opening media is, so that the page slides in with it already loaded.
  */
 import { Image } from 'astro:assets';
-import { pathFor, t, type Locale } from '../i18n';
+import { t } from '../i18n/translate';
+import { pathFor, type Locale } from '../i18n/routes';
 import { coverWidths, projectTag, type Project } from '../lib/projects';
 import { projectAccent } from '../lib/project-accent';
 import { withBase } from '../lib/url';

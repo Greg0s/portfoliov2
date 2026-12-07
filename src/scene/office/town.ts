@@ -58,11 +58,11 @@ type Triple = [number, number, number];
 
 /** A roof over a w × d footprint: hipped (a ridge along the longer side) or gabled (vertical triangular ends). */
 function pitchedRoof(w: number, d: number, h: number, gable = false): BufferGeometry {
-  const long = w >= d;
-  const a = long ? w : d;
-  const b = long ? d : w;
+  const isLong = w >= d;
+  const a = isLong ? w : d;
+  const b = isLong ? d : w;
   const r = gable ? a / 2 : Math.max(0, (a - b) / 2);
-  const P = (u: number, y: number, v: number): Triple => (long ? [u, y, v] : [v, y, u]);
+  const P = (u: number, y: number, v: number): Triple => (isLong ? [u, y, v] : [v, y, u]);
   const c = [P(-a / 2, 0, -b / 2), P(a / 2, 0, -b / 2), P(a / 2, 0, b / 2), P(-a / 2, 0, b / 2)] as const;
   const r0 = P(-r, h, 0);
   const r1 = P(r, h, 0);
@@ -76,7 +76,7 @@ function pitchedRoof(w: number, d: number, h: number, gable = false): BufferGeom
   ];
   const pos: number[] = [];
   // Swapping the axes mirrors the shape, so the winding is reversed to keep the faces pointing out.
-  for (const [t0, t1, t2] of tris) pos.push(...t0, ...(long ? t1 : t2), ...(long ? t2 : t1));
+  for (const [t0, t1, t2] of tris) pos.push(...t0, ...(isLong ? t1 : t2), ...(isLong ? t2 : t1));
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
@@ -96,8 +96,8 @@ function outward(tris: [Triple, Triple, Triple][], inside: Vector3): BufferGeome
     B.fromArray(b);
     C.fromArray(c);
     n.subVectors(B, A).cross(m.subVectors(C, A));
-    const out = n.dot(A.add(B).add(C).divideScalar(3).sub(inside)) >= 0;
-    pos.push(...a, ...(out ? b : c), ...(out ? c : b));
+    const isOutward = n.dot(A.add(B).add(C).divideScalar(3).sub(inside)) >= 0;
+    pos.push(...a, ...(isOutward ? b : c), ...(isOutward ? c : b));
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
@@ -167,7 +167,7 @@ function pickFrom(r: () => number, list: readonly number[]): number {
 /** One building: walls with a grid of windows in world units (a bay is 3.2 m, a floor 3 m), and its roof. */
 function addBuilding(parts: Parts, r: () => number, b: Building): void {
   // The prototype draws the chimneys' chance first, as a default parameter.
-  const chimneys = b.chimneys ?? r() < 0.55;
+  const hasChimneys = b.chimneys ?? r() < 0.55;
   const { x, z, w, d, h, y0, turn = 0, roof = 'hip', dormers = 0, into = 'walls' } = b;
   const place = new Matrix4().makeRotationY(turn).setPosition(x, y0, z);
   const walls = new BoxGeometry(w, h, d).translate(0, h / 2, 0);
@@ -177,9 +177,9 @@ function addBuilding(parts: Parts, r: () => number, b: Building): void {
   const ou = Math.floor(r() * 8) / 8;
   const ov = Math.floor(r() * 8) / 8;
   for (let i = 0; i < uv.count; i += 1) {
-    const top = Math.abs(nrm.getY(i)) > 0.5;
+    const isTop = Math.abs(nrm.getY(i)) > 0.5;
     const along = Math.abs(nrm.getX(i)) > 0.5 ? pos.getZ(i) : pos.getX(i);
-    uv.setXY(i, top ? 0 : along / 3.2 / 8 + ou, top ? 0 : pos.getY(i) / 3 / 8 + ov);
+    uv.setXY(i, isTop ? 0 : along / 3.2 / 8 + ou, isTop ? 0 : pos.getY(i) / 3 / 8 + ov);
   }
   parts[into].push(colorize(walls, b.color ?? pickFrom(r, FACADES)).applyMatrix4(place));
 
@@ -193,7 +193,7 @@ function addBuilding(parts: Parts, r: () => number, b: Building): void {
   roofGeo.translate(0, h, 0);
   parts.roofs.push(colorize(roofGeo, roof === 'flat' ? 0x8d8f95 : (b.tiles ?? pickFrom(r, TILES))).applyMatrix4(place));
 
-  if (roof !== 'flat' && chimneys) {
+  if (roof !== 'flat' && hasChimneys) {
     const n = 1 + Math.floor(r() * 3);
     for (let k = 0; k < n; k += 1) {
       const cx = (r() - 0.5) * w * 0.6;
@@ -284,7 +284,14 @@ type Kind = 'old' | 'block' | 'house' | 'square';
  * The town in districts: an old town of tall houses with tiled or zinc roofs, quieter streets of small houses, a few
  * modern blocks further away, small squares, and a park with a pond on the far quay. Everything sits on the relief.
  */
-function buildTown(parts: Parts, r: () => number, inView: InView) {
+/** What the town hands back besides its parts: its trees, and where the park's pond and lawn lie. */
+interface TownExtras {
+  trees: BufferGeometry[];
+  pond: { center: Vector2; ru: number; rv: number };
+  lawn: Vector2[];
+}
+
+function buildTown(parts: Parts, r: () => number, inView: InView): TownExtras {
   const district = valueNoise(13, 420);
   const pick = (list: readonly number[]): number => pickFrom(r, list);
   const tree = (x: number, z: number, s: number): BufferGeometry => {
@@ -360,13 +367,13 @@ function buildTown(parts: Parts, r: () => number, inView: InView) {
               : x < 0.92
                 ? 'gable'
                 : 'flat';
-      const zinc = roof === 'mansard';
+      const isZinc = roof === 'mansard';
       // The order of the draws follows the prototype's object literal.
       const h = (row === 0 ? 15 : 11) + r() * 6 + n * 5;
-      const rh = zinc ? 2.6 + r() * 0.8 : undefined;
+      const rh = isZinc ? 2.6 + r() * 0.8 : undefined;
       const color = pick(OLD_FACADES);
-      const tiles = zinc ? pick(ZINC) : pick(OLD_TILES);
-      const dormers = !zinc && roof !== 'flat' && r() < 0.18 ? 2 : 0;
+      const tiles = isZinc ? pick(ZINC) : pick(OLD_TILES);
+      const dormers = !isZinc && roof !== 'flat' && r() < 0.18 ? 2 : 0;
       addBuilding(parts, r, { ...base, h, roof, rh, color, tiles, dormers });
     }
   };
@@ -428,8 +435,8 @@ function reliefGround(): BufferGeometry {
     const d = (CITY.hill.foot - 20) * Math.pow(2950 / (CITY.hill.foot - 20), j / rings);
     for (let i = 0; i <= azs; i += 1) {
       const p = polar(-55 + (110 * i) / azs, d);
-      const river = Math.abs(acrossOf(p)) < HALF + 10;
-      pos.push(p.x, river ? CITY.land - 50 : CITY.land - 0.4 + relief(p), p.y);
+      const isOnRiver = Math.abs(acrossOf(p)) < HALF + 10;
+      pos.push(p.x, isOnRiver ? CITY.land - 50 : CITY.land - 0.4 + relief(p), p.y);
     }
   }
   const index: number[] = [];

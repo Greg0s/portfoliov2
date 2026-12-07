@@ -520,14 +520,14 @@ export const mount: MountApp = (context) => {
               .map(([author, time, lines, extra], index) => {
                 const person: { color: string; avatar?: string } = PEOPLE[author];
                 // A run of one author's messages under one header, as Discord groups them.
-                const follows = messages[index - 1]?.[0] === author;
+                const isSameAuthor = messages[index - 1]?.[0] === author;
                 const avatar = person.avatar
                   ? `<span class="dc-avatar big" style="background:center/cover url('${context.asset(`images/screen/${person.avatar}.webp`)}')"></span>`
                   : `<span class="dc-avatar big" style="background:${person.color}">${escape(author.charAt(0).toUpperCase())}</span>`;
                 return `
-              <div class="dc-message${follows ? ' follow' : ''}">
-                ${follows ? '<span class="dc-gap"></span>' : avatar}
-                <div>${follows ? '' : `<b style="color:${person.color}">${escape(author)}</b><small>${text.today} ${time}</small>`}
+              <div class="dc-message${isSameAuthor ? ' follow' : ''}">
+                ${isSameAuthor ? '<span class="dc-gap"></span>' : avatar}
+                <div>${isSameAuthor ? '' : `<b style="color:${person.color}">${escape(author)}</b><small>${text.today} ${time}</small>`}
                 ${lines.map((line) => `<p>${escape(say(line))}</p>`).join('')}
                 ${extra?.image ? `<img class="dc-photo" src="${context.asset(`images/screen/discord/${extra.image[0]}.webp`)}" ${photoSize(extra.image[1], extra.image[2])} alt="" decoding="async" />` : ''}
                 ${extra?.reactions ? `<div class="dc-reactions">${extra.reactions.map(([emoji, count]) => `<span>${emoji} ${String(count)}</span>`).join('')}</div>` : ''}</div>

@@ -8,7 +8,7 @@ import { arrivalState, type ArrivalState } from './arrival';
 import { coverFit, FRAMES, planetIn, type Fit, type FrameSpec } from './frame';
 import type { Framing } from './framings';
 import { takeFirstPictures } from './first-draw';
-import { drawJump, jumpStars, prepareJump } from './jump';
+import { drawJump, jumpStars, prepareJump, type JumpStar } from './jump';
 import { createTilt, follow, step, type Axis } from './head';
 import type { Head, OfficeScene, PictureSource } from './live';
 import { MOMENTS } from './moments';
@@ -97,23 +97,52 @@ interface SkyStar {
   delay: number;
 }
 
+/** A twinkling star as the seeded draws place it, in px of the frame, its animation's duration and delay in ms. */
+interface SeededStar {
+  x: number;
+  y: number;
+  size: number;
+  big: boolean;
+  op: number;
+  dur: number;
+  delay: number;
+}
+
+/** A drifting cloud: a soft gradient band, in px of the frame, with its CSS animation's duration in ms. */
+interface SkyCloud {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  blur: number;
+  op: number;
+  bg: string;
+  dur: number;
+}
+
+interface SkyDetails {
+  stars: SeededStar[];
+  clouds: SkyCloud[];
+  jump: JumpStar[];
+}
+
 /** The sky's details, from the mockup's seeded draws (stars, then the town's windows, then the jump). */
-function skyDetails(frame: FrameSpec, framing: Framing, moment: Moment, horizon: number) {
+function skyDetails(frame: FrameSpec, framing: Framing, moment: Moment, horizon: number): SkyDetails {
   const rand = rng(frame.seed);
-  const mob = framing === 'mobile';
-  const stars = [];
-  for (let k = 0; k < (mob ? 7 : 11); k += 1) {
-    const big = rand() < 0.3;
-    const size = big ? 2.4 + rand() : 1.2 + rand() * 0.8;
+  const isMobile = framing === 'mobile';
+  const stars: SeededStar[] = [];
+  for (let k = 0; k < (isMobile ? 7 : 11); k += 1) {
+    const isBig = rand() < 0.3;
+    const size = isBig ? 2.4 + rand() : 1.2 + rand() * 0.8;
     const x = frame.sky.x0 + rand() * (frame.sky.x1 - frame.sky.x0);
     const y = frame.sky.y0 + rand() * rand() * (frame.sky.y1 - frame.sky.y0);
     const op = (moment === 'aube' ? 0.55 : moment === 'nuit' ? 0.9 : 0.75) * (0.5 + rand() * 0.5);
     const dur = Math.round(2600 + rand() * 4000);
     const delay = -Math.round(rand() * 6000);
-    stars.push({ x, y, size, big, op, dur, delay });
+    stars.push({ x, y, size, big: isBig, op, dur, delay });
   }
   // The town's windows that lit up now and then in the layers took two draws each; the live town lights its own.
-  for (let k = 0; k < (mob ? 10 : 18) * 2; k += 1) rand();
+  for (let k = 0; k < (isMobile ? 10 : 18) * 2; k += 1) rand();
   const tint =
     moment === 'aube'
       ? ['255, 214, 220', '214, 196, 236']
@@ -122,17 +151,17 @@ function skyDetails(frame: FrameSpec, framing: Framing, moment: Moment, horizon:
         : ['255, 196, 160', '232, 160, 170'];
   const clouds = (
     [
-      [0.1, horizon - (mob ? 120 : 150), mob ? 210 : 420, mob ? 9 : 12, 0],
-      [0.48, horizon - (mob ? 170 : 230), mob ? 160 : 300, mob ? 7 : 9, 1],
-      [0.62, horizon - (mob ? 80 : 96), mob ? 180 : 360, mob ? 8 : 10, 0],
-      [0.2, horizon - (mob ? 220 : 280), mob ? 120 : 240, 6, 1],
+      [0.1, horizon - (isMobile ? 120 : 150), isMobile ? 210 : 420, isMobile ? 9 : 12, 0],
+      [0.48, horizon - (isMobile ? 170 : 230), isMobile ? 160 : 300, isMobile ? 7 : 9, 1],
+      [0.62, horizon - (isMobile ? 80 : 96), isMobile ? 180 : 360, isMobile ? 8 : 10, 0],
+      [0.2, horizon - (isMobile ? 220 : 280), isMobile ? 120 : 240, 6, 1],
     ] as const
   ).map(([fx, y, w, h, c], i) => ({
     x: frame.sky.x0 + fx * (frame.sky.x1 - frame.sky.x0) - w * 0.3,
     y,
     w,
     h,
-    blur: mob ? 3 : 4,
+    blur: isMobile ? 3 : 4,
     op: 0.42 - i * 0.05,
     bg: `linear-gradient(90deg, rgba(${tint[c] ?? ''}, 0), rgba(${tint[c] ?? ''}, 0.9) 35%, rgba(${tint[c] ?? ''}, 0.8) 65%, rgba(${tint[c] ?? ''}, 0))`,
     dur: 90000 + i * 23000,
@@ -211,11 +240,12 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const M = MOMENTS[moment];
   const rest = live.rest;
   const horizon = rest.horizon;
-  const mob = framing === 'mobile';
+  const isMobile = framing === 'mobile';
   const details = skyDetails(frame, framing, moment, horizon);
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const calm = false;
-  const headOn = !mob && !options.still && !reduce;
+  const shouldReduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The calm arrival (no jump, no move) is never asked for here: the office always plays its jump.
+  const isCalm = false;
+  const isHeadOn = !isMobile && !options.still && !shouldReduceMotion;
 
   const root = el('div', 'office-live');
   root.setAttribute('aria-hidden', 'true');
@@ -339,7 +369,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         const timer = setTimeout(resolve, 1000);
         live.setPictures(sourcesOf(picks), () => {
           sized += 1;
-          repaint = true;
+          shouldRepaint = true;
           waiting -= 1;
           if (waiting <= 0) {
             clearTimeout(timer);
@@ -353,9 +383,9 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   };
   const desktop: Screen | null = options.screen
     ? createScreen(options.screen, options.links, {
-        mobile: mob,
+        mobile: isMobile,
         still: options.still,
-        reduce,
+        reduce: shouldReduceMotion,
         locale: options.locale,
         onEmpty: empty,
       })
@@ -377,7 +407,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   button.type = 'button';
   button.tabIndex = -1;
   // On a computer, the planet leads back to the projects around it (the journey glides there on its click).
-  if (!mob) button.dataset.toProjects = '';
+  if (!isMobile) button.dataset.toProjects = '';
   const label = el('div', 'office-planet-label', planet);
   el('span', 'office-planet-line', label);
   el('span', '', label).textContent = options.planetName;
@@ -387,7 +417,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   button.addEventListener('pointerenter', showLabel(true));
   button.addEventListener('pointerleave', showLabel(false));
   button.addEventListener('click', () => {
-    if (mob) label.classList.toggle('on');
+    if (isMobile) label.classList.toggle('on');
   });
 
   section.append(root);
@@ -395,7 +425,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   // ---- Quiet life, on the compositor.
   const anims: Animation[] = [];
   const sine = 'cubic-bezier(0.37, 0, 0.63, 1)';
-  if (!options.still && !reduce) {
+  if (!options.still && !shouldReduceMotion) {
     anims.push(
       breath.animate(
         [
@@ -452,14 +482,14 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       a.currentTime = lifeTimes[i] ?? 0;
     });
   }
-  let playing = true;
+  let isPlaying = true;
   const play = (on: boolean): void => {
-    if (on === playing) return;
-    playing = on;
+    if (on === isPlaying) return;
+    isPlaying = on;
     // After the frame: playing or pausing an animation brings the page's style up to date.
     setTimeout(() => {
       anims.forEach((a) => {
-        if (playing) a.play();
+        if (isPlaying) a.play();
         else a.pause();
       });
       // Settled now rather than by the next frame's first read.
@@ -472,8 +502,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   // while the screen is used, it holds still on it. On a spring (`head.ts`), so that it starts and stops softly, with
   // no kink when its target changes. The office made for the moment the visitor chose starts where the one it replaces
   // was (`carryOver`), and so does the page in the other language.
-  const carried = (reachedBySwitch() && headOn) || carryingOver();
-  const head: { x: Axis; y: Axis } = carried
+  const isCarried = (reachedBySwitch() && isHeadOn) || carryingOver();
+  const head: { x: Axis; y: Axis } = isCarried
     ? { x: { ...lastHead.x }, y: { ...lastHead.y } }
     : { x: { at: 0, speed: 0, to: 0 }, y: { at: 0, speed: 0, to: 0 } };
   /** Where the mouse last was across the section, from −1 to 1. */
@@ -487,17 +517,17 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     const box = section.getBoundingClientRect();
     mouseX = across(event.clientX, box.left, box.width);
     // On the screen in use, the head holds still, up and down too: nothing slips from under the mouse.
-    if (using) return;
+    if (isUsing) return;
     head.x.to = follow(mouseX, toScreen);
     head.y.to = across(event.clientY, box.top, box.height);
   };
   const onLeave = (): void => {
     mouseX = 0;
-    if (using) return;
+    if (isUsing) return;
     head.x.to = 0;
     head.y.to = 0;
   };
-  if (headOn) {
+  if (isHeadOn) {
     window.addEventListener('pointermove', onMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
   }
@@ -505,7 +535,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   // ---- Using the screen (computers): the mouse resting on it a moment, or a click on it, brings the head all the way
   // to it and holds it there; `LEAN_BACK_DELAY` ms after the mouse has left the screen, the head follows the mouse again.
   // With "reduce motion", the head does not follow the mouse, and goes to the screen and back at once.
-  let using = carryingOver() && lastLean.using;
+  let isUsing = carryingOver() && lastLean.using;
   const timers = { hover: 0, back: 0 };
   const stop = (name: keyof typeof timers): void => {
     clearTimeout(timers[name]);
@@ -514,11 +544,11 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const useScreen = (): void => {
     stop('hover');
     stop('back');
-    using = true;
+    isUsing = true;
     head.x.to = toScreen;
   };
   const leaveScreen = (): void => {
-    using = false;
+    isUsing = false;
     head.x.to = follow(mouseX, toScreen);
   };
   /** How far the head goes for the screen's right edge to come `LEAN_MARGIN` px inside the section. */
@@ -540,37 +570,37 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     return high;
   };
   const onUse = (event: PointerEvent): void => {
-    if (event.pointerType === 'mouse' && screenOn) useScreen();
+    if (event.pointerType === 'mouse' && isScreenOn) useScreen();
   };
   // Whether the mouse is on the screen is told by its own moves, not by the screen's enter and leave: those also fire
   // when the screen slides under a mouse at rest, the head itself moving it.
   const onScreenMove = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse' || !screenOn) return;
+    if (event.pointerType !== 'mouse' || !isScreenOn) return;
     if (event.target instanceof Node && desktop?.element.contains(event.target)) {
       stop('back');
-      if (!using && !timers.hover) timers.hover = window.setTimeout(useScreen, LEAN_HOVER_MS);
+      if (!isUsing && !timers.hover) timers.hover = window.setTimeout(useScreen, LEAN_HOVER_MS);
       return;
     }
     stop('hover');
-    if (using && !timers.back) timers.back = window.setTimeout(leaveScreen, LEAN_BACK_DELAY);
+    if (isUsing && !timers.back) timers.back = window.setTimeout(leaveScreen, LEAN_BACK_DELAY);
   };
   const onPageLeave = (): void => {
     stop('hover');
-    if (using && !timers.back) timers.back = window.setTimeout(leaveScreen, LEAN_BACK_DELAY);
+    if (isUsing && !timers.back) timers.back = window.setTimeout(leaveScreen, LEAN_BACK_DELAY);
   };
   // While the screen is in use, the wheel over one of its windows stays in it: a list scrolled to its end, or no list at
   // all, no longer hands the wheel to the journey, which moved the whole site (Grégoire's report of 4 December 2026).
   // Over the wallpaper or the taskbar, the wheel still scrolls the site: the mouse resting there on its way takes the
   // screen too. The lists scroll first (`src/scene/office/screen.ts`, on the same element).
   const onScreenWheel = (event: WheelEvent): void => {
-    if (!using || event.ctrlKey) return;
+    if (!isUsing || event.ctrlKey) return;
     if (!(event.target instanceof Element) || !event.target.closest('[data-win], [data-firefox], [data-mail]')) return;
     event.preventDefault();
     event.stopPropagation();
   };
-  let screenOn = false;
+  let isScreenOn = false;
   const contactSection = section.closest<HTMLElement>('.contact');
-  if (desktop && !mob && !options.still) {
+  if (desktop && !isMobile && !options.still) {
     // The whole screen answers the mouse, its wallpaper too, so that resting anywhere on it counts.
     desktop.element.dataset.screenHover = '';
     desktop.element.addEventListener('pointerdown', onUse);
@@ -590,7 +620,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     tiltSeen.read = true;
     if (!landscape.matches) [head.x.to, head.y.to] = readTilt(event.gamma, event.beta);
   };
-  const tiltOn = mob && !options.still && !reduce;
+  const isTiltOn = isMobile && !options.still && !shouldReduceMotion;
   const tapTarget = contactSection ?? section;
   const onTap = (event: MouseEvent): void => {
     // A link or a button does its own job: the next tap on the scene asks.
@@ -598,7 +628,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     tapTarget.removeEventListener('click', onTap);
     askTilt();
   };
-  if (tiltOn) {
+  if (isTiltOn) {
     window.addEventListener('deviceorientation', onTilt);
     tapTarget.addEventListener('click', onTap);
   }
@@ -617,8 +647,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     live.resize(width, height, fit);
     // The head goes toward the screen at least as far as the mouse alone took it.
     toScreen = Math.max(1, leanNeeded());
-    if (using) head.x.to = toScreen;
-    else if (headOn) head.x.to = follow(mouseX, toScreen);
+    if (isUsing) head.x.to = toScreen;
+    else if (isHeadOn) head.x.to = follow(mouseX, toScreen);
     const ratio = Math.min(2, window.devicePixelRatio || 1) * fit.k;
     jumpCanvas.width = Math.round(jumpW * ratio);
     jumpCanvas.height = Math.round(jumpH * ratio);
@@ -626,17 +656,17 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     sized += 1;
   };
 
-  let state = arrivalState(1, frame, calm, mob);
+  let state = arrivalState(1, frame, isCalm, isMobile);
   let drawnJump = '';
   let drawnScene = '';
   // The sun of the time-lapse: where it is, in degrees above its place, and where it goes.
   let sunLift = 0;
   let sunMove: { from: number; to: number; start: number; ms: number; ease: (t: number) => number } | null = null;
   let sized = 0;
-  let welcomed = false;
+  let isWelcomed = false;
   let lastArrival = 1;
   // A picture that arrives once the scene is at rest needs one more draw.
-  let repaint = false;
+  let shouldRepaint = false;
   const sourcesOf = (pictures: ReadonlyMap<string, WallPicture>): Map<string, PictureSource> =>
     new Map([...pictures].map(([id, picture]) => [id, { src: picture.src, focus: picture.focus }]));
   let picks = firstDraw(options.pools);
@@ -644,7 +674,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   cartels.set(picks);
   live.setPictures(sourcesOf(picks), () => {
     sized += 1;
-    repaint = true;
+    shouldRepaint = true;
   });
   const setStyle = (node: HTMLElement, property: string, value: string): void => {
     if (node.style.getPropertyValue(property) !== value) node.style.setProperty(property, value);
@@ -660,17 +690,17 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       return state;
     },
     update(arrival, now, delta) {
-      state = arrivalState(arrival, frame, calm, mob);
+      state = arrivalState(arrival, frame, isCalm, isMobile);
       play(arrival > 0.01);
       // The head, on its spring; with "reduce motion", at once.
       for (const axis of [head.x, head.y]) {
-        if (reduce) Object.assign(axis, { at: axis.to, speed: 0 });
+        if (shouldReduceMotion) Object.assign(axis, { at: axis.to, speed: 0 });
         else step(axis, Math.min(64, delta) / 1000);
       }
       if (latest === view) {
         lastHead.x = { ...head.x };
         lastHead.y = { ...head.y };
-        lastLean.using = using;
+        lastLean.using = isUsing;
       }
       const eye: Head = { x: head.x.at, y: head.y.at };
       // The contact's text slides with the desk, wherever the head goes and at its speed, so that it stays beside the
@@ -704,16 +734,16 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       setStyle(live.element, 'opacity', state.cityOp.toFixed(3));
       setStyle(button, 'pointer-events', arrival > 0.95 ? 'auto' : 'none');
       // The screen, the Recycle Bin and the cartels answer once the camera is at rest.
-      const atRest = arrival > 0.95 && !options.still;
+      const isAtRest = arrival > 0.95 && !options.still;
       // The camera leaves the desk: the screen is no longer in use, and the head follows the mouse again.
-      screenOn = atRest;
-      if (!atRest) {
+      isScreenOn = isAtRest;
+      if (!isAtRest) {
         stop('hover');
         stop('back');
-        if (using) leaveScreen();
+        if (isUsing) leaveScreen();
       }
-      desktop?.setLive(atRest);
-      cartels.setLive(atRest);
+      desktop?.setLive(isAtRest);
+      cartels.setLive(isAtRest);
       if (arrival <= 0.95) label.classList.remove('on');
       // The jump.
       const key = state.jump.on ? arrival.toFixed(4) : 'off';
@@ -745,7 +775,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       const sceneKey = `${arrival.toFixed(5)} ${eye.x.toFixed(4)} ${eye.y.toFixed(4)} ${String(sized)} ${sunLift.toFixed(4)}`;
       if (sceneKey !== drawnScene) {
         drawnScene = sceneKey;
-        repaint = false;
+        shouldRepaint = false;
         const drawn = live.draw(state, eye);
         cartels.move(eye);
         setStyle(screen, 'visibility', drawn.screenShown ? 'visible' : 'hidden');
@@ -766,8 +796,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         }
       }
       // Once per visit, when the camera comes to rest at the desk, a shooting star crosses the sky.
-      if (!welcomed && !options.still && !reduce && lastArrival < 0.985 && arrival >= 0.985) {
-        welcomed = true;
+      if (!isWelcomed && !options.still && !shouldReduceMotion && lastArrival < 0.985 && arrival >= 0.985) {
+        isWelcomed = true;
         const w = frame.welcome;
         const turn = `rotate(${((Math.atan2(-w.dy, -w.dx) * 180) / Math.PI).toFixed(1)}deg)`;
         welcome.animate(
@@ -783,7 +813,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       lastArrival = arrival;
     },
     resize,
-    busy: () => repaint || sunMove !== null || [head.x, head.y].some((axis) => axis.at !== axis.to || axis.speed !== 0),
+    busy: () =>
+      shouldRepaint || sunMove !== null || [head.x, head.y].some((axis) => axis.at !== axis.to || axis.speed !== 0),
     setHead(x, y) {
       head.x = { at: x, speed: 0, to: x };
       head.y = { at: y, speed: 0, to: y };

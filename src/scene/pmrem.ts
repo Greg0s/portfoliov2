@@ -25,7 +25,7 @@ export class LightPMREMGenerator extends PMREMGenerator {
   _applyPMREM(target: WebGLRenderTarget): void {
     const self = this as unknown as Internals;
     const renderer = self._renderer;
-    const autoClear = renderer.autoClear;
+    const wasAutoClear = renderer.autoClear;
     renderer.autoClear = false;
     const sigmas = self._sizeLods.map((size, i) => {
       if (i === 0) return 0;
@@ -36,6 +36,6 @@ export class LightPMREMGenerator extends PMREMGenerator {
       const sigma = Math.sqrt((sigmas[i] ?? 0) ** 2 - (sigmas[i - 1] ?? 0) ** 2);
       self._blur(target, i - 1, i, sigma);
     }
-    renderer.autoClear = autoClear;
+    renderer.autoClear = wasAutoClear;
   }
 }

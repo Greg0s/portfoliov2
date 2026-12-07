@@ -9,10 +9,10 @@ import { smoothstep as sm } from './steps';
 import type { FrameSpec } from './frame';
 
 /** How far the camera starts in front of the seat, in metres: out by the window, beyond the wall. */
-export const ARRIVAL_DEPTH = 1.75;
+const ARRIVAL_DEPTH = 1.75;
 
 /** The jump's speed through it: it gathers, holds, then drops before the sky appears. */
-export function jumpSpeed(x: number): number {
+function jumpSpeed(x: number): number {
   return Math.pow(sm(0.03, 0.11, x), 1.8) * (1 - Math.pow(sm(0.22, 0.29, x), 0.6));
 }
 
@@ -55,10 +55,10 @@ export function arrivalState(
   const ep = calm ? e : Math.max(0, (e - 0.32) / 0.68);
   const down = 1 - sm(0.05, 0.6, ep);
   const p = calm ? 1 : sm(0.32, 1, ep);
-  const jumping = !calm && e < 0.32;
-  const v = jumping ? jumpSpeed(e) : 0;
+  const isJumping = !calm && e < 0.32;
+  const v = isJumping ? jumpSpeed(e) : 0;
   let travel = 0;
-  if (jumping) for (let i = 0; i < 24; i += 1) travel += (jumpSpeed(((i + 0.5) / 24) * e) * e) / 24;
+  if (isJumping) for (let i = 0; i < 24; i += 1) travel += (jumpSpeed(((i + 0.5) / 24) * e) * e) / 24;
   const shake = (mobile ? 1.2 : 1.8) * v;
   return {
     ep,
@@ -73,11 +73,11 @@ export function arrivalState(
     textK: sm(0.82, 1, ep),
     fadeOp: calm ? sm(0.2, 0.8, e) : 1,
     jump: {
-      on: jumping,
+      on: isJumping,
       v,
       travel,
       opacity: sm(0, 0.03, e) * (1 - sm(0.27, 0.31, e)),
-      burst: jumping ? sm(0.095, 0.12, e) * (1 - sm(0.12, 0.17, e)) : 0,
+      burst: isJumping ? sm(0.095, 0.12, e) * (1 - sm(0.12, 0.17, e)) : 0,
       shake: [Math.sin(e * 260) * shake, Math.cos(e * 205) * shake * 0.7],
     },
   };

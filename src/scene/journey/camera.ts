@@ -6,7 +6,7 @@
  * One projection serves the CSS and WebGL: `projectCss` is what the browser does with the cards' transforms, and
  * `camera3d.ts` is the same camera for WebGL, so that the stars and the cards share one space.
  */
-import type { CardPlace, Star, View, World } from './layout';
+import type { CardPlace, View, World } from './layout';
 
 export function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -89,13 +89,6 @@ export function planetLook(cameraDepth: number, sky: number, arrival: number): P
 /** Scale of the far stars: they barely move. */
 export function farStarsScale(cameraDepth: number): number {
   return Math.pow(1 + cameraDepth, -0.14);
-}
-
-/** Opacity of a near star, before the moment's dimming. */
-export function nearStarOpacity(star: Star, cameraDepth: number): number {
-  const relative = star.z - cameraDepth;
-  if (relative >= NEAREST || relative <= -2.8) return 0;
-  return star.alpha * (1 - smoothstep(0.45, NEAREST, relative)) * (1 - smoothstep(1.4, 2.8, -relative));
 }
 
 export interface WorldLook {

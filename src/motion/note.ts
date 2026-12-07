@@ -19,8 +19,8 @@ export function initNote(): void {
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>(SELECTOR);
     closeAll(button ?? undefined);
     if (!button) return;
-    const open = button.getAttribute('aria-expanded') !== 'true';
-    button.setAttribute('aria-expanded', String(open));
+    const shouldOpen = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(shouldOpen));
   });
   // Escape hides the note, even one shown by hover or focus, without moving the focus (WCAG 1.4.13); it shows again
   // once the pointer or the focus leaves and comes back.

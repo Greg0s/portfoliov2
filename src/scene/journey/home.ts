@@ -21,7 +21,7 @@ function stop(keep = false): void {
 
 function start(root: HTMLElement): void {
   applyJourneyMode();
-  const still = isStill(location.search);
+  const isStillAsked = isStill(location.search);
   if (!journeyOn()) {
     // The list, without the journey: the scenes kept from a former visit of the home are let go.
     void import('../keep').then(({ dropKept }) => {
@@ -35,7 +35,7 @@ function start(root: HTMLElement): void {
     if (started !== generation || !root.isConnected) return;
     stops.push(
       startJourney(root, {
-        still,
+        still: isStillAsked,
         webgl: webglAllowed(location.search),
         onLite: (fragment) => {
           // After this frame: the journey stops, and the page starts again as the list, on the project shown.

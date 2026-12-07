@@ -3,7 +3,7 @@
  * studies, and the home from step 5, read the projects only through here.
  */
 import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
-import type { Locale } from '../i18n';
+import type { Locale } from '../i18n/routes';
 
 export interface Project {
   slug: string;

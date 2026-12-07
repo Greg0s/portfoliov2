@@ -15,10 +15,10 @@ function random(): number {
 }
 
 const stars = Array.from({ length: 50 }, (_, index) => {
-  const big = random() < 0.1;
+  const isBig = random() < 0.1;
   const x = random() * 100;
   const y = Math.round(700 + random() * 3600);
-  const size = big ? 2 + random() * 1.2 : 1 + random() * 1;
+  const size = isBig ? 2 + random() * 1.2 : 1 + random() * 1;
   const alpha = 0.3 + random() * 0.55;
   return { group: index % GROUPS, x, y, size, alpha };
 });

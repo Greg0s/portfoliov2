@@ -8,10 +8,10 @@ const CHECK_MS = 1800;
 const BUBBLE_MS = 900;
 const phone = (): boolean => window.matchMedia('(width < 768px)').matches;
 
-let ready = false;
+let isReady = false;
 
 /** Shows the copy buttons of the current page. */
-export function showCopyButtons(): void {
+function showCopyButtons(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-email] .copy')) button.hidden = false;
   for (const bubble of document.querySelectorAll<HTMLElement>('[data-email] [data-bubble]')) bubble.hidden = false;
 }
@@ -34,8 +34,8 @@ async function copy(box: HTMLElement): Promise<void> {
 
 export function initEmailActions(): void {
   showCopyButtons();
-  if (ready) return;
-  ready = true;
+  if (isReady) return;
+  isReady = true;
   document.addEventListener('astro:after-swap', showCopyButtons);
   const timers = new WeakMap<HTMLElement, number>();
   document.addEventListener('click', (event) => {
@@ -47,8 +47,8 @@ export function initEmailActions(): void {
     const address = target.closest('[data-email] > a');
     if (address && phone() && box.querySelector('[data-bubble]')) {
       event.preventDefault();
-      const open = box.toggleAttribute('data-bubble-open');
-      address.setAttribute('aria-expanded', String(open));
+      const isOpen = box.toggleAttribute('data-bubble-open');
+      address.setAttribute('aria-expanded', String(isOpen));
       return;
     }
     const bubbleCopy = target.closest<HTMLButtonElement>('[data-bubble-copy]');

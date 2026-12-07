@@ -3,8 +3,8 @@ import { ClientRouter } from 'astro:transitions';
 import Header from '../components/Header.astro';
 import Menu from '../components/Menu.astro';
 import { config } from '../config';
-import { alternate, defaultLocale, locales, t, type Locale } from '../i18n';
-import { stripBase } from '../i18n';
+import { stripBase, t } from '../i18n/translate';
+import { alternate, defaultLocale, locales, type Locale } from '../i18n/routes';
 import { ogLocales, SHARE_SIZE } from '../lib/share';
 import { withBase } from '../lib/url';
 import { applyMoment } from '../scene/time';
@@ -24,9 +24,9 @@ interface Props {
   structuredData?: Record<string, unknown>;
 }
 
-const { locale, title, description, indexable = true, share, structuredData } = Astro.props;
+const { locale, title, description, indexable: isIndexable = true, share, structuredData } = Astro.props;
 const label = t(locale);
-const path = indexable ? stripBase(Astro.url.pathname) : '/';
+const path = isIndexable ? stripBase(Astro.url.pathname) : '/';
 const absolute = (sitePath: string): string => new URL(withBase(sitePath), Astro.site).href;
 const alternates = locales.map((lang) => ({ lang, href: absolute(lang === locale ? path : alternate(path, lang)) }));
 const xDefault = alternates.find(({ lang }) => lang === defaultLocale)?.href;
@@ -49,7 +49,7 @@ const switchesScript = `(() => { const asked = new URLSearchParams(location.sear
     <meta name="description" content={description} />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0c0c0d" />
-    {indexable ? (
+    {isIndexable ? (
       <>
         <link rel="canonical" href={absolute(path)} />
         {alternates.map(({ lang, href }) => (

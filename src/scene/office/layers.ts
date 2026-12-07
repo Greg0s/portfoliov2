@@ -67,7 +67,7 @@ async function picture(src: string, parent: HTMLElement): Promise<HTMLImageEleme
 
 export async function createLayersOffice(options: LayersOptions): Promise<OfficeScene> {
   const { frame, framing, moment, base } = options;
-  const [response, avif] = await Promise.all([fetch(`${base}/placement.json`), avifShown()]);
+  const [response, isAvifShown] = await Promise.all([fetch(`${base}/placement.json`), avifShown()]);
   if (!response.ok) throw new Error(`office layers: placement ${String(response.status)}`);
   const all = (await response.json()) as Record<string, LayerMeta>;
   const meta = all[`${moment}-${framing}`];
@@ -107,7 +107,7 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
     sunDisc = el('div', 'office-round office-sun-disc', city);
     Object.assign(sunDisc.style, { left: px(x - r), top: px(y - r), width: px(r * 2), height: px(r * 2) });
   }
-  const src = (name: string): string => `${base}/${moment}-${framing}-${name}.${avif ? 'avif' : 'webp'}`;
+  const src = (name: string): string => `${base}/${moment}-${framing}-${name}.${isAvifShown ? 'avif' : 'webp'}`;
   const images = await Promise.all([
     picture(src('city'), city),
     picture(src('room'), room),
@@ -194,26 +194,26 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
     });
   };
   /** Whether a layer was drawn again in this frame: one at a time, so that their tiles never all go at once. */
-  let repinned = false;
+  let isRepinned = false;
   const follow = (layer: Pinned, scale: number, shown: boolean): void => {
     if (!shown) {
       layer.at = 0;
       return;
     }
-    if (repinned) return;
+    if (isRepinned) return;
     // Shown again: drawn at its scale now, the one it had when hidden being long gone.
     if (layer.at === 0) {
       repin(layer, scale);
-      repinned = true;
+      isRepinned = true;
       return;
     }
     const ratio = scale / layer.at;
     // At rest, a layer drawn smaller than shown would stay soft: it is drawn at its size. One drawn a little larger
     // stays as it is, so that the three layers are not all drawn again in the frame where the camera stops.
-    const resting = Math.abs(scale - 1) < 1e-4;
-    if (ratio > REPIN || ratio < 1 / REPIN || (resting && layer.at < scale - 1e-4)) {
+    const isResting = Math.abs(scale - 1) < 1e-4;
+    if (ratio > REPIN || ratio < 1 / REPIN || (isResting && layer.at < scale - 1e-4)) {
       repin(layer, scale);
-      repinned = true;
+      isRepinned = true;
     }
   };
 
@@ -237,7 +237,7 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
       desk.style.opacity = opacity.desk.toFixed(3);
       desk.style.visibility = opacity.desk > 0.002 ? 'visible' : 'hidden';
       const [cityPin, roomPin, deskPin] = pinned as [Pinned, Pinned, Pinned];
-      repinned = false;
+      isRepinned = false;
       follow(deskPin, sDesk, opacity.desk > 0.002);
       follow(roomPin, sRoom, opacity.room > 0.002);
       follow(cityPin, s, true);

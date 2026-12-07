@@ -26,12 +26,12 @@ interface Slide {
   dots: number;
 }
 
-let ready = false;
+let isReady = false;
 /** A swipe's offset and dots, for the navigation it starts. */
 let handed: { offset: number; dots: number } | null = null;
 /** The slide of the navigation under way, from its preparation to its swap. */
 let slide: Slide | null = null;
-let sliding = false;
+let isSlideUnderway = false;
 
 /** The swipe's offset and how far it carried the dots' light, for the navigation it is about to start. */
 export function handOver(offset: number, dots = 0): void {
@@ -40,7 +40,7 @@ export function handOver(offset: number, dots = 0): void {
 
 /** Whether a slide is playing: a swipe waits for it. */
 export function isSliding(): boolean {
-  return sliding;
+  return isSlideUnderway;
 }
 
 /** The case studies' pages in the ring's order, as the case study page lists them; empty on any other page. */
@@ -81,8 +81,8 @@ function clear(): void {
 }
 
 export function initSlide(): void {
-  if (ready) return;
-  ready = true;
+  if (isReady) return;
+  isReady = true;
 
   document.addEventListener('astro:before-preparation', (event) => {
     const { offset, dots } = handed ?? { offset: 0, dots: 0 };
@@ -97,9 +97,9 @@ export function initSlide(): void {
 
   document.addEventListener('astro:before-swap', (event) => {
     if (!slide) return;
-    sliding = true;
+    isSlideUnderway = true;
     const done = (): void => {
-      sliding = false;
+      isSlideUnderway = false;
       clear();
     };
     event.viewTransition.finished.then(done, done);

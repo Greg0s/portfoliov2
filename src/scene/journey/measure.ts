@@ -218,27 +218,27 @@ async function copyText(text: string, box: HTMLElement): Promise<boolean> {
   Object.assign(field.style, { position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0' });
   document.body.append(field);
   field.select();
-  let done: boolean;
+  let isCopied: boolean;
   try {
     // Deprecated, but the one way left where the clipboard refuses.
     // eslint-disable-next-line @typescript-eslint/no-deprecated
-    done = document.execCommand('copy');
+    isCopied = document.execCommand('copy');
   } catch {
-    done = false;
+    isCopied = false;
   }
   field.remove();
-  if (!done) {
+  if (!isCopied) {
     const range = document.createRange();
     range.selectNodeContents(box.lastChild ?? box);
     getSelection()?.removeAllRanges();
     getSelection()?.addRange(range);
   }
-  return done;
+  return isCopied;
 }
 
 /** Plays the journey and records it; returns a function that stops the run. */
 export function startMeasure(root: HTMLElement): () => void {
-  let stopped = false;
+  let isStopped = false;
   let phase: Phase | null = null;
   const phases = new Map<Phase, number[]>();
   let last = 0;
@@ -248,7 +248,7 @@ export function startMeasure(root: HTMLElement): () => void {
   const hitches: { phase: Phase; start: number; ms: number }[] = [];
   const longFrames: LongFrame[] = [];
   const out = panel();
-  const hurried = new URLSearchParams(location.search).get('mesure') === 'rapide';
+  const isHurried = new URLSearchParams(location.search).get('mesure') === 'rapide';
 
   let observer: PerformanceObserver | null = null;
   if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) {
@@ -295,7 +295,7 @@ export function startMeasure(root: HTMLElement): () => void {
   const anchorIs = (index: number): boolean => root.dataset.anchor === String(index);
   const until = async (test: () => boolean, timeout = 20_000): Promise<void> => {
     const start = performance.now();
-    while (!test() && !stopped && performance.now() - start < timeout) await wait(50);
+    while (!test() && !isStopped && performance.now() - start < timeout) await wait(50);
   };
   const enter = (name: Phase): void => {
     phase = name;
@@ -316,18 +316,18 @@ export function startMeasure(root: HTMLElement): () => void {
     journey.glideTo(0);
     await until(() => anchorIs(0));
     // Let the page load what it loads late (Three.js, the stars) before the first phase; a hurried visitor glances.
-    await wait(hurried ? 1000 : 2500);
+    await wait(isHurried ? 1000 : 2500);
     frame = requestAnimationFrame(tick);
     // The opening to the ring, the ring turned card by card with a rest on the way, then the ring to the contact.
     enter('ouverture');
     journey.glideTo(1);
     await until(() => anchorIs(1));
     const projects = root.querySelectorAll('[data-project]').length;
-    for (let card = 1; card < projects && !stopped; card += 1) {
+    for (let card = 1; card < projects && !isStopped; card += 1) {
       enter('projets');
       journey.turn(1);
       await until(() => journey.turned());
-      if (hurried) await wait(150);
+      if (isHurried) await wait(150);
       else if (card === 3) {
         // A rest on a project: the cards float, the stars twinkle.
         enter('repos');
@@ -340,7 +340,7 @@ export function startMeasure(root: HTMLElement): () => void {
     phase = null;
     cancelAnimationFrame(frame);
     observer?.disconnect();
-    if (stopped) return;
+    if (isStopped) return;
     const result = {
       date: new Date().toISOString(),
       page: location.href,
@@ -383,7 +383,7 @@ export function startMeasure(root: HTMLElement): () => void {
   void run();
 
   return () => {
-    stopped = true;
+    isStopped = true;
     cancelAnimationFrame(frame);
     out.remove();
   };

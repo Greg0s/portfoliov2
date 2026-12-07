@@ -7,7 +7,7 @@
  */
 
 /** A live scene (the planet, the office) gives way when its median frame stays under this rate, in frames per second. */
-export const SCENE_MIN_FPS = 28;
+const SCENE_MIN_FPS = 28;
 /** The journey gives way to the list when its median frame stays under this rate, in frames per second. */
 export const JOURNEY_MIN_FPS = 20;
 /** How much frame time a window measures, in ms. */
@@ -72,7 +72,7 @@ export function frameSampler(minFps = SCENE_MIN_FPS, window = WINDOW_TIME, windo
 }
 
 /** Whether a WebGL context draws in software (no GPU, or a blocked one): far too slow for a live scene. */
-export function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   return /swiftshader|llvmpipe|softpipe|software/i.test(name);
@@ -101,14 +101,14 @@ export function markSlow(scene: string): void {
 }
 
 /** What `drawsInSoftware()` found, kept for the page's life: the device does not change. */
-let software: boolean | null = null;
+let isSoftware: boolean | null = null;
 
 /**
  * Notes what draws a WebGL 2 context the page already made (the journey's stars): `drawsInSoftware()` then answers
  * from it, without making a context of its own, which takes long (seconds on a page drawn in software).
  */
 export function noteContext(gl: WebGL2RenderingContext): void {
-  software ??= isSoftwareRenderer(gl);
+  isSoftware ??= isSoftwareRenderer(gl);
 }
 
 /**
@@ -142,10 +142,10 @@ export function contextAhead(): HTMLCanvasElement | null {
 
 /** Whether this device draws WebGL 2 in software, or not at all: a live scene would hold the page. */
 export function drawsInSoftware(): boolean {
-  if (software !== null) return software;
+  if (isSoftware !== null) return isSoftware;
   const probe = document.createElement('canvas').getContext('webgl2');
-  if (!probe) return (software = true);
-  software = isSoftwareRenderer(probe);
+  if (!probe) return (isSoftware = true);
+  isSoftware = isSoftwareRenderer(probe);
   probe.getExtension('WEBGL_lose_context')?.loseContext();
-  return software;
+  return isSoftware;
 }

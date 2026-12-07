@@ -105,8 +105,8 @@ export function bakeContactShadows(renderer: WebGLRenderer, desk: Object3D): Web
   horizontal.depthTest = vertical.depthTest = false;
 
   const previousTarget = renderer.getRenderTarget();
-  const previousShadows = renderer.shadowMap.enabled;
-  const previousAutoClear = renderer.autoClear;
+  const hadShadows = renderer.shadowMap.enabled;
+  const hadAutoClear = renderer.autoClear;
   const previousToneMapping = renderer.toneMapping;
   renderer.shadowMap.enabled = false;
   renderer.autoClear = true;
@@ -131,8 +131,8 @@ export function bakeContactShadows(renderer: WebGLRenderer, desk: Object3D): Web
   blur(options.blur * 0.4);
 
   renderer.setRenderTarget(previousTarget);
-  renderer.shadowMap.enabled = previousShadows;
-  renderer.autoClear = previousAutoClear;
+  renderer.shadowMap.enabled = hadShadows;
+  renderer.autoClear = hadAutoClear;
   renderer.toneMapping = previousToneMapping;
   parent?.add(desk);
   hidden.forEach((node) => {

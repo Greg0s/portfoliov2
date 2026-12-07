@@ -35,10 +35,10 @@ let holds = 0;
  */
 export function holdStill(): () => void {
   holds += 1;
-  let released = false;
+  let isReleased = false;
   return () => {
-    if (released) return;
-    released = true;
+    if (isReleased) return;
+    isReleased = true;
     holds -= 1;
   };
 }

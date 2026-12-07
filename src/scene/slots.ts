@@ -36,7 +36,7 @@ export interface MobileSlot {
 
 export const MOBILE_CARD_WIDTH = 78;
 
-export const mobileSlots: readonly MobileSlot[] = [
+const mobileSlots: readonly MobileSlot[] = [
   { x: -6, y: 76, rotateY: 5, rotateZ: -1 },
   { x: 7, y: 92, rotateY: -5, rotateZ: 1.2 },
   { x: -8, y: 66, rotateY: 4, rotateZ: 0.8 },

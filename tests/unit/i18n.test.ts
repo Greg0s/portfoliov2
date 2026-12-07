@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../src/i18n/en';
 import { fr, type Key } from '../../src/i18n/fr';
-import { t } from '../../src/i18n';
+import { t } from '../../src/i18n/translate';
 
 describe('interface strings', () => {
   it('exist in English for every French key, and no more', () => {

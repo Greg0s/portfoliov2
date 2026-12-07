@@ -38,12 +38,12 @@ const PASSES: readonly (readonly [string, string, string, number])[] = [
   ['tout de nouveau', '', '', 0],
 ];
 
-let running = false;
+let isRunning = false;
 
 /** Starts the probe, once per document. */
 export function startRingProbe(): void {
-  if (running) return;
-  running = true;
+  if (isRunning) return;
+  isRunning = true;
   void run();
 }
 

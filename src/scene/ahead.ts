@@ -48,7 +48,7 @@ function frontOf(home: ParentNode): number {
 }
 
 /** The case studies' pages, from the project in front on round the ring. */
-export function pagesFrom(home: ParentNode): string[] {
+function pagesFrom(home: ParentNode): string[] {
   const cards = [...home.querySelectorAll<HTMLAnchorElement>('[data-project] a.card[href]')];
   const front = frontOf(home);
   return [...cards.slice(front), ...cards.slice(0, front)].map((card) => card.href);
@@ -58,7 +58,7 @@ export function pagesFrom(home: ParentNode): string[] {
  * The case studies' pages, from the project in front on round the ring, then the office's files, the wall's and the
  * screen's, for a screen `width` px wide at `moment`; the layers and the wall's pictures in AVIF if `avif`.
  */
-export function planFrom(home: ParentNode, width: number, moment: string, avif = false): Plan {
+function planFrom(home: ParentNode, width: number, moment: string, avif = false): Plan {
   const pages = pagesFrom(home);
 
   const files: string[] = [];
@@ -100,20 +100,15 @@ export function planFrom(home: ParentNode, width: number, moment: string, avif =
   return { pages, files: [...new Set(files.filter(Boolean))] };
 }
 
-/** The files fetched, the pictures kept decoded: what the queue has done, for the tests. */
+/** The files already fetched, so that none is fetched twice, and the pictures kept so that they stay decoded. */
 const done: string[] = [];
 const kept: HTMLImageElement[] = [];
-let started = false;
-
-/** What the queue has fetched so far, in order (for the tests and the measurement run). */
-export function loadedAhead(): readonly string[] {
-  return done;
-}
+let hasStarted = false;
 
 /** Starts the queue from the home's page, once per document. */
 export function loadAhead(home: ParentNode): void {
-  if (started) return;
-  started = true;
+  if (hasStarted) return;
+  hasStarted = true;
   const begin = (): void => {
     setTimeout(() => {
       // Safari has no idle callback: the queue's own calm moments do.
@@ -132,7 +127,7 @@ export function loadAhead(home: ParentNode): void {
 }
 
 async function run(home: ParentNode): Promise<void> {
-  const spare = sparing(connection());
+  const isSparing = sparing(connection());
   const plan = planFrom(home, innerWidth, document.documentElement.dataset.moment ?? 'crepuscule', await avifShown());
   const moves = watchMoves();
   try {
@@ -143,7 +138,7 @@ async function run(home: ParentNode): Promise<void> {
       if (!page) break;
       const html = await text(page);
       done.push(page);
-      if (spare) continue;
+      if (isSparing) continue;
       if (done.length === 1) {
         await atRest(moves, PATIENCE);
         await warmLoops(home, frontOf(home));
@@ -160,7 +155,7 @@ async function run(home: ParentNode): Promise<void> {
         });
       }
     }
-    if (spare) return;
+    if (isSparing) return;
     for (const file of plan.files) {
       await atRest(moves, PATIENCE);
       if (file.endsWith('.json')) await text(file);

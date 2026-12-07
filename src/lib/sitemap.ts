@@ -3,7 +3,7 @@
  * case studies (`/projets/<slug>/` and `/en/projects/<slug>/`): each page gets its alternates from the site's own
  * routes instead, the same ones the pages' `hreflang` links use.
  */
-import { stripBase } from '../i18n';
+import { stripBase } from '../i18n/translate';
 import { alternate, defaultLocale, locales, parsePath } from '../i18n/routes';
 import { joinBase } from './url';
 

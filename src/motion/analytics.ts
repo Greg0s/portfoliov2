@@ -39,7 +39,7 @@ function slugOf(link: HTMLAnchorElement): string {
  * The event a click on this element stands for, if any. `mailto` is the one a click on the address would be: on
  * phones, that click may only open the bubble, which the caller checks once the click has been handled.
  */
-export function eventFor(target: Element, origin: string): (VisitEvent & { mailto?: true }) | null {
+function eventFor(target: Element, origin: string): (VisitEvent & { mailto?: true }) | null {
   const link = target.closest<HTMLAnchorElement>('a[href]');
   if (target.closest('[data-email] .copy, [data-bubble-copy]')) return { name: 'email', data: { action: 'copy' } };
   if (!link) return null;
@@ -86,11 +86,11 @@ function loadUmami(): void {
   document.head.append(script);
 }
 
-let ready = false;
+let isReady = false;
 
 export function initAnalytics(): void {
-  if (ready) return;
-  ready = true;
+  if (isReady) return;
+  isReady = true;
   if (document.readyState === 'complete') loadUmami();
   else window.addEventListener('load', loadUmami, { once: true });
   // Capture, so that a handler that stops the click (the dive, the slide) does not hide it.
