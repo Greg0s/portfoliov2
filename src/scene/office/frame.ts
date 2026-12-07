@@ -20,8 +20,13 @@ export interface FrameSpec {
   /** The shooting star now and then, and the welcome one: start, length, travel. */
   shoot: { x: number; y: number; w: number; dx: number; dy: number };
   welcome: { x: number; y: number; w: number; dx: number; dy: number };
-  /** The moon at dawn and at night: centre and diameter. */
+  /** The moon at night: centre and diameter. */
   moon: [number, number, number];
+  /**
+   * The moon at dawn, further along its way toward where it sets (the time-lapse from night to dawn glides it there):
+   * centre.
+   */
+  moonDawn: [number, number];
   /**
    * How far each depth slides for each unit of the head (x, y): the mouse moves it from −1 to 1 on computers, beyond
    * toward the screen; the phone's tilt from −1 to 1, within the layers' margin.
@@ -46,6 +51,7 @@ export const FRAMES: Record<Framing, FrameSpec> = {
     shoot: { x: 1290, y: 60, w: 150, dx: -300, dy: 155 },
     welcome: { x: 1330, y: 78, w: 230, dx: -350, dy: 128 },
     moon: [1290, 165, 20],
+    moonDawn: [1180, 160],
     par: { far: [2, 1.2], city: [4, 2.4], room: [8, 4.5], desk: [13, 7] },
     flare: 1300,
     jumpStars: 200,
@@ -62,6 +68,7 @@ export const FRAMES: Record<Framing, FrameSpec> = {
     shoot: { x: 378, y: 232, w: 56, dx: -76, dy: 18 },
     welcome: { x: 392, y: 210, w: 84, dx: -136, dy: 30 },
     moon: [352, 246, 14],
+    moonDawn: [318, 244],
     par: { far: [1.5, 1], city: [3, 2], room: [7, 6], desk: [12, 10] },
     flare: 520,
     jumpStars: 120,

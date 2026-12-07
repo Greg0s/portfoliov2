@@ -519,9 +519,9 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
           // Two frames first, so that the incoming office is painted, hidden, before its fade starts.
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           const fade = sweep(incoming, next, TIMELAPSE_MS);
-          created.playIn(TIMELAPSE_MS);
+          created.playIn(TIMELAPSE_MS, former.moment);
           // The former office keeps being drawn under the sweep: the head moves it still, and its sun sets.
-          former.playOut(TIMELAPSE_MS);
+          former.playOut(TIMELAPSE_MS, next);
           setting = former;
           if (clock) raceClocks(host, clock, TIMELAPSE_MS);
           await fade.finished.catch(() => undefined);
