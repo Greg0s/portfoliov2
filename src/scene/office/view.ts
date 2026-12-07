@@ -30,6 +30,9 @@ const LEAN_MARGIN = 72;
 const LEAN_MAX = 22;
 const LEAN_MS = 700;
 const LEAN_BACK_DELAY = 1200;
+/** Where the time-lapse takes the setting sun, in degrees from its place: high in the sky, and set behind the hills. */
+const SUN_HIGH = 5;
+const SUN_LOW = -5;
 
 /** The screen's picture, 1280 × 800 like the 16:10 monitor. */
 const SCREEN_PX = [1280, 800] as const;
@@ -63,6 +66,13 @@ export interface OfficeView {
   /** Takes the HTML away and gives back the scene under it, whole, for a later view (`src/scene/keep.ts`). */
   release(): OfficeScene;
   dispose(): void;
+  /**
+   * The time-lapse into this moment (office spec §6): over `ms`, the sky's body comes to its place, as the moon rises
+   * from the town at night, the sun's glow rises from the horizon at dawn, and the sun comes down to its place at dusk.
+   */
+  playIn(ms: number): void;
+  /** The time-lapse out of this moment: at dusk, the sun sets behind the hills over the first part of `ms`. */
+  playOut(ms: number): void;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -248,11 +258,14 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     });
     return { node, op: s.op, dur: s.dur, delay: s.delay };
   });
+  const bodies: HTMLElement[] = [];
   if (moment !== 'crepuscule') {
     const [x, y, d] = frame.moon;
     const moonHalo = el('div', 'office-round office-moon-halo', life);
+    bodies.push(moonHalo);
     Object.assign(moonHalo.style, { left: px(x - d * 3), top: px(y - d * 3), width: px(d * 6), height: px(d * 6) });
     const moon = el('div', 'office-round office-moon', life);
+    bodies.push(moon);
     Object.assign(moon.style, { left: px(x - d / 2), top: px(y - d / 2), width: px(d), height: px(d) });
     SEAS.forEach(([l, t, w, h, a]) => {
       const sea = el('span', 'office-round', moon);
@@ -543,6 +556,9 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   let state = arrivalState(1, frame, calm, mob);
   let drawnJump = '';
   let drawnScene = '';
+  // The sun of the time-lapse: where it is, in degrees above its place, and where it goes.
+  let sunLift = 0;
+  let sunMove: { from: number; to: number; start: number; ms: number; ease: (t: number) => number } | null = null;
   let sized = 0;
   let welcomed = false;
   let lastArrival = 1;
@@ -644,9 +660,20 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         }
       }
       setStyle(jumpCanvas, 'opacity', state.jump.on ? state.jump.opacity.toFixed(3) : '0');
+      // The sun of the time-lapse.
+      if (sunMove) {
+        if (sunMove.start < 0) sunMove.start = now;
+        const t = Math.min(1, (now - sunMove.start) / sunMove.ms);
+        const lift = sunMove.from + (sunMove.to - sunMove.from) * sunMove.ease(t);
+        if (t >= 1) sunMove = null;
+        if (lift !== sunLift) {
+          sunLift = lift;
+          live.setSun(lift);
+        }
+      }
       // The scene, then the screen on its corners.
       // Nothing moved: the frame drawn last still holds.
-      const sceneKey = `${arrival.toFixed(5)} ${eye.x.toFixed(4)} ${eye.y.toFixed(4)} ${String(sized)}`;
+      const sceneKey = `${arrival.toFixed(5)} ${eye.x.toFixed(4)} ${eye.y.toFixed(4)} ${String(sized)} ${sunLift.toFixed(4)}`;
       if (sceneKey !== drawnScene) {
         drawnScene = sceneKey;
         repaint = false;
@@ -687,7 +714,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       lastArrival = arrival;
     },
     resize,
-    busy: () => repaint || head.x !== head.tx || head.y !== head.ty || lean.value !== lean.to,
+    busy: () => repaint || sunMove !== null || head.x !== head.tx || head.y !== head.ty || lean.value !== lean.to,
     setHead(x, y) {
       head.x = head.tx = x;
       head.y = head.ty = y;
@@ -713,6 +740,49 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     },
     dispose() {
       view.release().dispose();
+    },
+    playIn(ms) {
+      const ease = 'cubic-bezier(0.45, 0, 0.25, 1)';
+      if (moment === 'nuit') {
+        // The moon rises from behind the town, on an arc toward its place.
+        const drop = horizon - frame.moon[1] + 60;
+        for (const node of bodies)
+          node.animate(
+            [
+              { transform: `translate(${px(drop * 0.9)}, ${px(drop)})` },
+              { transform: `translate(${px(drop * 0.3)}, ${px(drop * 0.25)})`, offset: 0.6 },
+              { transform: 'none' },
+            ],
+            { duration: ms, easing: ease },
+          );
+      } else {
+        // The sun's glow: up from the horizon at dawn, down to it at dusk.
+        const shift = (moment === 'aube' ? 1 : -1) * glowR * 0.9;
+        glow.animate(
+          [
+            { transform: `translateY(${px(shift)})`, opacity: 0.2 },
+            { transform: 'none', opacity: 1 },
+          ],
+          { duration: ms, easing: ease },
+        );
+      }
+      if (moment === 'crepuscule') {
+        // The sun comes down from higher in the sky, slowing as it reaches its place.
+        sunMove = { from: SUN_HIGH, to: 0, start: -1, ms, ease: (t) => 1 - (1 - t) ** 3 };
+        sunLift = SUN_HIGH;
+        live.setSun(SUN_HIGH);
+      }
+      for (const star of stars)
+        star.node.animate([{ opacity: 0 }, { opacity: star.op }], {
+          duration: ms,
+          easing: ease,
+          delay: Math.random() * ms * 0.4,
+        });
+    },
+    playOut(ms) {
+      // Gone before the next moment's sweep reaches the horizon.
+      if (moment === 'crepuscule')
+        sunMove = { from: sunLift, to: SUN_LOW, start: -1, ms: ms * 0.55, ease: (t) => t * t };
     },
   };
   // Taken over: the next office made draws afresh.

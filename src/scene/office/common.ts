@@ -20,7 +20,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 // The step helpers and the pure maths, without three.js: the layers' preparation needs them alone.
-export { breathe, endStep, noPause, rng, smoothstep, startStep, type Pause } from './steps';
+export { breathe, endStep, noPause, rng, smoothstep, startStep, SUN_DRIFT, sunHaloShown, type Pause } from './steps';
 
 export const DEG = Math.PI / 180;
 

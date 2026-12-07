@@ -22,7 +22,7 @@ import {
 import { FADE_PLANES, layerFade, type ArrivalState } from './arrival';
 import { loadContactShadows } from './contact';
 import { glowCanvas, screened } from './halo';
-import { breathe, DEG, endStep, isMesh, LAYERS, startStep } from './common';
+import { breathe, DEG, endStep, isMesh, LAYERS, startStep, SUN_DRIFT, sunHaloShown } from './common';
 import { anchorsOf, placement, type Anchors, type Placement, type Quad } from './corners';
 import type { Fit, FrameSpec } from './frame';
 import { FRAMINGS, makeCamera, type Framing } from './framings';
@@ -66,6 +66,11 @@ export interface OfficeScene {
   screenAt(head: Head): Quad;
   /** Draws a frame; returns where the screen and the pictures land now, in frame px, and how visible they are. */
   draw(state: ArrivalState, head: Head): Drawn;
+  /**
+   * Moves the setting sun along its path, `lift` degrees above its place (below it when negative), for the time-lapse
+   * between two moments (office spec §6); nothing at the moments without it.
+   */
+  setSun(lift: number): void;
   resize(width: number, height: number, fit: Fit): void;
   /** Puts the pictures on their frames; `loaded` is called as each one is ready to show. */
   setPictures(pictures: ReadonlyMap<string, PictureSource>, loaded: () => void): void;
@@ -331,6 +336,8 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
     camera.updateMatrixWorld();
   };
   const probe = rest.clone();
+  // The sun where the time-lapse has it, in the frame at rest.
+  let sunNow = restPlacement.sun;
 
   return {
     element: canvas,
@@ -364,13 +371,36 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
       const screenShown = anchors.screen.every(
         (corner) => corner.clone().applyMatrix4(roomFull.matrixWorldInverse).z < -roomFull.near,
       );
-      const restSun = restPlacement.sun;
+      const restSun = sunNow;
       const sun: Drawn['sun'] = restSun && [
         ox + s * (restSun[0] - ox) - head.x * frame.par.city[0],
         oy + s * (restSun[1] - oy) + state.tiltY - head.y * frame.par.city[1],
         restSun[2] * s,
       ];
       return { placement: placement(anchors, roomFull, frame.w, frame.h), screenShown, opacity, sun };
+    },
+    setSun(lift) {
+      const mesh = office.city.sun;
+      if (!mesh || !anchors.sun) return;
+      const sky = mesh.userData.sky as { azimuth: number; elevation: number; distance: number; eye: number };
+      const el = sky.elevation + lift * DEG;
+      const az = sky.azimuth - lift * SUN_DRIFT * DEG;
+      const d = sky.distance;
+      mesh.position.set(Math.sin(az) * Math.cos(el) * d, sky.eye + Math.sin(el) * d, -Math.cos(az) * Math.cos(el) * d);
+      mesh.lookAt(0, sky.eye, 0);
+      mesh.updateMatrixWorld(true);
+      const radius = Number(mesh.userData.radius);
+      anchors.sun = {
+        centre: mesh.getWorldPosition(new Vector3()),
+        rim: new Vector3(0, radius, 0).applyMatrix4(mesh.matrixWorld),
+      };
+      const shown = sunHaloShown(lift);
+      sunHalo.position.copy(anchors.sun.centre);
+      sunHalo.scale.setScalar(anchors.sun.rim.distanceTo(anchors.sun.centre) * 14 * shown);
+      sunHalo.visible = shown > 0;
+      sunHalo.lookAt(rest.position);
+      const at = placement(anchors, rest, frame.w, frame.h).sun;
+      sunNow = at && [at[0], at[1], at[2] * shown];
     },
     resize(nextWidth, nextHeight, nextFit) {
       width = nextWidth;

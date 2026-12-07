@@ -61,3 +61,15 @@ export function smoothstep(a: number, b: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
+
+/**
+ * How far the setting sun drifts along the horizon, toward the right, for each degree it goes down (office spec §6):
+ * at the town's latitude, it sets slanting toward the north.
+ */
+export const SUN_DRIFT = 0.45;
+
+/**
+ * How much of the setting sun's halo shows, `lift` degrees from its place: drawn over the town, the halo is not hidden
+ * by the hills as the sun is, so it fades as the sun goes behind them, gone 3 degrees down.
+ */
+export const sunHaloShown = (lift: number): number => Math.min(1, Math.max(0, 1 + lift / 3));
