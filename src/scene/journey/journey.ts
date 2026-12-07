@@ -51,33 +51,26 @@ import { onTick } from '../../motion/ticker';
 import type { StarField } from '../stars/stars';
 import type { Renderer } from '../renderer';
 import type { Mat4 } from './camera3d';
-import type { OfficeView } from '../office/view';
-import { carryOver, CLOCK, keepMoment, MOMENT_EVENT, type MomentAsked } from '../office/moment-choice';
-import type { OfficeScene } from '../office/live';
-import { asMoment, type Moment } from '../time';
-import { withBase } from '../../lib/url';
-import { contextAhead, frameSampler, isSlow, JOURNEY_MIN_FPS, markSlow, type FrameSampler } from '../quality';
-import { lowerResolution } from '../resolution';
+import { contextAhead, frameSampler, JOURNEY_MIN_FPS, markSlow, type FrameSampler } from '../quality';
 import { blurFilter } from './blur';
 import { coverTop } from '../../lib/cover';
 import { createShowcase } from '../showcase/showcase';
 import { holdStill } from '../rest';
 import { cardLoops } from './card-loops';
-import { hasKept, keepOffice, keepRenderer, takeOffice, takeRenderer, type KeptOffice } from '../keep';
+import { hasKept, keepRenderer, takeRenderer } from '../keep';
 import { startComet } from '../showcase/comet';
 import { CARTEL_GAP, type Pose } from '../showcase/ring';
 import { findCards, type CardParts, type WorldParts } from './parts';
 import { fitPhoneRing } from './phone-ring';
 import { styler } from './styler';
 import { createPlanetDriver, PLANET_KEEP } from './planet-driver';
+import { createOfficeDriver } from './office-driver';
 
 /**
  * The light on the scene (journey spec §4): how bright the planet's sky and the stars are. The same at any hour: the
  * two moments looked alike there (Grégoire's choice of 12 November 2026); only the office keeps them.
  */
 const LIGHT = { sky: 0.7, stars: 0.8 } as const;
-/** How long the time-lapse from one moment to another lasts, in ms (office spec §6). */
-const TIMELAPSE_MS = 3600;
 
 /** At rest, the time between two frames, in ms. */
 const AMBIENT_FRAME = 50;
@@ -433,9 +426,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     },
     // Its layers show from the start, unless the live office is asked for or already on its way.
     onLinkedSlowly: () => {
-      if (officeMode === 'live' || isOfficeLoading) return;
-      isOfficeSlow = true;
-      markSlow('office');
+      officeDriver.markSlowFromPlanet();
     },
   });
 
@@ -1066,7 +1057,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
           trackScreen = height;
           set(track, 'height', `${String(Math.round(range + height + TRACK_SLACK))}px`);
           // The office fills the screen: its canvas and the screen, the pictures and the links over it follow.
-          officeView?.resize();
+          officeDriver.resize();
         }
         if (renderer && height !== scene.view.height) {
           scene = { ...scene, view: { ...scene.view, height } };
@@ -1080,9 +1071,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       layout();
       rebuildStars();
       planetDriver.resize();
-      // The office's framing follows the width: across the phone's limit, it is prepared again.
-      if (isOfficeLoading && officeFraming !== (scene.view.mobile ? 'mobile' : 'desktop')) freeOffice();
-      else officeView?.resize();
+      officeDriver.relayout();
       jumpTo(settleAnchor(Math.round(progress * range), positions, 0));
       reanchorSoon();
     });
@@ -1432,14 +1421,14 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     }
 
     // The end: the office arrives, then the contact. The live office plays its own arrival; its image fades in.
-    drawOffice(now, u, arrival);
+    officeDriver.draw(now, u, arrival);
     if (contact) {
       const events = arrival > 0.95 ? 'auto' : 'none';
       set(contact, 'pointer-events', events);
       // The contact text's lines take the mouse back from their block (Contact.astro): they follow the section.
       set(contact, '--contact-events', events);
-      if (officeView) {
-        const textK = officeView.state.textK;
+      const textK = officeDriver.textK();
+      if (textK !== null) {
         set(contact, 'opacity', arrival > 0 ? '1' : '0');
         if (office) set(office, 'transform', 'none');
         contactText.forEach((element) => {
@@ -1504,476 +1493,30 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   // Not passive either: a tap the journey clicks itself holds the browser's own click back.
   window.addEventListener('touchend', onTouchEnd, { passive: false });
   window.addEventListener('touchcancel', onTouchCancel, { passive: true });
-  // ---------- The live office ----------
+  // ---------- The live office (`office-driver.ts`) ----------
 
-  // It is prepared from the first project on (from the opening on a computer, at once on `#contact`), and drawn while the
-  // contact shows. Its first seconds on screen are measured: lagging, it first draws at a little less resolution on a
-  // dense screen; kept too slow, it gives way to its layers, which also stand in without WebGL, and for the arrival
-  // when it is still not ready. A phone's office is its layers from the start (`layersOnly`).
-  const OFFICE_START = anchors[1] ?? 0.1;
-  /** On a computer, how long after the ambient motions start the office starts getting ready at the opening, in ms. */
-  const OFFICE_EARLY_DELAY = 2500;
-  let ambientAt = 0;
-  // Not ready by the middle of the journey, its layers get ready too.
-  const OFFICE_WARM = SHOWCASE_AT;
-  // `?office=live` keeps the live office whatever the rate, a phone's too; `?office=layers` shows the layers.
-  const officeMode = new URLSearchParams(location.search).get('office');
-  /**
-   * Whether the office is its layers on this screen from the start: a phone's (Grégoire, 24 November 2026). The head
-   * follows only a mouse, so at rest a phone's live office shows the very picture its layers show, and only the
-   * backing through the window differs, for half a second of the arrival. Its preparation held the ring (1.6 s of long
-   * frames over 12 s on a phone slowed 4 times, against 0.13 s for the layers), and it drew half a million triangles a
-   * frame during the arrival. A phone then loads neither its code nor the planet's model for the rose.
-   */
-  const layersOnly = (): boolean => scene.view.mobile && officeMode !== 'live';
-  let officeView: OfficeView | null = null;
-  let isOfficeLoading = false;
-  /** Whether the office getting ready is its layers: decoding their pictures holds no frame. */
-  let isOfficeLoadingLayers = false;
-  let officeSampler: FrameSampler | null = null;
-  let isOfficeSlow = officeMode === 'layers' || !options.webgl || (officeMode !== 'live' && isSlow('office'));
-  let didOfficeFail = false;
-  let lastOfficeDraw = 0;
-  // The office a moment's time-lapse leaves, drawn under the sweep until it is gone.
-  let setting: OfficeView | null = null;
-  let officeFraming = '';
-  /** What the live office's view draws: its scene's framing, moment and kind, for keeping it. */
-  let officeScene: Omit<KeptOffice, 'scene'> = { framing: 'desktop', moment: 'crepuscule', kind: 'live' };
-  /** The layers, ready to play the arrival if it comes before the live office, and what stops the live office then. */
-  let standIn: OfficeView | null = null;
-  let isStandInLoading = false;
-  let officeAbort: AbortController | null = null;
-  /** When the live office started getting ready, in ms. */
-  let officeStartedAt = 0;
-  /**
-   * Whether the office getting ready is the one kept from the page before (`src/scene/keep.ts`): it comes back at once,
-   * so its layers are not prepared meanwhile. Laid in the section, they would show their warm-up draws, the arrival's
-   * steps, in front of the visitor already at the contact (the language switch there).
-   */
-  let isOfficeFromKept = false;
-  /** How long the live office gets to be ready before its layers get ready too, in ms. */
-  const STAND_IN_DELAY = 2500;
-  /** Whether the live planet is still to be put together here: the ring shows it, so it comes before the office. */
-  const planetComing = (): boolean => planetDriver.isComing() && current <= PLANET_KEEP;
-
-  function loadOffice(): void {
-    if (isOfficeLoading || !office) return;
-    const host = office;
-    isOfficeLoading = true;
-    officeStartedAt = performance.now();
-    isOfficeFromKept = hasKept().office !== null;
-    officeFraming = scene.view.mobile ? 'mobile' : 'desktop';
-    const shouldUseLayers = isOfficeSlow || layersOnly();
-    isOfficeLoadingLayers = shouldUseLayers;
-    const moment = asMoment(html.dataset.moment);
-    const abort = new AbortController();
-    officeAbort = abort;
-    // Out of the frame: preparing reads the section's size, which would force a layout in the middle of a frame.
-    // The layers' module imports no three.js: a phone never loads the live scene's code, which a computer fetches at
-    // once. (One import or the other in a single expression would preload what both need, whichever is taken.)
-    if (!shouldUseLayers) void import('../office/warmup');
-    void new Promise((resolve) => setTimeout(resolve))
-      .then(() => import('../office/warmup-layers'))
-      .then(async ({ prepareLayersScene, viewOffice, framingOf }) => {
-        const framing = framingOf(host.clientWidth);
-        // The scene of a former visit of the home, if it fits: only its HTML is laid again.
-        let kind: 'live' | 'layers' = shouldUseLayers ? 'layers' : 'live';
-        const kept = takeOffice(framing, moment, kind);
-        // Let go for not fitting, or lost: the office is made afresh, and its layers may then be needed.
-        isOfficeFromKept = kept !== null;
-        const live = async (): Promise<OfficeScene> => {
-          const { prepareOfficeScene, SlowOffice } = await import('../office/warmup');
-          return prepareOfficeScene(host, {
-            modelUrl: withBase('/models/petit-prince.glb'),
-            moment,
-            still: options.still,
-            forced: officeMode === 'live',
-            signal: abort.signal,
-          }).catch((error: unknown) => {
-            if (error instanceof SlowOffice) {
-              isOfficeSlow = true;
-              markSlow('office');
-              kind = 'layers';
-              return prepareLayersScene(host, host, { moment });
-            }
-            throw error;
-          });
-        };
-        const made: OfficeScene =
-          kept ?? (await (shouldUseLayers ? prepareLayersScene(host, host, { moment }) : live()));
-        /** Whether the home was left meanwhile: the scene is kept for the way back, or let go. */
-        const left = (scene: OfficeScene): boolean => {
-          if (!isStopped && isOfficeLoading && !abort.signal.aborted) return false;
-          if (isStopped && isKeeping) keepOffice({ scene, framing, moment, kind });
-          else scene.dispose();
-          return true;
-        };
-        if (left(made)) return;
-        // Its context lost on the way (see `onOfficeLost`): its layers are prepared instead, at the next frame.
-        const gone = (): boolean => {
-          if (!made.isLost()) return false;
-          isOfficeLoading = false;
-          officeAbort = null;
-          isOfficeSlow = true;
-          shouldRedraw = true;
-          return true;
-        };
-        if (gone()) {
-          made.dispose();
-          return;
-        }
-        const created = await viewOffice(host, host, made, { moment, still: options.still, kept: kept !== null });
-        if (left(made)) {
-          created.release();
-          return;
-        }
-        if (gone()) {
-          created.dispose();
-          return;
-        }
-        made.whenLost(onOfficeLost);
-        officeScene = { framing, moment, kind };
-        // Ready before the arrival: the layers standing by are no longer needed.
-        freeStandIn();
-        officeView = created;
-        // Only the live scene is measured: its layers are what it would give way to.
-        officeSampler = kind === 'layers' || officeMode === 'live' ? null : frameSampler();
-        html.dataset.office = 'live';
-        // Which one draws it, for the measurement run: the live scene or its layers.
-        html.dataset.officeScene = kind;
-        performance.mark('journey:office-ready');
-        shouldRedraw = true;
-      })
-      .catch(() => {
-        // Stopped for its layers, which play the arrival.
-        if (abort.signal.aborted) return;
-        isOfficeLoading = false;
-        // Without the model, the worker or the layers, the still image stays, for the rest of the page.
-        didOfficeFail = true;
-      });
-  }
-
-  /** The layers' framing and moment, when they take the live office's place: what keeping them needs. */
-  let standInScene: Omit<KeptOffice, 'scene'> = officeScene;
-
-  /** Gets the layers ready to play the arrival in place of the live office, if it comes first. */
-  function loadStandIn(): void {
-    if (standIn || isStandInLoading || !office || (isOfficeLoading && isOfficeFromKept)) return;
-    const host = office;
-    isStandInLoading = true;
-    const moment = asMoment(html.dataset.moment);
-    void import('../office/warmup-layers')
-      .then(({ prepareLayers, framingOf }) => {
-        standInScene = { framing: framingOf(host.clientWidth), moment, kind: 'layers' };
-        return prepareLayers(host, host, { moment, still: options.still });
-      })
-      .then((created) => {
-        if (isStopped || !isStandInLoading || officeView) {
-          created.dispose();
-          return;
-        }
-        isStandInLoading = false;
-        standIn = created;
-      })
-      .catch(() => {
-        isStandInLoading = false;
-      });
-  }
-
-  function freeStandIn(): void {
-    isStandInLoading = false;
-    standIn?.dispose();
-    standIn = null;
-  }
-
-  function freeOffice(keep = false): void {
-    isOfficeLoading = false;
-    // Kept, a preparation under way goes on, for the way back.
-    if (!keep) officeAbort?.abort();
-    officeAbort = null;
-    freeStandIn();
-    if (keep && officeView) {
-      const scene = officeView.release();
-      // Kept, it answers to the journey that takes it back (`src/scene/keep.ts` lets go of one lost meanwhile).
-      scene.whenLost(null);
-      keepOffice({ scene, ...officeScene });
-    } else officeView?.dispose();
-    officeView = null;
-    officeSampler = null;
-    if (html.dataset.office === 'live') html.dataset.office = 'near';
-  }
-
-  /**
-   * The live office's WebGL context is lost (the GPU taken back while the tab was away, a driver's reset): its shadows
-   * and environments are gone for good, so its layers take over, for the rest of the page only (nothing says the
-   * device is slow). On screen, they are drawn where the arrival is; away from the contact, they are prepared when the
-   * office is next asked for.
-   */
-  function onOfficeLost(): void {
-    if (isStopped || !officeView || officeScene.kind !== 'live') return;
-    isOfficeSlow = true;
-    officeSampler = null;
-    const arrival = arrivalAt(current);
-    if (arrival > 0) replaceOffice(arrival);
-    else freeOffice();
-    shouldRedraw = true;
-  }
-
-  /** What played the first arrival of the page, and when, for the measurement run: the live office, its layers or its image. */
-  function arrivedWith(scene: string): void {
-    html.dataset.officeArrival = scene;
-    performance.mark('journey:arrival');
-  }
-
-  /**
-   * Prepares the office from the first project on, its layers too if it is not ready by the middle of the journey, and
-   * draws it while the contact shows.
-   */
-  function drawOffice(now: number, u: number, arrival: number): void {
-    if (!officeView) {
-      // An office kept from a former visit of the home has nothing left to link: it comes back at once.
-      if (hasKept().office && !didOfficeFail) loadOffice();
-      // While the planet measures its first seconds on screen, the office's links would count against it.
-      const isPlanetMeasured =
-        planetDriver.isMeasuring() && html.dataset.planet !== undefined && html.dataset.planet !== 'image';
-      // On a computer, it starts at the opening already, a little after the opening's arrival has played (the page's own
-      // load comes first), once the planet is ready:
-      // the visitor going fast through the projects then never meets its preparation.
-      if (ambientAt === 0 && ambient.started()) ambientAt = now;
-      const isEarly =
-        !scene.view.mobile &&
-        ambientAt > 0 &&
-        now - ambientAt > OFFICE_EARLY_DELAY &&
-        !(planetDriver.isPreparing() && options.webgl);
-      const from = isEarly ? 0 : OFFICE_START - 0.01;
-      // On the ring, the planet, which shows there, is put together first: back from a case study, the planet, the
-      // office and its layers all got ready at once, and held the ring's first seconds (Grégoire, 4 November 2026). A
-      // visitor heading for the contact gets the office at once (see the frame loop). A phone's layers wait for
-      // nothing: decoding their pictures holds no frame, and the contact is one swipe from the ring.
-      const isDue = layersOnly()
-        ? u >= from
-        : !planetComing() && (u >= OFFICE_WARM - 0.01 || (u >= from && !isPlanetMeasured));
-      if (!didOfficeFail && isDue) loadOffice();
-      // Its layers get ready too only if the live office is slow to come: a few seconds after it started, or as soon
-      // as the visitor heads for the contact. They then play the arrival rather than a loading pause. (A phone's office
-      // is its layers already.)
-      if (
-        u >= OFFICE_WARM - 0.01 &&
-        !isOfficeSlow &&
-        !layersOnly() &&
-        officeMode !== 'live' &&
-        isOfficeLoading &&
-        (pastRing(target) || now - officeStartedAt > STAND_IN_DELAY)
-      ) {
-        loadStandIn();
-      }
-      if (arrival <= 0) return;
-      if (!html.dataset.officeArrival) arrivedWith(standIn ? 'layers' : 'image');
-      if (!standIn) return;
-      // The arrival comes before the live office: its layers play it, and stay for the rest of the page. Its programs
-      // are now in the browser's cache, so the next visit prepares it much faster.
-      officeAbort?.abort();
-      officeView = standIn;
-      officeScene = standInScene;
-      standIn = null;
-      html.dataset.office = 'live';
-      html.dataset.officeScene = 'layers';
-    } else if (arrival > 0 && !html.dataset.officeArrival) {
-      arrivedWith(html.dataset.officeScene ?? 'live');
-    }
-    const previousDraw = lastOfficeDraw;
-    lastOfficeDraw = now;
-    // While the layers get ready to take over, the live office stays as it is.
-    if (arrival <= 0 || isOfficeReplacing) return;
-    officeView.update(arrival, now, previousDraw ? now - previousDraw : 16);
-    setting?.update(arrival, now, previousDraw ? now - previousDraw : 16);
-    if (officeSampler && previousDraw > 0) {
+  const officeDriver = createOfficeDriver({
+    container: office,
+    webgl: options.webgl,
+    still: options.still,
+    view: () => scene.view,
+    isStopped: () => isStopped,
+    isKeeping: () => isKeeping,
+    current: () => current,
+    target: () => target,
+    arrivalAt,
+    pastRing,
+    isPlanetComing: () => planetDriver.isComing() && current <= PLANET_KEEP,
+    isPlanetMeasuring: () => planetDriver.isMeasuring(),
+    isPlanetPreparing: () => planetDriver.isPreparing(),
+    hasAmbientStarted: () => ambient.started(),
+    requestRedraw: () => {
       shouldRedraw = true;
-      const verdict = officeSampler.add(now - previousDraw);
-      if (verdict === 'fast') officeSampler = null;
-      else if (verdict === 'lagging' && lowerResolution(window.devicePixelRatio || 1, scene.view.mobile)) {
-        // Lagging: first a little less resolution on a dense screen, measured afresh.
-        officeView.resize();
-        officeSampler.reset();
-      } else if (verdict === 'slow') {
-        // Too slow: the layers take over, from the same point of the arrival.
-        isOfficeSlow = true;
-        markSlow('office');
-        officeSampler = null;
-        replaceOffice(arrival);
-      }
-    }
-  }
-
-  /**
-   * Puts the layers in place of the live office, on screen: the live office stays, still, until the layers are drawn
-   * where the arrival is, then goes. Freed first, the office would vanish and come back, and the layers' warming draws
-   * (the arrival's start, its fades and its end) would blink on screen.
-   */
-  let isOfficeReplacing = false;
-  function replaceOffice(arrival: number): void {
-    if (!office || isOfficeReplacing) return;
-    const host = office;
-    isOfficeReplacing = true;
-    const moment = asMoment(html.dataset.moment);
-    void import('../office/warmup-layers')
-      .then(({ prepareLayers, framingOf }) => {
-        standInScene = { framing: framingOf(host.clientWidth), moment, kind: 'layers' };
-        return prepareLayers(host, host, { moment, still: options.still, at: arrival });
-      })
-      .then((created) => {
-        isOfficeReplacing = false;
-        if (isStopped || !isOfficeLoading) {
-          created.dispose();
-          return;
-        }
-        officeView?.dispose();
-        officeView = created;
-        officeScene = standInScene;
-        html.dataset.officeScene = 'layers';
-        shouldRedraw = true;
-      })
-      .catch(() => {
-        isOfficeReplacing = false;
-      });
-  }
-
-  /**
-   * The next moment comes over the scene as a sweep (office spec §6): from the top of the sky toward night, from the
-   * horizon up toward the day.
-   */
-  function sweep(incoming: HTMLElement, next: Moment, ms: number): Animation {
-    const isSweepingDown = next === 'nuit';
-    const mask = `linear-gradient(${isSweepingDown ? 'to bottom' : 'to top'}, #000 38%, transparent 62%)`;
-    for (const prefix of ['', '-webkit-']) {
-      incoming.style.setProperty(`${prefix}mask-image`, mask);
-      incoming.style.setProperty(`${prefix}mask-size`, '100% 300%');
-      incoming.style.setProperty(`${prefix}mask-repeat`, 'no-repeat');
-    }
-    incoming.style.opacity = '1';
-    const [from, to] = isSweepingDown ? ['0 100%', '0 0%'] : ['0 0%', '0 100%'];
-    const animation = incoming.animate(
-      [
-        { maskPosition: from, webkitMaskPosition: from },
-        { maskPosition: to, webkitMaskPosition: to },
-      ] as Keyframe[],
-      { duration: ms, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'forwards' },
-    );
-    void animation.finished.then(() => {
-      for (const prefix of ['', '-webkit-'])
-        ['mask-image', 'mask-size', 'mask-repeat'].forEach((name) => {
-          incoming.style.removeProperty(`${prefix}${name}`);
-        });
-    });
-    return animation;
-  }
-
-  /** The screens' clocks run through the hours to the chosen moment's, as in a time-lapse. */
-  function raceClocks(host: HTMLElement, next: Moment, ms: number): void {
-    const clocks = [...host.querySelectorAll<HTMLElement>('.office-screen [data-clock]')];
-    const [h = 0, m = 0] = (clocks[0]?.textContent ?? '').split(':').map(Number);
-    const start = h * 60 + m;
-    const [th = 0, tm = 0] = CLOCK[next].split(':').map(Number);
-    const span = (th * 60 + tm - start + 1440) % 1440;
-    const t0 = performance.now();
-    const tick = (now: number): void => {
-      const t = Math.min(1, (now - t0) / ms);
-      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-      const at = Math.round(start + span * e) % 1440;
-      const text = `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
-      for (const clock of clocks) clock.textContent = text;
-      if (t < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
-
-  /**
-   * The visitor asks for another moment at the screen's clock (office spec §6). The office at that moment is prepared
-   * behind the one on screen, hidden (`.office-live.outgoing ~ .office-live`), its pictures decoded and drawn where it
-   * rests, leaning as the one on screen leans; then it fades in over it for 1.6 s, on the compositor, and the former
-   * office goes once covered. Nothing on screen is ever unplaced or blank, so nothing blinks. A computer keeps its live
-   * office, made afresh at that moment (a second or so); a computer already on its layers takes those of that moment.
-   * The visitor's choice holds for the visit (`keepMoment`), kept before the new office is made, whose clock shows it;
-   * the hour that turns during the visit (6 am, noon, 8 pm) plays the same change, kept for nothing.
-   */
-  function switchMoment(next: Moment, chosen: boolean): boolean {
-    if (!office || isOfficeReplacing || !officeView || asMoment(html.dataset.moment) === next) return false;
-    const host = office;
-    const outgoing = [...host.querySelectorAll<HTMLElement>(':scope > .office-live')].pop();
-    if (!outgoing) return false;
-    isOfficeReplacing = true;
-    if (chosen) keepMoment(next);
-    outgoing.classList.add('outgoing');
-    const former = officeView;
-    const isLive = officeScene.kind === 'live' && !layersOnly();
-    void import('../office/warmup-layers')
-      .then(async ({ prepareLayersScene, viewOffice, framingOf }) => {
-        const framing = framingOf(host.clientWidth);
-        let kind: 'live' | 'layers' = isLive ? 'live' : 'layers';
-        const made = isLive
-          ? await import('../office/warmup')
-              .then(({ prepareOfficeScene }) =>
-                prepareOfficeScene(host, {
-                  modelUrl: withBase('/models/petit-prince.glb'),
-                  moment: next,
-                  still: options.still,
-                  forced: true,
-                }),
-              )
-              .catch(() => {
-                kind = 'layers';
-                return prepareLayersScene(host, host, { moment: next });
-              })
-          : await prepareLayersScene(host, host, { moment: next });
-        standInScene = { framing, moment: next, kind };
-        if (kind === 'live') made.whenLost(onOfficeLost);
-        carryOver();
-        return viewOffice(host, host, made, { moment: next, still: options.still, at: 1 });
-      })
-      .then(async (created) => {
-        // The home was left meanwhile: the new office goes, the former one with the rest of the page.
-        if (isStopped) {
-          created.dispose();
-          return;
-        }
-        const incoming = outgoing.nextElementSibling;
-        html.dataset.moment = next;
-        officeView = created;
-        officeScene = standInScene;
-        html.dataset.officeScene = standInScene.kind;
-        isOfficeReplacing = false;
-        shouldRedraw = true;
-        draw(performance.now());
-        if (incoming instanceof HTMLElement && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          // Two frames first, so that the incoming office is painted, hidden, before its fade starts.
-          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          const fade = sweep(incoming, next, TIMELAPSE_MS);
-          created.playIn(TIMELAPSE_MS);
-          // The former office keeps being drawn under the sweep: the head moves it still, and its sun sets.
-          former.playOut(TIMELAPSE_MS);
-          setting = former;
-          if (chosen) raceClocks(host, next, TIMELAPSE_MS);
-          await fade.finished.catch(() => undefined);
-          setting = null;
-          former.dispose();
-          fade.cancel();
-          incoming.style.removeProperty('opacity');
-        } else {
-          former.dispose();
-        }
-      })
-      .catch(() => {
-        outgoing.classList.remove('outgoing');
-        isOfficeReplacing = false;
-      });
-    return true;
-  }
-  // The visitor's choice at the screen's clock, or the hour that turned (Base.astro): taken, the event is cancelled.
-  const onMomentAsked = (event: Event): void => {
-    const { moment, chosen: isChosen } = (event as CustomEvent<MomentAsked>).detail;
-    if (switchMoment(moment, isChosen)) event.preventDefault();
-  };
-  window.addEventListener(MOMENT_EVENT, onMomentAsked);
+    },
+    drawNow: () => {
+      draw(performance.now());
+    },
+  });
 
   window.addEventListener('keydown', onKey);
   window.addEventListener('resize', onResize);
@@ -2024,17 +1567,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * getting ready to stand in do not count: decoding their pictures holds no frame, and on a phone they get ready on
    * the ring, where a pause would show for nothing.
    */
-  const preparing = (): boolean =>
-    planetDriver.isPreparing() ||
-    (isOfficeLoading && !officeView && !didOfficeFail && !isOfficeLoadingLayers) ||
-    isOfficeReplacing;
-  /** Whether the live office is still getting ready, not found too slow: worth waiting for at the arrival. */
-  const officeComing = (): boolean => isOfficeLoading && !officeView && !didOfficeFail && !isOfficeSlow;
+  const preparing = (): boolean => planetDriver.isPreparing() || officeDriver.isPreparing();
   /**
    * Whether the arrival would have nothing to play it: the live office still getting ready, and its layers not ready
    * either. Once they are, they play it at once, without a pause.
    */
-  const arrivalWaits = (): boolean => officeComing() && !standIn;
+  const arrivalWaits = (): boolean => officeDriver.isArrivalWaiting();
 
   function startHold(now: number, reason: Hold['reason']): void {
     hold = { reason, start: now, next: null };
@@ -2092,7 +1630,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     }
     // A visitor heading for the contact needs the office now, before the camera leaves the ring: one long frame may
     // carry it past.
-    if (pastRing(target) && !officeView && !didOfficeFail) loadOffice();
+    if (pastRing(target)) officeDriver.loadNow();
     if (hold) {
       const waited = now - hold.start;
       const isWaiting = hold.reason === 'arrival' ? arrivalWaits() : preparing();
@@ -2123,8 +1661,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     followCamera(elapsed);
     if (showcase.update(elapsed)) shouldRedraw = true;
     holdWhileTurning(!showcase.settled());
-    const isAtRest =
-      !glide && current === target && pointer.settled() && !shouldRedraw && !officeView?.busy() && !setting?.busy();
+    const isAtRest = !glide && current === target && pointer.settled() && !shouldRedraw && !officeDriver.isBusy();
     // Before the ambient motions start, nothing moves at rest: the frame drawn last still holds. The frame where the
     // camera comes to rest is always drawn, so that it says where it rests.
     if (isAtRest && isRestDrawn && (now - lastDraw < AMBIENT_FRAME || !ambient.started())) {
@@ -2226,7 +1763,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     window.removeEventListener('touchmove', onTouchMove);
     window.removeEventListener('touchend', onTouchEnd);
     window.removeEventListener('touchcancel', onTouchCancel);
-    window.removeEventListener(MOMENT_EVENT, onMomentAsked);
+    officeDriver.stopListening();
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('hashchange', onHash);
@@ -2240,7 +1777,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     if (keep && renderer) keepRenderer(renderer);
     else renderer?.dispose();
     planetDriver.free(keep);
-    freeOffice(keep);
+    officeDriver.free(keep);
     markers.forEach((marker) => {
       marker.remove();
     });
