@@ -6,7 +6,7 @@
  */
 import { anchors, RING } from './anchors';
 import type { View } from './layout';
-import { carryOver, CLOCK, keepMoment, MOMENT_EVENT, type MomentAsked } from '../office/moment-choice';
+import { carryOver, keepMoment, MOMENT_EVENT, type MomentAsked } from '../office/moment-choice';
 import type { OfficeScene } from '../office/live';
 import type { OfficeView } from '../office/view';
 import { hasKept, keepOffice, takeOffice, type KeptOffice } from '../keep';
@@ -439,12 +439,12 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
     return animation;
   }
 
-  /** The screens' clocks run through the hours to the chosen moment's, as in a time-lapse. */
-  function raceClocks(host: HTMLElement, next: Moment, ms: number): void {
+  /** The screens' clocks run through the hours to `to` (`HH:MM`), as in a time-lapse. */
+  function raceClocks(host: HTMLElement, to: string, ms: number): void {
     const clocks = [...host.querySelectorAll<HTMLElement>('.office-screen [data-clock]')];
     const [h = 0, m = 0] = (clocks[0]?.textContent ?? '').split(':').map(Number);
     const start = h * 60 + m;
-    const [th = 0, tm = 0] = CLOCK[next].split(':').map(Number);
+    const [th = 0, tm = 0] = to.split(':').map(Number);
     const span = (th * 60 + tm - start + 1440) % 1440;
     const t0 = performance.now();
     const tick = (now: number): void => {
@@ -467,7 +467,7 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
    * The visitor's choice holds for the visit (`keepMoment`), kept before the new office is made, whose clock shows it;
    * the hour that turns during the visit (6 am, noon, 8 pm) plays the same change, kept for nothing.
    */
-  function switchMoment(next: Moment, chosen: boolean): boolean {
+  function switchMoment(next: Moment, chosen: boolean, clock: string | null): boolean {
     if (!deps.container || isOfficeReplacing || !officeView || asMoment(html.dataset.moment) === next) return false;
     const host = deps.container;
     const outgoing = [...host.querySelectorAll<HTMLElement>(':scope > .office-live')].pop();
@@ -523,7 +523,7 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
           // The former office keeps being drawn under the sweep: the head moves it still, and its sun sets.
           former.playOut(TIMELAPSE_MS);
           setting = former;
-          if (chosen) raceClocks(host, next, TIMELAPSE_MS);
+          if (clock) raceClocks(host, clock, TIMELAPSE_MS);
           await fade.finished.catch(() => undefined);
           setting = null;
           former.dispose();
@@ -541,8 +541,8 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
   }
   // The visitor's choice at the screen's clock, or the hour that turned (Base.astro): taken, the event is cancelled.
   const onMomentAsked = (event: Event): void => {
-    const { moment, chosen: isChosen } = (event as CustomEvent<MomentAsked>).detail;
-    if (switchMoment(moment, isChosen)) event.preventDefault();
+    const { moment, chosen: isChosen, clock } = (event as CustomEvent<MomentAsked>).detail;
+    if (switchMoment(moment, isChosen, clock)) event.preventDefault();
   };
 
   window.addEventListener(MOMENT_EVENT, onMomentAsked);

@@ -96,4 +96,7 @@ export function applyMoment(): void {
           ? 'aube'
           : 'crepuscule';
   document.documentElement.dataset.moment = moment;
+  // The clock's panel marks the moment chosen, or else the visitor's own time.
+  if (chosen === 'aube' || chosen === 'crepuscule' || chosen === 'nuit')
+    document.documentElement.dataset.momentChosen = '';
 }

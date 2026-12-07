@@ -37,6 +37,7 @@ export const en: Record<Key, string> = {
   'screen.emptied': 'You emptied an empty Recycle Bin. Nothing happened, I think.',
   'screen.ok': 'OK',
   'screen.moments': 'Time of the scene',
+  'screen.actuelle': 'Current time',
   'screen.aube': 'Dawn',
   'screen.crepuscule': 'Dusk',
   'screen.nuit': 'Night',

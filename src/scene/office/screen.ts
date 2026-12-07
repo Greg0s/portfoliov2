@@ -20,7 +20,8 @@
  * LinkedIn again; the email is left out. The taskbar's clock shows the visitor's time, or a time of the moment they
  * chose; on a computer it opens a panel with the scene's three moments (office spec §6).
  */
-import { askMoment, carryingOver, chosenMoment, CLOCK } from './moment-choice';
+import { askMoment, carryingOver, chosenMoment, CLOCK, clockText, forgetMoment } from './moment-choice';
+import { currentMoment } from '../time';
 import { track } from '../../motion/analytics';
 import { reachedBySwitch } from '../../motion/language';
 import { takeFirstWallpaper } from './first-draw';
@@ -592,6 +593,15 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
       askMoment(asked);
       return;
     }
+    if (asked === 'actuelle') {
+      // Back to the visitor's own time: the scene takes the moment of their hour, the clocks run to it.
+      showMoments(false);
+      track('moment', { moment: asked });
+      forgetMoment();
+      const now = new Date();
+      if (!askMoment(currentMoment(now, location.search), false, clockText(now))) tick();
+      return;
+    }
     if (target.closest('[data-moments]')) return;
     if (target.closest('.time') && element.hasAttribute('data-screen-live') && !isCrashing) {
       showMoments(!element.hasAttribute('data-moments-open'));
@@ -626,12 +636,10 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     year: 'numeric',
   });
   // Once the visitor chose a moment, the clock shows a time of that moment.
-  const chosenTime = ((moment) => (moment ? CLOCK[moment] : null))(chosenMoment());
   const tick = (): void => {
     const now = new Date();
-    if (clock)
-      clock.textContent =
-        chosenTime ?? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const chosenNow = chosenMoment();
+    if (clock) clock.textContent = chosenNow ? CLOCK[chosenNow] : clockText(now);
     if (date) date.textContent = dateFormat.format(now);
   };
   tick();
