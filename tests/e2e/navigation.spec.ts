@@ -136,3 +136,50 @@ test.describe('mobile menu', () => {
     await expect(page.locator('[data-veil]')).toHaveCSS('opacity', '0');
   });
 });
+
+// Grégoire's report of 7 December 2026: from the contact, the header's link to the projects jumped straight to the ring,
+// and the office, never drawn on its way out, kept its screen and its pictures' links live over the ring's cards.
+test('from the contact, the projects link leaves the whole card in front to the mouse', async ({ page, isMobile }) => {
+  const goTo = async (name: string): Promise<void> => {
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('dialog').getByRole('link', { name }).click();
+    } else {
+      await page.getByRole('banner').getByRole('link', { name }).click();
+    }
+    await expect(page.locator('[data-veil]')).toHaveCSS('opacity', '0');
+  };
+  await page.goto('./');
+  await goTo('Contact');
+  await expect(page).toHaveURL(/#contact$/);
+  // The office at rest: its pictures' links take the mouse.
+  await expect
+    .poll(
+      () =>
+        page
+          .locator('.office-cartel-hit')
+          .evaluateAll((hits) => hits.some((hit) => hit.style.pointerEvents === 'auto')),
+      {
+        timeout: 20_000,
+      },
+    )
+    .toBe(true);
+
+  await goTo('Projets');
+  await expect(page).toHaveURL(/#projets$/);
+  const card = page.locator('[data-project].lit a.card');
+  await expect(card).toBeVisible();
+  await expect(page.locator('.office-cartel-hit').first()).toHaveCSS('pointer-events', 'none');
+  await expect(page.locator('[data-screen-live]')).toHaveCount(0);
+  // Across the card, from its left to its right, the mouse finds the card itself.
+  await expect
+    .poll(() =>
+      card.evaluate((link) => {
+        const box = link.getBoundingClientRect();
+        return [0.15, 0.5, 0.85].map((share) =>
+          link.contains(document.elementFromPoint(box.left + box.width * share, box.top + box.height / 2)),
+        );
+      }),
+    )
+    .toEqual([true, true, true]);
+});

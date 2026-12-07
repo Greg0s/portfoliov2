@@ -109,6 +109,8 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
   let isOfficeSlow = officeMode === 'layers' || !deps.webgl || (officeMode !== 'live' && isSlow('office'));
   let didOfficeFail = false;
   let lastOfficeDraw = 0;
+  /** The arrival the office was last drawn at: a jump away from the contact still draws it once, gone. */
+  let drawnArrival = 0;
   // The office a moment's time-lapse leaves, drawn under the sweep until it is gone.
   let setting: OfficeView | null = null;
   let officeFraming = '';
@@ -355,10 +357,16 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
     const previousDraw = lastOfficeDraw;
     lastOfficeDraw = now;
     // While the layers get ready to take over, the live office stays as it is.
-    if (arrival <= 0 || isOfficeReplacing) return;
+    if (isOfficeReplacing) return;
+    // Away from the contact, the office is drawn no more, but once, gone: a jump from the contact to the ring (the
+    // header's link) passes no frame in between, and the screen, the bin and the pictures' links, still live, took the
+    // mouse over the ring's cards (Grégoire's report of 7 December 2026).
+    const wasShown = drawnArrival > 0;
+    drawnArrival = arrival;
+    if (arrival <= 0 && !wasShown) return;
     officeView.update(arrival, now, previousDraw ? now - previousDraw : 16);
     setting?.update(arrival, now, previousDraw ? now - previousDraw : 16);
-    if (officeSampler && previousDraw > 0) {
+    if (officeSampler && previousDraw > 0 && arrival > 0) {
       deps.requestRedraw();
       const verdict = officeSampler.add(now - previousDraw);
       if (verdict === 'fast') officeSampler = null;
