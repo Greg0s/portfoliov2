@@ -527,8 +527,11 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     window.addEventListener('deviceorientation', onTilt, { passive: true });
   }
 
-  /** `?ecran=6`: the text slides with the desk once the head goes beyond the usual parallax (±1). */
-  const beyond = (x: number): number => (REACH === 6 ? Math.sign(x) * Math.max(0, Math.abs(x) - 1) : 0);
+  /**
+   * `?ecran=6`: the text slides with the desk wherever the head goes, at one steady speed: held still within the usual
+   * parallax (±1) and sliding beyond it, it seemed to start late and catch up (Grégoire's report of 7 December 2026).
+   */
+  const beyond = (x: number): number => (REACH === 6 ? x : 0);
 
   // ---- Leaning toward the screen while it is used (computers): a click on it brings the head to the right, just enough
   // for the whole screen to show, and the head comes back to face the window a moment after the mouse has left it.
