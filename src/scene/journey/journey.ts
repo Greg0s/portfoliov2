@@ -85,7 +85,10 @@ import {
   type KeptOffice,
 } from '../keep';
 import { startComet } from '../showcase/comet';
-import { CARTEL_GAP, fitRing, type Pose, type RingRoom } from '../showcase/ring';
+import { CARTEL_GAP, type Pose } from '../showcase/ring';
+import { findCards, type CardParts, type WorldParts } from './parts';
+import { fitPhoneRing } from './phone-ring';
+import { styler } from './styler';
 
 /**
  * The light on the scene (journey spec §4): how bright the planet's sky and the stars are. The same at any hour: the
@@ -93,44 +96,11 @@ import { CARTEL_GAP, fitRing, type Pose, type RingRoom } from '../showcase/ring'
  */
 const LIGHT = { sky: 0.7, stars: 0.8 } as const;
 
-/**
- * Writes styles only when they change, so that a resting scene costs the browser nothing, and remembers them, so
- * that the list gets its own styles back when the journey stops.
- */
-function styler(): {
-  set: (element: HTMLElement, property: string, value: string) => void;
-  reset: () => void;
-} {
-  const last = new Map<HTMLElement, Map<string, string>>();
-  return {
-    set: (element, property, value) => {
-      let values = last.get(element);
-      if (!values) {
-        values = new Map();
-        last.set(element, values);
-      }
-      if (values.get(property) === value) return;
-      values.set(property, value);
-      element.style.setProperty(property, value);
-    },
-    reset: () => {
-      last.forEach((values, element) => {
-        values.forEach((_, property) => {
-          element.style.removeProperty(property);
-        });
-      });
-      last.clear();
-    },
-  };
-}
-
 /** At rest, the time between two frames, in ms. */
 const AMBIENT_FRAME = 50;
 
 /** How far in front of the cards the cartels sit, in px (see where they are placed). */
 const CARTEL_Z = 120;
-/** On a phone, the room kept between the ring and the header above it, the arrows below it, in px. */
-const RING_MARGIN = 14;
 
 /** How far the sharp card stands out toward the mouse over it, in px. */
 const HOVER_LIFT = 24;
@@ -174,23 +144,6 @@ const END_EASE_MS = 160;
 const END_CREEP = END_SPEED / 7;
 /** With `?doigt=1` or `2`, how closely the camera follows a scroll a finger or a glide moves, in ms: a frame or two. */
 const TIGHT_EASE_MS = 24;
-
-interface CardParts {
-  item: HTMLElement;
-  place: HTMLElement;
-  float: HTMLElement;
-  /** The card's turn: the card and its shadow turn with it. */
-  spin: HTMLElement;
-  /** The card's soft shadow, a box the card's size under it. */
-  shade: HTMLElement;
-  link: HTMLAnchorElement;
-  cartel: HTMLElement | null;
-}
-
-interface WorldParts {
-  place: HTMLElement;
-  body: HTMLElement;
-}
 
 /**
  * Under this median rate, in frames per second, a window of the journey's moves lags: while the page still prepares a
@@ -274,15 +227,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
 
   /** The cards' video loops: the cards in sight play their own (`card-loops.ts`). */
   const loops = cardLoops(root);
-  const cards: CardParts[] = [...root.querySelectorAll<HTMLElement>('[data-project]')].flatMap((item) => {
-    const place = item.querySelector<HTMLElement>('.place');
-    const float = item.querySelector<HTMLElement>('.float');
-    const spin = item.querySelector<HTMLElement>('.spin');
-    const shade = item.querySelector<HTMLElement>('.shade');
-    const link = item.querySelector<HTMLAnchorElement>('a.card');
-    if (!place || !float || !spin || !shade || !link) return [];
-    return [{ item, place, float, spin, shade, link, cartel: item.querySelector<HTMLElement>('.cartel') }];
-  });
+  const cards = findCards(root);
   /** The cards' indices round the ring, to tell which way one lies from the one in front. */
   const ringOrder = cards.map((_, i) => i);
 
@@ -360,51 +305,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     return marker;
   });
 
-  /**
-   * The ring of a phone fitted to its screen (`fitRing`): between the header above and the arrows below, as the CSS
-   * places them, for the cartels as they lay out.
-   */
-  function fitShowcase(view: View): View['ring'] {
-    const top = stage.getBoundingClientRect().top;
-    const header = document.querySelector('[data-site-header]')?.getBoundingClientRect();
-    const arrows = root.querySelector('.showcase-arrows')?.getBoundingClientRect();
-    const limits = arrows && arrows.height > 0 ? [arrows.top - top - RING_MARGIN] : [];
-    // A hidden copy of each cartel, laid out at the width asked: the cartels themselves keep the styles frames set.
-    const copies = cards.flatMap(({ cartel }) => {
-      if (!cartel?.parentElement) return [];
-      const copy = cartel.cloneNode(true) as HTMLElement;
-      copy.removeAttribute('id');
-      copy.setAttribute('aria-hidden', 'true');
-      copy.style.cssText = 'visibility: hidden; translate: none; scale: none; transform: none;';
-      cartel.parentElement.append(copy);
-      return [copy];
-    });
-    const heights = new Map<number, number>();
-    const room: RingRoom = {
-      top: (header ? header.bottom - top : 0) + RING_MARGIN,
-      bottoms: limits.length > 0 ? limits : [view.height - RING_MARGIN],
-      cartel: (width) => {
-        const key = Math.round(width);
-        let height = heights.get(key);
-        if (height === undefined) {
-          for (const copy of copies) copy.style.setProperty('--cartel-width', `${String(key)}px`);
-          height = Math.max(0, ...copies.map((copy) => copy.offsetHeight));
-          heights.set(key, height);
-        }
-        return height;
-      },
-    };
-    const fit = fitRing(view, room);
-    for (const copy of copies) copy.remove();
-    return fit ? { lift: fit.lift, scale: fit.scale } : undefined;
-  }
-
   function layout(): void {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     scene = sceneFor(width, height);
     if (scene.view.mobile) {
-      const ring = fitShowcase(scene.view);
+      const ring = fitPhoneRing(scene.view, stage, root, cards);
       if (ring) scene = { ...scene, view: { ...scene.view, ring } };
     }
     const { view } = scene;
