@@ -440,8 +440,9 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   // ---- The head follows the mouse, damped over about half a second.
   const head: Head & { tx: number; ty: number } =
     reachedBySwitch() && headOn ? { ...lastHead } : { x: 0, y: 0, tx: 0, ty: 0 };
+  let captured = false;
   const onMove = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse') return;
+    if (event.pointerType !== 'mouse' || captured) return;
     const box = section.getBoundingClientRect();
     head.tx = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1)) * (MIRROR ? -1 : 1);
     head.ty = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
@@ -756,6 +757,18 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       view.release().dispose();
     },
   };
+  // `?capture` (the proposals' videos, recorded frame by frame without a GPU): the head and the lean set from outside.
+  if (new URLSearchParams(location.search).has('capture'))
+    Object.assign(window, {
+      __officeFrame(x: number, y: number, leaned: number): void {
+        captured = true;
+        head.x = head.tx = x;
+        head.y = head.ty = y;
+        Object.assign(lean, { value: leaned, from: leaned, to: leaned });
+        view.update(1, performance.now(), 16);
+      },
+      __officeLeanNeeded: (): number => leanNeeded(),
+    });
   latest = view;
   return view;
 }
