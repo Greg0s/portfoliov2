@@ -550,6 +550,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     event.preventDefault();
     event.stopPropagation();
   };
+  // `?ecran=1` and `?ecran=6`: the whole screen answers the mouse, its wallpaper too, so that resting on it counts.
+  if ((REACH === 1 || REACH === 6) && desktop && !mob) desktop.element.dataset.reachHover = '';
   if (REACH === 4 && desktop && !mob) {
     desktop.element.dataset.reach = '4';
     // The weather says the moment the scene shows, as the clock's panel names it.

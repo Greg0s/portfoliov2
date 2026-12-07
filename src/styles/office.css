@@ -384,3 +384,8 @@
 .office-live[data-mirror] :is(.office-cartel, .office-disc > span, .office-planet-label) {
   scale: -1 1;
 }
+
+/* `?ecran=1` and `?ecran=6`: the wallpaper takes the mouse too, so that resting anywhere on the screen leans the head. */
+.office-screen [data-reach-hover][data-screen-live] {
+  pointer-events: auto;
+}
