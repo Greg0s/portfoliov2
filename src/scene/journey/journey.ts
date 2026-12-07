@@ -54,7 +54,7 @@ import type { Mat4 } from './camera3d';
 import type { Handoff } from '../planet/handoff';
 import type { LivePlanet } from '../planet/planet';
 import type { OfficeView } from '../office/view';
-import { carryOver, keepMoment, MOMENT_EVENT, type MomentAsked } from '../office/moment-choice';
+import { carryOver, CLOCK, keepMoment, MOMENT_EVENT, type MomentAsked } from '../office/moment-choice';
 import type { OfficeScene } from '../office/live';
 import { asMoment, type Moment } from '../time';
 import { withBase } from '../../lib/url';
@@ -2149,6 +2149,55 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   }
 
   /**
+   * Proposals (`?transition=1|2`): the next moment comes over the scene as a sweep, from the top of the sky toward night,
+   * from the horizon up toward the day, rather than a fade.
+   */
+  function sweep(incoming: HTMLElement, next: Moment, ms: number): Animation {
+    const down = next === 'nuit';
+    const mask = `linear-gradient(${down ? 'to bottom' : 'to top'}, #000 38%, transparent 62%)`;
+    for (const prefix of ['', '-webkit-']) {
+      incoming.style.setProperty(`${prefix}mask-image`, mask);
+      incoming.style.setProperty(`${prefix}mask-size`, '100% 300%');
+      incoming.style.setProperty(`${prefix}mask-repeat`, 'no-repeat');
+    }
+    incoming.style.opacity = '1';
+    const [from, to] = down ? ['0 100%', '0 0%'] : ['0 0%', '0 100%'];
+    const animation = incoming.animate(
+      [
+        { maskPosition: from, webkitMaskPosition: from },
+        { maskPosition: to, webkitMaskPosition: to },
+      ] as Keyframe[],
+      { duration: ms, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'forwards' },
+    );
+    void animation.finished.then(() => {
+      for (const prefix of ['', '-webkit-'])
+        ['mask-image', 'mask-size', 'mask-repeat'].forEach((name) => {
+          incoming.style.removeProperty(`${prefix}${name}`);
+        });
+    });
+    return animation;
+  }
+
+  /** Proposal `?transition=1`: the screens' clocks run through the hours to the chosen moment's, as in a time-lapse. */
+  function raceClocks(host: HTMLElement, next: Moment, ms: number): void {
+    const clocks = [...host.querySelectorAll<HTMLElement>('.office-screen [data-clock]')];
+    const [h = 0, m = 0] = (clocks[0]?.textContent ?? '').split(':').map(Number);
+    const start = h * 60 + m;
+    const [th = 0, tm = 0] = CLOCK[next].split(':').map(Number);
+    const span = (th * 60 + tm - start + 1440) % 1440;
+    const t0 = performance.now();
+    const tick = (now: number): void => {
+      const t = Math.min(1, (now - t0) / ms);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      const at = Math.round(start + span * e) % 1440;
+      const text = `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
+      for (const clock of clocks) clock.textContent = text;
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /**
    * The visitor asks for another moment at the screen's clock (office spec §6). The office at that moment is prepared
    * behind the one on screen, hidden (`.office-live.outgoing ~ .office-live`), its pictures decoded and drawn where it
    * rests, leaning as the one on screen leans; then it fades in over it for 1.6 s, on the compositor, and the former
@@ -2208,14 +2257,23 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         if (incoming instanceof HTMLElement && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           // Two frames first, so that the incoming office is painted, hidden, before its fade starts.
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          const fade = incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: 1600,
-            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-            fill: 'forwards',
-          });
+          const style = new URLSearchParams(location.search).get('transition');
+          const fade =
+            style === '1' || style === '2'
+              ? sweep(incoming, next, style === '1' ? 3600 : 2400)
+              : incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
+                  duration: 1600,
+                  easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+                  fill: 'forwards',
+                });
+          if (style === '1') {
+            created.playIn(3600);
+            if (chosen) raceClocks(host, next, 3600);
+          }
           await fade.finished.catch(() => undefined);
           former.dispose();
           fade.cancel();
+          incoming.style.removeProperty('opacity');
         } else {
           former.dispose();
         }

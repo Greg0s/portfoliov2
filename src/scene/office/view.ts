@@ -63,6 +63,11 @@ export interface OfficeView {
   /** Takes the HTML away and gives back the scene under it, whole, for a later view (`src/scene/keep.ts`). */
   release(): OfficeScene;
   dispose(): void;
+  /**
+   * Proposal (`?transition=1`): the sky's body comes to its place over `ms`, as in a time-lapse: the moon rises from the
+   * town at night, the sun's glow rises from the horizon at dawn and comes down to it at dusk.
+   */
+  playIn(ms: number): void;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -248,11 +253,14 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     });
     return { node, op: s.op, dur: s.dur, delay: s.delay };
   });
+  const bodies: HTMLElement[] = [];
   if (moment !== 'crepuscule') {
     const [x, y, d] = frame.moon;
     const moonHalo = el('div', 'office-round office-moon-halo', life);
+    bodies.push(moonHalo);
     Object.assign(moonHalo.style, { left: px(x - d * 3), top: px(y - d * 3), width: px(d * 6), height: px(d * 6) });
     const moon = el('div', 'office-round office-moon', life);
+    bodies.push(moon);
     Object.assign(moon.style, { left: px(x - d / 2), top: px(y - d / 2), width: px(d), height: px(d) });
     SEAS.forEach(([l, t, w, h, a]) => {
       const sea = el('span', 'office-round', moon);
@@ -713,6 +721,47 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     },
     dispose() {
       view.release().dispose();
+    },
+    playIn(ms) {
+      const ease = 'cubic-bezier(0.45, 0, 0.25, 1)';
+      if (moment === 'nuit') {
+        // The moon rises from behind the town, on an arc toward its place.
+        const my = frame.moon[1];
+        const drop = horizon - my + 60;
+        for (const node of bodies)
+          node.animate(
+            [
+              { transform: `translate(${px(drop * 0.9)}, ${px(drop)})` },
+              { transform: `translate(${px(drop * 0.3)}, ${px(drop * 0.25)})`, offset: 0.6 },
+              { transform: 'none' },
+            ],
+            { duration: ms, easing: ease },
+          );
+      } else {
+        // The sun's glow: up from the horizon at dawn, down to it at dusk.
+        const shift = (moment === 'aube' ? 1 : -1) * glowR * 0.9;
+        glow.animate(
+          [
+            { transform: `translateY(${px(shift)})`, opacity: 0.2 },
+            { transform: 'none', opacity: 1 },
+          ],
+          {
+            duration: ms,
+            easing: ease,
+          },
+        );
+        if (sunHalo)
+          sunHalo.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], {
+            duration: ms,
+            easing: ease,
+          });
+      }
+      for (const star of stars)
+        star.node.animate([{ opacity: 0 }, { opacity: star.op }], {
+          duration: ms,
+          easing: ease,
+          delay: Math.random() * ms * 0.4,
+        });
     },
   };
   // Taken over: the next office made draws afresh.
