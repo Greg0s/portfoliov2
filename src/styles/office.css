@@ -375,3 +375,9 @@
 .office-live.outgoing ~ .office-live {
   opacity: 0;
 }
+
+/* The wallpaper takes the mouse too, once the camera rests, so that the mouse resting anywhere on the screen brings the
+   head to it (`view.ts`). */
+.office-screen [data-screen-hover][data-screen-live] {
+  pointer-events: auto;
+}

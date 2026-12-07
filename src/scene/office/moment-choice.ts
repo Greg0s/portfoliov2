@@ -53,14 +53,14 @@ export function askMoment(moment: Moment, chosen = true): boolean {
 }
 
 /**
- * The office on screen, as the office made for another moment takes it over (`carryOver`): how far the head leans
- * toward the screen and whether the screen is in use, so that both match while one fades into the other (the visitor
- * chose with the head leaned toward the screen). Only the light changes: the new office also keeps the pictures, the
+ * The office on screen, as the office made for another moment takes it over (`carryOver`): whether the screen is in
+ * use, so that the head stays on it while one office fades into the other (the visitor chose at the screen's clock;
+ * where the head is, `view.ts` keeps). Only the light changes: the new office also keeps the pictures, the
  * desk's photo and the screen's wallpaper (`view.ts`, `screen.ts`), Grégoire's ask of 7 December 2026.
  */
-export const lastLean = { value: 0, using: false, carry: false };
+export const lastLean = { using: false, carry: false };
 
-/** The next office made takes over from the one on screen: same pictures, same wallpaper, same lean. */
+/** The next office made takes over from the one on screen: same pictures, same wallpaper, same head. */
 export function carryOver(): void {
   lastLean.carry = true;
 }
