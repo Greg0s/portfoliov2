@@ -57,6 +57,8 @@ export interface ViewOptions {
 
 export interface OfficeView {
   root: HTMLElement;
+  /** The moment it shows. */
+  moment: Moment;
   /** The arrival's state at the last frame, for the contact's text. */
   state: ArrivalState;
   update(arrival: number, now: number, delta: number): void;
@@ -72,9 +74,12 @@ export interface OfficeView {
    * The time-lapse into this moment (office spec §6): over `ms`, the sky's body comes to its place, as the moon rises
    * from the town at night, the sun's glow rises from the horizon at dawn, and the sun comes down to its place at dusk.
    */
-  playIn(ms: number): void;
-  /** The time-lapse out of this moment: at dusk, the sun sets behind the hills over the first part of `ms`. */
-  playOut(ms: number): void;
+  playIn(ms: number, from: Moment): void;
+  /**
+   * The time-lapse out of this moment, toward `next`: the sun or the moon sets behind the hills over the first part of
+   * `ms`, or, from night to dawn, the moon glides on toward its place at dawn.
+   */
+  playOut(ms: number, next: Moment): void;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -311,9 +316,15 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     });
     return { node, op: s.op, dur: s.dur, delay: s.delay };
   });
+  // The moon and its halo, which the time-lapse moves together (`playIn`, `playOut`).
   const bodies: HTMLElement[] = [];
+  const moonAt = (at: Moment): [number, number] => (at === 'aube' ? frame.moonDawn : [frame.moon[0], frame.moon[1]]);
+  const moveMoon = (keyframes: Keyframe[], timing: KeyframeAnimationOptions): void => {
+    for (const node of bodies) node.animate(keyframes, timing);
+  };
   if (moment !== 'crepuscule') {
-    const [x, y, d] = frame.moon;
+    const [, , d] = frame.moon;
+    const [x, y] = moonAt(moment);
     const moonHalo = el('div', 'office-round office-moon-halo', life);
     bodies.push(moonHalo);
     Object.assign(moonHalo.style, { left: px(x - d * 3), top: px(y - d * 3), width: px(d * 6), height: px(d * 6) });
@@ -685,6 +696,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   resize();
 
   const view: OfficeView = {
+    moment,
     root,
     get state() {
       return state;
@@ -844,21 +856,38 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     dispose() {
       view.release().dispose();
     },
-    playIn(ms) {
+    playIn(ms, from) {
       const ease = 'cubic-bezier(0.45, 0, 0.25, 1)';
-      if (moment === 'nuit') {
-        // The moon rises from behind the town, on an arc toward its place.
-        const drop = horizon - frame.moon[1] + 60;
-        for (const node of bodies)
-          node.animate(
+      if (moment !== 'crepuscule') {
+        const [x, y] = moonAt(moment);
+        if (moment === 'aube' && from === 'nuit') {
+          // Still in the sky: it glides on from where it was at night, as the night's own moon does under the sweep.
+          const [nx, ny] = moonAt('nuit');
+          moveMoon([{ transform: `translate(${px(nx - x)}, ${px(ny - y)})` }, { transform: 'none' }], {
+            duration: ms,
+            easing: ease,
+          });
+        } else {
+          // It rises from behind the town, on an arc toward its place; after the day (from dawn), once the former
+          // moon has set.
+          const drop = horizon - y + 60;
+          const isAfterDay = moment === 'nuit' && from === 'aube';
+          moveMoon(
             [
               { transform: `translate(${px(drop * 0.9)}, ${px(drop)})` },
               { transform: `translate(${px(drop * 0.3)}, ${px(drop * 0.25)})`, offset: 0.6 },
               { transform: 'none' },
             ],
-            { duration: ms, easing: ease },
+            {
+              duration: isAfterDay ? ms * 0.55 : ms,
+              delay: isAfterDay ? ms * 0.45 : 0,
+              easing: ease,
+              fill: 'backwards',
+            },
           );
-      } else {
+        }
+      }
+      if (moment !== 'nuit') {
         // The sun's glow: up from the horizon at dawn, down to it at dusk.
         const shift = (moment === 'aube' ? 1 : -1) * glowR * 0.9;
         glow.animate(
@@ -882,10 +911,33 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
           delay: Math.random() * ms * 0.4,
         });
     },
-    playOut(ms) {
+    playOut(ms, next) {
       // Gone before the next moment's sweep reaches the horizon.
-      if (moment === 'crepuscule')
+      if (moment === 'crepuscule') {
         sunMove = { from: sunLift, to: SUN_LOW, start: -1, ms: ms * 0.55, ease: (t) => t * t };
+        return;
+      }
+      const [x, y] = moonAt(moment);
+      if (moment === 'nuit' && next === 'aube') {
+        // Toward its place at dawn, as the dawn's own moon does, so that the sweep finds them together.
+        const [dx, dy] = moonAt('aube');
+        moveMoon([{ transform: 'none' }, { transform: `translate(${px(dx - x)}, ${px(dy - y)})` }], {
+          duration: ms,
+          easing: 'cubic-bezier(0.45, 0, 0.25, 1)',
+          fill: 'forwards',
+        });
+        return;
+      }
+      // It sets behind the town, on the arc it rose on, before the sweep reaches it.
+      const drop = horizon - y + 60;
+      moveMoon(
+        [
+          { transform: 'none' },
+          { transform: `translate(${px(-drop * 0.3)}, ${px(drop * 0.25)})`, offset: 0.4 },
+          { transform: `translate(${px(-drop * 0.9)}, ${px(drop)})` },
+        ],
+        { duration: ms * 0.55, easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)', fill: 'forwards' },
+      );
     },
   };
   // Taken over: the next office made draws afresh.
