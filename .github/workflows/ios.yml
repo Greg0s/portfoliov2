@@ -1,0 +1,104 @@
+name: iPhone
+
+# Safari on an iPhone, without one: the built site in Xcode's iPhone simulator, on a macOS runner (free for a public
+# repository). It reports what Safari plays (scripts/ios/probe.html), films the planet and takes screenshots, kept as
+# the run's artifact. By hand from the Actions tab, or on a push that changes what the planet plays.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - src/scene/planet/**
+      - public/images/planet/**
+      - scripts/ios/**
+      - .github/workflows/ios.yml
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Build
+        run: pnpm build
+
+      - name: Serve the site
+        run: |
+          nohup node scripts/ios/serve.ts 4321 > serve.log 2>&1 &
+          sleep 2
+          curl -sf -o /dev/null http://localhost:4321/
+
+      - name: Boot an iPhone
+        run: |
+          xcrun simctl list devices available
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const all = Object.entries(JSON.parse(require("fs").readFileSync(0, "utf8")).devices)
+              .filter(([runtime]) => runtime.includes("iOS"))
+              .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }))
+              .flatMap(([, devices]) => devices);
+            const phone = all.find((d) => /^iPhone \d+$/.test(d.name)) ?? all.find((d) => d.name.startsWith("iPhone"));
+            console.log(phone.udid);')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p shots
+
+      # Safari opens the probe (a fresh Safari can take a while to answer its first link, so asked again), which then
+      # opens the planet's pages. The simulator's screenshots hang once the planet plays: the pages take their own,
+      # sent as small thumbnails in notices, readable from the run's checks without the artifact.
+      - name: What Safari plays, and the planet
+        timeout-minutes: 8
+        # The simulator is slow and Safari sometimes reopens a page: what came back is in the notices either way.
+        continue-on-error: true
+        run: |
+          limit() { "$@" >> sim.log 2>&1 & pid=$!; for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || { wait $pid; return; }; sleep 1; done; pkill -P $pid; kill $pid; echo "timed out: $*"; return 1; }
+          open() { for try in 1 2 3 4; do limit xcrun simctl openurl "$UDID" "http://localhost:4321$1" && return; sleep 10; done; }
+          open /ios-probe.html
+          for i in $(seq 1 40); do sleep 3; [ "$(ls reports 2>/dev/null | wc -l)" -ge 2 ] && break; done
+          cat reports/*.json || true
+          # Then the probe opens the planet, which takes its own screenshots (scripts/ios/shot.js).
+          for i in $(seq 1 40); do sleep 3; [ "$(ls shots/*.jpg 2>/dev/null | wc -l)" -ge 2 ] && break; done
+          ls shots
+
+      # A notice holds 4096 characters at most, and a step shows 10 of each kind: each screenshot comes in pieces,
+      # one step per page.
+      - if: always()
+        name: The planet in images, screenshot
+        run: node scripts/ios/notices.ts shots default 0
+      - if: always()
+        name: The planet in images, screenshot (end)
+        run: node scripts/ios/notices.ts shots default 1
+      - if: always()
+        name: The live planet, screenshot
+        run: node scripts/ios/notices.ts shots live 0
+      - if: always()
+        name: The live planet, screenshot (end)
+        run: node scripts/ios/notices.ts shots live 1
+
+      # Also as notices on the run, readable from its checks without downloading the artifact.
+      - if: always()
+        name: What the server saw
+        run: |
+          cat serve.log || true
+          for report in reports/*.json; do [ -f "$report" ] && echo "::notice title=Safari, $(basename "$report")::$(tr -d '\n' < "$report")"; done
+          echo "::notice title=Planet files asked::$(grep -E '/planet/|/models/|/(planet|loops|pmrem)\.' serve.log | awk '{print $2}' | sort | uniq -c | tr '\n' ';')"
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone
+          path: |
+            shots/
+            reports/
+            serve.log
+            sim.log

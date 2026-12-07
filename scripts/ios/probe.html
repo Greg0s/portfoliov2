@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>iOS probe</title>
+    <style>
+      body {
+        font:
+          14px/1.4 -apple-system,
+          sans-serif;
+        margin: 12px;
+        background: #fff;
+        color: #000;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-all;
+        font-size: 11px;
+      }
+      iframe {
+        width: 100%;
+        height: 420px;
+        border: 1px solid #999;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>What this Safari plays</h1>
+    <pre id="out">…</pre>
+    <iframe id="site"></iframe>
+    <script type="module">
+      // What the planet's loops need (src/scene/planet/loops.ts), then how the home's planet showed: reported to the
+      // server (scripts/ios/serve.ts) and shown on the page for the simulator's screenshot.
+      const out = document.getElementById('out');
+      const result = { ua: navigator.userAgent, dpr: devicePixelRatio, width: innerWidth };
+      const show = () => (out.textContent = JSON.stringify(result, null, 1));
+      const report = () => fetch('/report', { method: 'POST', body: JSON.stringify(result) }).catch(() => {});
+      const codecs = {
+        av1_444: 'video/mp4; codecs="av01.1.04M.08.0.000"',
+        av1_420: 'video/mp4; codecs="av01.0.08M.08"',
+        h264_high: 'video/mp4; codecs="avc1.640028"',
+        hevc: 'video/mp4; codecs="hvc1.1.6.L93.B0"',
+      };
+      result.canPlay = {};
+      result.smooth = {};
+      for (const [name, type] of Object.entries(codecs)) {
+        result.canPlay[name] = document.createElement('video').canPlayType(type);
+        try {
+          const info = await navigator.mediaCapabilities.decodingInfo({
+            type: 'file',
+            video: { contentType: type, width: 400, height: 500, bitrate: 400000, framerate: 30 },
+          });
+          result.smooth[name] = `${info.supported}/${info.smooth}/${info.powerEfficient}`;
+        } catch (error) {
+          result.smooth[name] = String(error);
+        }
+      }
+      show();
+      // The still, in AVIF 4:4:4.
+      try {
+        const still = new Image();
+        still.src = '/images/planet/loops/mobile-base.avif';
+        await still.decode();
+        result.avif444 = `${still.naturalWidth}x${still.naturalHeight}`;
+      } catch (error) {
+        result.avif444 = `fails: ${error}`;
+      }
+      // A grey-tiled loop through WebGL 2: the four tiles at one pixel should read as one colour each, untinted.
+      try {
+        const video = document.createElement('video');
+        Object.assign(video, { muted: true, playsInline: true, loop: true, crossOrigin: 'anonymous' });
+        video.src = '/images/planet/loops/mobile-scarf-planes.mp4';
+        await video.play();
+        await new Promise((r) => setTimeout(r, 500));
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl2');
+        result.webgl2 = !!gl;
+        const fb = gl.createFramebuffer();
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        const pixels = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        let tint = 0;
+        let lit = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          tint = Math.max(tint, Math.abs(pixels[i] - pixels[i + 1]), Math.abs(pixels[i + 1] - pixels[i + 2]));
+          if (pixels[i] > 8) lit += 1;
+        }
+        result.planes = {
+          size: `${w}x${h}`,
+          maxTint: tint,
+          litShare: +(lit / (w * h)).toFixed(3),
+          glError: gl.getError(),
+        };
+      } catch (error) {
+        result.planes = `fails: ${error}`;
+      }
+      show();
+      await report();
+      // The home, as a visitor gets it: which planet loaded.
+      const frame = document.getElementById('site');
+      frame.src = '/' + (location.search || '');
+      await new Promise((r) => setTimeout(r, 12000));
+      try {
+        const doc = frame.contentDocument;
+        const files = doc.defaultView.performance
+          .getEntriesByType('resource')
+          .map((entry) => new URL(entry.name).pathname);
+        result.home = {
+          loops: files.filter((file) => file.includes('/planet/loops/')),
+          model: files.filter((file) => /\/models\//.test(file)),
+          three: files.filter((file) => /\/(planet|pmrem|loops)\.[\w-]+\.js$/.test(file)),
+          canvas: !!doc.querySelector('.planet-canvas'),
+        };
+      } catch (error) {
+        result.home = `fails: ${error}`;
+      }
+      show();
+      await report();
+      document.title = 'done';
+      // Then the planet as a visitor gets it, and the live planet, each taking its own screenshots (scripts/ios/shot.js).
+      location.assign('/?ios=default&next=' + encodeURIComponent('/?planete=live&ios=live'));
+    </script>
+  </body>
+</html>

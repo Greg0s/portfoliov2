@@ -7,7 +7,6 @@
  */
 import {
   ACESFilmicToneMapping,
-  Color,
   Mesh,
   MeshStandardMaterial,
   PCFShadowMap,
@@ -410,7 +409,6 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
           const material = face.material as MeshStandardMaterial;
           material.map?.dispose();
           material.map = texture;
-          material.color = new Color(0xffffff);
           material.needsUpdate = true;
           // Sent to the GPU now, rather than in the first frame of the arrival that shows it.
           renderer.initTexture(texture);

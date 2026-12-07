@@ -9,7 +9,10 @@
  * parts join as their videos arrive, from their first frame, which is the still's pose: nothing jumps.
  *
  * Each video stacks the part's colour, premultiplied by its alpha, over its alpha in grey, in AV1 without chroma
- * subsampling. Where AV1 in 4:4:4 does not play (Safari), the live planet stays.
+ * subsampling. Where AV1 in 4:4:4 does not play smoothly (Safari, on iPhone too, and computers without an AV1
+ * decoder), each part has an H.264 video whose four channels are tiled in grey (red and green on top, blue and alpha
+ * below): Safari only decodes 4:2:0, which would fringe the fox's orange, and grey holds every channel at full
+ * resolution. Where neither plays, the live planet stays.
  */
 import { LOOPS, createWind } from './wind';
 import manifest from './loops.json';
@@ -19,6 +22,8 @@ type Part = keyof typeof LOOPS;
 interface LoopPart {
   name: Part;
   src: string;
+  /** The four channels in grey tiles, in H.264. */
+  planes: string;
   x: number;
   y: number;
   w: number;
@@ -35,6 +40,11 @@ interface LoopSet {
 const SETS = manifest as unknown as Record<'desktop' | 'mobile', LoopSet>;
 /** AV1, high profile (4:4:4), 8 bits. */
 const CODEC = 'video/mp4; codecs="av01.1.04M.08.0.000"';
+/** H.264, high profile (4:2:0), level 4.0: the grey tiles. */
+const PLANES = 'video/mp4; codecs="avc1.640028"';
+
+/** How this browser plays the loops: AV1 in 4:4:4 (`stacked`), or the grey tiles in H.264 (`planes`). */
+export type LoopKind = 'stacked' | 'planes';
 /** How long without a draw before the videos pause: the journey stopped drawing the planet. */
 const IDLE = 250;
 
@@ -60,20 +70,37 @@ export interface LoopsOptions {
 /** Thrown where the loops cannot play: the live planet stays. */
 export class NoLoops extends Error {}
 
-/** Whether this browser plays the loops smoothly: AV1 in 4:4:4, and WebGL 2. */
-export async function loopsPlay(): Promise<boolean> {
+/** Whether this browser plays `codec` at all, and smoothly when it can tell. */
+async function plays(codec: string): Promise<boolean> {
   const probe = document.createElement('video');
-  if (!probe.canPlayType(CODEC)) return false;
+  if (!probe.canPlayType(codec)) return false;
   if (!('mediaCapabilities' in navigator)) return true;
   try {
     const info = await navigator.mediaCapabilities.decodingInfo({
       type: 'file',
-      video: { contentType: CODEC, width: 400, height: 500, bitrate: 400_000, framerate: 30 },
+      video: { contentType: codec, width: 400, height: 500, bitrate: 400_000, framerate: 30 },
     });
     return info.supported && info.smooth;
   } catch {
     return true;
   }
+}
+
+let kindFound: Promise<LoopKind | null> | null = null;
+
+/** How this browser plays the loops, if it does: AV1 in 4:4:4 first, lighter, then H.264. Asked once. */
+export function loopKind(): Promise<LoopKind | null> {
+  kindFound ??= (async (): Promise<LoopKind | null> => {
+    if (await plays(CODEC)) return 'stacked';
+    if (await plays(PLANES)) return 'planes';
+    return null;
+  })();
+  return kindFound;
+}
+
+/** Whether this browser plays the loops smoothly. */
+export async function loopsPlay(): Promise<boolean> {
+  return (await loopKind()) !== null;
 }
 
 /** The set whose pixels this screen shows: the smaller one as long as it is sharp enough. */
@@ -101,7 +128,12 @@ uniform vec4 rect;
 uniform float size;
 uniform float feather;
 uniform bool onlyStill;
+uniform bool planes;
 out vec4 color;
+// A grey tile's value: its luma, whatever tint the decoder's conversion gives it.
+float grey(ivec2 at) {
+  return dot(texelFetch(loop, at, 0).rgb, vec3(0.2126, 0.7152, 0.0722));
+}
 void main() {
   ivec2 p = ivec2(int(gl_FragCoord.x), int(size) - 1 - int(gl_FragCoord.y));
   vec4 below = texelFetch(still, p, 0);
@@ -110,9 +142,18 @@ void main() {
     return;
   }
   ivec2 local = p - ivec2(rect.xy);
-  // The alpha lies below the colour, a rectangle's height (rect.w) further down.
-  vec3 rgb = texelFetch(loop, local, 0).rgb;
-  float alpha = texelFetch(loop, local + ivec2(0, int(rect.w)), 0).r;
+  vec3 rgb;
+  float alpha;
+  if (planes) {
+    // Red, green, blue and alpha in grey tiles, a rectangle's width (rect.z) and height (rect.w) apart.
+    ivec2 step = ivec2(rect.zw);
+    rgb = vec3(grey(local), grey(local + ivec2(step.x, 0)), grey(local + ivec2(0, step.y)));
+    alpha = grey(local + step);
+  } else {
+    // The alpha lies below the colour, a rectangle's height (rect.w) further down.
+    rgb = texelFetch(loop, local, 0).rgb;
+    alpha = texelFetch(loop, local + ivec2(0, int(rect.w)), 0).r;
+  }
   vec2 edge = min(vec2(local) + 0.5, rect.zw - vec2(local) - 0.5);
   float weight = clamp(min(edge.x, edge.y) / feather, 0.0, 1.0);
   color = mix(below, vec4(min(rgb, vec3(alpha)), alpha), weight);
@@ -179,11 +220,14 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
   const parts = options.scarfOnly ? set.parts.filter((part) => part.name === 'scarf') : set.parts;
   const [first, ...others] = parts;
   if (!first) throw new NoLoops('No loops.');
+  const kind = await loopKind();
+  if (!kind) throw new NoLoops('The loops do not play here.');
+  const fileOf = (part: LoopPart): string => `${options.base}${kind === 'planes' ? part.planes : part.src}`;
 
   const still = new Image();
   still.src = `${options.base}${set.base}`;
   // The scarf comes with the still: the planet shows moving.
-  const [firstVideo] = await Promise.all([loadVideo(`${options.base}${first.src}`), still.decode()]);
+  const [firstVideo] = await Promise.all([loadVideo(fileOf(first)), still.decode()]);
 
   const canvas = document.createElement('canvas');
   canvas.className = 'planet-canvas';
@@ -213,6 +257,7 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
     feather: at('feather'),
     onlyStill: at('onlyStill'),
   };
+  gl.uniform1i(at('planes'), kind === 'planes' ? 1 : 0);
   gl.uniform1i(at('still'), 0);
   gl.uniform1i(at('loop'), 1);
   gl.uniform1f(uniforms.size, set.size);
@@ -268,7 +313,7 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
     for (const part of others) {
       if (gone()) return;
       try {
-        join(part, await loadVideo(`${options.base}${part.src}`));
+        join(part, await loadVideo(fileOf(part)));
       } catch {
         // Its part keeps the still's pose.
       }

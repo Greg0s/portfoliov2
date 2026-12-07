@@ -109,6 +109,36 @@ test('the planet in loops shows without its model or its scene', async ({ page, 
   expect(errors).toEqual([]);
 });
 
+test('where AV1 in 4:4:4 does not play, as in Safari, the loops come in grey H.264 tiles', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'the smoke test alone runs in WebKit');
+  // Safari's answer, in Chromium: no AV1, H.264 still.
+  await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its element, below
+    const canPlay = HTMLMediaElement.prototype.canPlayType;
+    HTMLMediaElement.prototype.canPlayType = function (type: string) {
+      return type.includes('av01') ? '' : canPlay.call(this, type);
+    };
+  });
+  const errors = trackErrors(page);
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto('./?planete=images');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-journey', 'on');
+  await page.mouse.move(200, 200);
+  await expect(html).toHaveAttribute('data-planet', 'live', { timeout: 30_000 });
+  await expect(page.locator('.planet-canvas')).toHaveCount(1);
+  await expect
+    .poll(() => requests.some((url) => /\/images\/planet\/loops\/\w+-scarf-planes\.mp4$/.test(url)))
+    .toBe(true);
+  expect(requests.filter((url) => /\/images\/planet\/loops\/\w+-[a-z]+\.mp4$/.test(url))).toEqual([]);
+  expect(requests.filter((url) => /\/models\/|\/planet\.[\w-]+\.js$/.test(url))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('drawn in software, the planet keeps its image and fetches neither its loops nor its model', async ({ page }) => {
   const errors = trackErrors(page);
   const requests: string[] = [];
