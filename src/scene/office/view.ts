@@ -33,6 +33,31 @@ const LEAN_MS = REACH === 1 ? 1100 : 700;
 const LEAN_BACK_DELAY = REACH === 1 || REACH === 6 ? 900 : 1200;
 /** `?ecran=6`: how far the head follows the mouse to the left (the right goes as far as the whole screen needs). */
 const FREE_LEFT = 4;
+/** `?ecran=6`: where the mouse brings the head all the way to the screen (−1 to 1 across the section). */
+const FREE_FULL = 0.75;
+/**
+ * `?ecran=6`: the head moves on a critically damped spring (rad/s), rather than the first-order damping: it starts and
+ * stops softly, with no kink when its target changes (the screen taken or let go). About 0.95 s to settle.
+ */
+const HEAD_SPRING = 5;
+/** `?ecran=6` on phones: how far each depth slides when the phone tilts, at the most (frame px, x and y). */
+const TILT_PAR = { far: [1.5, 1], city: [3, 2], room: [7, 6], desk: [12, 10] } as const;
+/** `?ecran=6` on phones: the tilt (degrees) that brings the head to the edge, and how fast the rest follows the hand. */
+const TILT_RANGE = 18;
+const TILT_REST = 0.004;
+
+const smooth = (t: number): number => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
+
+/** One step of a critically damped spring toward `target`: the new position and speed. */
+function spring(x: number, v: number, target: number, seconds: number): [number, number] {
+  const d = x - target;
+  const c = v + HEAD_SPRING * d;
+  const e = Math.exp(-HEAD_SPRING * seconds);
+  return [target + (d + c * seconds) * e, (v - HEAD_SPRING * c * seconds) * e];
+}
 /** `?ecran=1`: how long the mouse rests on the screen before the head leans toward it. */
 const LEAN_HOVER_MS = 220;
 /** `?ecran=3`: the scene mirrored (the screen on the left); `?ecran=5`: how far the contact's text moves left (CSS px). */
@@ -446,16 +471,25 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   /** `?ecran=6`: where the mouse last was across the section (−1 to 1), and how far the head follows it. */
   let mouseX = 0;
   let freeRight = 1;
-  const freeHead = (t: number): number => (t >= 0 ? freeRight * t ** 1.5 : -FREE_LEFT * (-t) ** 1.5);
+  const freeHead = (t: number): number => (t >= 0 ? freeRight * smooth(t / FREE_FULL) : -FREE_LEFT * smooth(-t));
+  /** `?ecran=6`: the head's speed on its spring. */
+  const speed = { x: 0, y: 0 };
   const onMove = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse' || captured) return;
     const box = section.getBoundingClientRect();
     mouseX = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
     // `?ecran=6`: while the screen is in use, the head stays on it.
+    const y = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
     if (REACH === 6) {
-      if (!using) head.tx = freeHead(mouseX);
-    } else head.tx = mouseX * (MIRROR ? -1 : 1);
-    head.ty = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
+      // The head holds still, up and down too, so that nothing on the screen slips from under the mouse.
+      if (!using) {
+        head.tx = freeHead(mouseX);
+        head.ty = y;
+      }
+    } else {
+      head.tx = mouseX * (MIRROR ? -1 : 1);
+      head.ty = y;
+    }
   };
   const onLeave = (): void => {
     head.tx = 0;
@@ -464,6 +498,33 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   if (headOn) {
     window.addEventListener('pointermove', onMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
+  }
+
+  // ---- `?ecran=6` on phones: the view follows the phone's tilt, as the head follows the mouse on computers. The way
+  // the phone is held becomes the rest, slowly; small tremors are left out, so that a phone at rest draws nothing.
+  const tiltOn = REACH === 6 && mob && !options.still && !reduce;
+  let held: [number, number] | null = null;
+  const onTilt = (event: DeviceOrientationEvent): void => {
+    if (event.beta === null || event.gamma === null || captured) return;
+    // Upright only: on its side, the axes swap.
+    if (window.screen.orientation.type.startsWith('landscape')) return;
+    held ??= [event.gamma, event.beta];
+    held[0] += (event.gamma - held[0]) * TILT_REST;
+    held[1] += (event.beta - held[1]) * TILT_REST;
+    const quiet = (v: number): number => {
+      const c = Math.max(-1, Math.min(1, v));
+      return Math.abs(c) < 0.05 ? 0 : Math.round(c * 40) / 40;
+    };
+    head.tx = quiet((event.gamma - held[0]) / TILT_RANGE);
+    head.ty = quiet(-(event.beta - held[1]) / TILT_RANGE);
+  };
+  if (tiltOn) {
+    // In place: the layers and the cartels read the same depths.
+    for (const depth of ['far', 'city', 'room', 'desk'] as const) {
+      frame.par[depth][0] = TILT_PAR[depth][0];
+      frame.par[depth][1] = TILT_PAR[depth][1];
+    }
+    window.addEventListener('deviceorientation', onTilt, { passive: true });
   }
 
   /** `?ecran=6`: the text slides with the desk once the head goes beyond the usual parallax (±1). */
@@ -502,7 +563,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   let using = lastLean.carry && lastLean.using;
   lastLean.carry = false;
   const onUse = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse' || !leanOn || REACH === 2 || MIRROR || REACH === 4) return;
+    if (event.pointerType !== 'mouse' || !leanOn || captured || REACH === 2 || MIRROR || REACH === 4) return;
     using = true;
     clearTimeout(lean.timer);
     lean.timer = 0;
@@ -522,7 +583,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   };
   let hoverTimer = 0;
   const onScreenMove = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse') return;
+    if (event.pointerType !== 'mouse' || captured) return;
     if ((REACH === 1 || REACH === 6) && !using) {
       // The mouse rests on the screen a moment: the head leans, as a click did.
       const over = event.target instanceof Node && desktop?.element.contains(event.target);
@@ -625,11 +686,19 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       state = arrivalState(arrival, frame, calm, mob);
       play(arrival > 0.01);
       // The head.
-      const k = 1 - Math.exp(-Math.min(64, delta) / 520);
-      head.x += (head.tx - head.x) * k;
-      head.y += (head.ty - head.y) * k;
-      if (Math.abs(head.tx - head.x) < 0.0005) head.x = head.tx;
-      if (Math.abs(head.ty - head.y) < 0.0005) head.y = head.ty;
+      if (REACH === 6) {
+        const seconds = Math.min(64, delta) / 1000;
+        [head.x, speed.x] = spring(head.x, speed.x, head.tx, seconds);
+        [head.y, speed.y] = spring(head.y, speed.y, head.ty, seconds);
+        if (Math.abs(head.tx - head.x) < 0.0005 && Math.abs(speed.x) < 0.002) [head.x, speed.x] = [head.tx, 0];
+        if (Math.abs(head.ty - head.y) < 0.0005 && Math.abs(speed.y) < 0.002) [head.y, speed.y] = [head.ty, 0];
+      } else {
+        const k = 1 - Math.exp(-Math.min(64, delta) / 520);
+        head.x += (head.tx - head.x) * k;
+        head.y += (head.ty - head.y) * k;
+        if (Math.abs(head.tx - head.x) < 0.0005) head.x = head.tx;
+        if (Math.abs(head.ty - head.y) < 0.0005) head.y = head.ty;
+      }
       Object.assign(lastHead, head);
       // The lean toward the screen, eased in and out, added to where the head leans.
       if (lean.value !== lean.to) {
@@ -765,6 +834,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       desktop?.element.removeEventListener('wheel', onScreenWheel);
       document.documentElement.removeEventListener('pointerleave', awayFor);
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('deviceorientation', onTilt);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       desktop?.dispose();
       cartels.dispose();
