@@ -8,7 +8,7 @@
  * together over a transparent sky, to compare with the mockup), `-- --out=<dir>` (somewhere else).
  * Playwright's Chromium is used; CHROMIUM_PATH points to another one.
  */
-import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
@@ -104,7 +104,12 @@ try {
       }
     }
   }
-  if (!isPreview) writeFileSync(join(OUT, 'placement.json'), `${JSON.stringify(placement, null, 2)}\n`);
+  if (!isPreview) {
+    // Kept for the moments and framings not rendered this time.
+    const file = join(OUT, 'placement.json');
+    const kept = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
+    writeFileSync(file, `${JSON.stringify({ ...kept, ...placement }, null, 2)}\n`);
+  }
 } finally {
   await browser.close();
   await server.close();

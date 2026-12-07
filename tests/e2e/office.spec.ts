@@ -125,7 +125,7 @@ test.describe('on desktop', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a click on the screen leans the head toward it, and the head comes back once the mouse has left', async ({
+  test('the head follows the mouse, holds still on the screen once the mouse rests there, and follows again once it has left', async ({
     page,
   }) => {
     const errors = trackErrors(page);
@@ -133,26 +133,30 @@ test.describe('on desktop', () => {
     const contact = page.locator('.contact');
     const lean = (): Promise<number> =>
       contact.evaluate((node) => parseFloat(getComputedStyle(node).getPropertyValue('--office-lean') || '0'));
-    const icon = page.locator('.office-screen [data-app="spotify"]');
-    // Over the screen, the head follows the mouse only: nothing leans before a click.
-    const box = await icon.boundingBox();
-    if (!box) throw new Error('no icon');
+    const desktop = page.locator('.office-screen .desktop');
+    await expect(desktop).toHaveAttribute('data-screen-live', '');
+    // The mouse in the middle of the scene: the head faces the window.
+    await page.mouse.move(720, 450);
+    await expect.poll(lean).toBeCloseTo(0, 0);
+    // The mouse rests on the screen's wallpaper, no click: the head goes all the way to the screen (cropped on the
+    // right at 1440 × 900), and the contact's text slides as far.
+    const box = await desktop.boundingBox();
+    if (!box) throw new Error('no screen');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(800);
-    expect(await lean()).toBe(0);
-    const at = await icon.boundingBox();
-    if (!at) throw new Error('no icon');
-    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-    // The screen is cropped on the right at 1440 × 900: the head leans, and the contact's text slides as far.
-    await expect.poll(lean).toBeGreaterThan(0);
-    await page.waitForTimeout(900);
+    await expect.poll(lean, { timeout: 4000 }).toBeGreaterThan(40);
+    await page.waitForTimeout(1500);
     const leaned = await lean();
-    expect(leaned).toBeGreaterThan(20);
-    // The mouse leaves the screen: the head comes back to face the window.
-    await page.mouse.move(200, 450);
+    // On the screen in use, the head holds still wherever the mouse goes on it.
+    const at = await desktop.boundingBox();
+    if (!at) throw new Error('no screen');
+    await page.mouse.move(at.x + 40, at.y + at.height / 2, { steps: 4 });
     await page.waitForTimeout(600);
     expect(await lean()).toBe(leaned);
-    await expect.poll(lean, { timeout: 4000 }).toBe(0);
+    // The mouse leaves the screen: a moment later, the head follows it again, here to the left.
+    await page.mouse.move(200, 450);
+    await page.waitForTimeout(500);
+    expect(await lean()).toBe(leaned);
+    await expect.poll(lean, { timeout: 4000 }).toBeLessThan(0);
     expect(errors).toEqual([]);
   });
 
@@ -304,6 +308,16 @@ test.describe('on desktop', () => {
     // A click elsewhere on the screen closes it.
     await desktop.locator('.wallpaper').dispatchEvent('click');
     await expect(desktop).not.toHaveAttribute('data-moments-open');
+    // Only the light changes: the same pictures, the same wallpaper.
+    const pictures = (): Promise<(string | null)[]> =>
+      page.evaluate(() =>
+        [
+          ...document.querySelectorAll<HTMLImageElement>(
+            '.office-live:last-child .office-layer-picture, .office-live:last-child .wallpaper',
+          ),
+        ].map((image) => image.getAttribute('src')),
+      );
+    const before = await pictures();
     await desktop.locator('.time').dispatchEvent('click');
     await desktop.locator('[data-moment-choice="nuit"]').dispatchEvent('click');
     await expect(desktop).not.toHaveAttribute('data-moments-open');
@@ -311,11 +325,23 @@ test.describe('on desktop', () => {
     await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit', { timeout: 20_000 });
     await expect(page.locator('.office-live')).toHaveCount(1, { timeout: 10_000 });
     await expect(page.locator('.office-screen [data-clock]')).toHaveText('23:10');
+    expect(await pictures()).toEqual(before);
     expect(await page.evaluate(() => (window as unknown as { events: string[] }).events)).toContain('moment');
     // The choice holds for the visit, over the hour.
     await openOffice(page, './?office=layers#contact');
     await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit');
     await expect(page.locator('.office-screen [data-clock]')).toHaveText('23:10');
+  });
+
+  test('the hour that turns during the visit fades the office into the next moment', async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 11, 7, 19, 59, 0) });
+    await openOffice(page, './?office=layers#contact');
+    await expect(page.locator('html')).toHaveAttribute('data-moment', 'crepuscule');
+    await page.clock.fastForward('01:05');
+    await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit', { timeout: 20_000 });
+    await expect(page.locator('.office-live')).toHaveCount(1, { timeout: 10_000 });
+    // Brought by the hour, the moment is not kept as a choice.
+    expect(await page.evaluate(() => sessionStorage.getItem('heure'))).toBeNull();
   });
 
   test('emptying the Recycle Bin goes dark, draws again, then owns up that nothing happened', async ({ page }) => {
@@ -429,6 +455,68 @@ test.describe('on desktop', () => {
 
 test.describe('on phones', () => {
   test.skip(({ isMobile }) => !isMobile, 'the bubble is the phones’ way');
+
+  /** Tilts the phone: left-right (`gamma`) and front-back (`beta`), in degrees. */
+  const tiltPhone = async (page: Page, gamma: number, beta: number): Promise<void> => {
+    await page.evaluate(
+      (tilt) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, ...tilt })),
+      { gamma, beta },
+    );
+  };
+  const leanOf = (page: Page): Promise<number> =>
+    page
+      .locator('.contact')
+      .evaluate((node) => parseFloat(getComputedStyle(node).getPropertyValue('--office-lean') || '0'));
+
+  /** Counts the browser's asks for the tilt, which then allows it, as Safari's `requestPermission` once allowed. */
+  const countAsks = async (page: Page): Promise<void> => {
+    await page.addInitScript(() => {
+      Object.assign(DeviceOrientationEvent, {
+        requestPermission: (): Promise<string> => {
+          Object.assign(window, { tiltAsked: ((window as unknown as { tiltAsked?: number }).tiltAsked ?? 0) + 1 });
+          return Promise.resolve('granted');
+        },
+      });
+    });
+  };
+  const asks = (page: Page): Promise<number> =>
+    page.evaluate(() => (window as unknown as { tiltAsked?: number }).tiltAsked ?? 0);
+
+  test('the view follows the phone’s tilt, from the way it is held, without asking once the tilt comes', async ({
+    page,
+  }) => {
+    await countAsks(page);
+    const errors = trackErrors(page);
+    await openOffice(page);
+    // The way the phone is held is the rest: the view faces the window.
+    await tiltPhone(page, 2, 60);
+    await page.waitForTimeout(300);
+    expect(await leanOf(page)).toBe(0);
+    // Tilted to the right, the view goes right, and the contact's text slides with the desk.
+    await tiltPhone(page, 20, 60);
+    await expect.poll(() => leanOf(page), { timeout: 4000 }).toBeGreaterThan(5);
+    // Back to the way it was held: the view comes back.
+    await tiltPhone(page, 2, 60);
+    await expect.poll(() => leanOf(page), { timeout: 4000 }).toBe(0);
+    // The tilt came without asking (Chrome): a tap on the scene asks nothing.
+    await page.locator('.contact').dispatchEvent('click');
+    await page.waitForTimeout(200);
+    expect(await asks(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('where no tilt comes before the visitor allows it (Safari), the first tap on the scene asks, once', async ({
+    page,
+  }) => {
+    await countAsks(page);
+    const errors = trackErrors(page);
+    await openOffice(page);
+    expect(await asks(page)).toBe(0);
+    await page.locator('.contact').dispatchEvent('click');
+    await page.locator('.contact').dispatchEvent('click');
+    await expect.poll(() => asks(page)).toBe(1);
+    expect(errors).toEqual([]);
+  });
 
   test('a tap on the address opens the bubble, and "Copier" says "Copié", then closes it', async ({
     page,

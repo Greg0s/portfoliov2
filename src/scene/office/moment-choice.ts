@@ -33,22 +33,39 @@ export function keepMoment(moment: Moment): void {
   }
 }
 
-/** The event the screen sends the journey with the moment asked for. */
+/** The event that asks the journey for a moment at the office: the visitor's choice, or the hour that turned. */
 export const MOMENT_EVENT = 'office-moment';
 
-/** Asks the journey to show `moment` at the office. */
-export function askMoment(moment: Moment): void {
-  window.dispatchEvent(new CustomEvent<Moment>(MOMENT_EVENT, { detail: moment }));
+export interface MomentAsked {
+  moment: Moment;
+  /** Chosen by the visitor at the screen's clock (kept for the visit), rather than brought by the hour. */
+  chosen: boolean;
 }
 
 /**
- * How far the head leans toward the screen, and whether the screen is in use, as the office on screen last drew it.
- * The office made for the next moment takes them up (`carryLean`), so that both match while one fades into the other:
- * the visitor chose with the head leaned toward the screen.
+ * Asks the journey to show `moment` at the office, fading into it. Returns whether the journey took it: with no office
+ * on the page (another page, or one not made yet), the caller sets the moment itself.
  */
-export const lastLean = { value: 0, using: false, carry: false };
+export function askMoment(moment: Moment, chosen = true): boolean {
+  return !window.dispatchEvent(
+    new CustomEvent<MomentAsked>(MOMENT_EVENT, { detail: { moment, chosen }, cancelable: true }),
+  );
+}
 
-/** The next office made starts leaning as the one on screen does. */
-export function carryLean(): void {
+/**
+ * The office on screen, as the office made for another moment takes it over (`carryOver`): whether the screen is in
+ * use, so that the head stays on it while one office fades into the other (the visitor chose at the screen's clock;
+ * where the head is, `view.ts` keeps). Only the light changes: the new office also keeps the pictures, the
+ * desk's photo and the screen's wallpaper (`view.ts`, `screen.ts`), Grégoire's ask of 7 December 2026.
+ */
+export const lastLean = { using: false, carry: false };
+
+/** The next office made takes over from the one on screen: same pictures, same wallpaper, same head. */
+export function carryOver(): void {
   lastLean.carry = true;
+}
+
+/** Whether the office being made takes over from the one on screen (`carryOver`). */
+export function carryingOver(): boolean {
+  return lastLean.carry;
 }

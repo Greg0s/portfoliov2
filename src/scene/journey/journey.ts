@@ -54,7 +54,7 @@ import type { Mat4 } from './camera3d';
 import type { Handoff } from '../planet/handoff';
 import type { LivePlanet } from '../planet/planet';
 import type { OfficeView } from '../office/view';
-import { carryLean, keepMoment, MOMENT_EVENT } from '../office/moment-choice';
+import { carryOver, CLOCK, keepMoment, MOMENT_EVENT, type MomentAsked } from '../office/moment-choice';
 import type { OfficeScene } from '../office/live';
 import { asMoment, type Moment } from '../time';
 import { withBase } from '../../lib/url';
@@ -95,6 +95,8 @@ import { styler } from './styler';
  * two moments looked alike there (Grégoire's choice of 12 November 2026); only the office keeps them.
  */
 const LIGHT = { sky: 0.7, stars: 0.8 } as const;
+/** How long the time-lapse from one moment to another lasts, in ms (office spec §6). */
+const TIMELAPSE_MS = 3600;
 
 /** At rest, the time between two frames, in ms. */
 const AMBIENT_FRAME = 50;
@@ -1753,6 +1755,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   let isOfficeSlow = officeMode === 'layers' || !options.webgl || (officeMode !== 'live' && isSlow('office'));
   let didOfficeFail = false;
   let lastOfficeDraw = 0;
+  // The office a moment's time-lapse leaves, drawn under the sweep until it is gone.
+  let setting: OfficeView | null = null;
   let officeFraming = '';
   /** What the live office's view draws: its scene's framing, moment and kind, for keeping it. */
   let officeScene: Omit<KeptOffice, 'scene'> = { framing: 'desktop', moment: 'crepuscule', kind: 'live' };
@@ -2004,6 +2008,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // While the layers get ready to take over, the live office stays as it is.
     if (arrival <= 0 || isOfficeReplacing) return;
     officeView.update(arrival, now, previousDraw ? now - previousDraw : 16);
+    setting?.update(arrival, now, previousDraw ? now - previousDraw : 16);
     if (officeSampler && previousDraw > 0) {
       shouldRedraw = true;
       const verdict = officeSampler.add(now - previousDraw);
@@ -2056,20 +2061,70 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   }
 
   /**
+   * The next moment comes over the scene as a sweep (office spec §6): from the top of the sky toward night, from the
+   * horizon up toward the day.
+   */
+  function sweep(incoming: HTMLElement, next: Moment, ms: number): Animation {
+    const isSweepingDown = next === 'nuit';
+    const mask = `linear-gradient(${isSweepingDown ? 'to bottom' : 'to top'}, #000 38%, transparent 62%)`;
+    for (const prefix of ['', '-webkit-']) {
+      incoming.style.setProperty(`${prefix}mask-image`, mask);
+      incoming.style.setProperty(`${prefix}mask-size`, '100% 300%');
+      incoming.style.setProperty(`${prefix}mask-repeat`, 'no-repeat');
+    }
+    incoming.style.opacity = '1';
+    const [from, to] = down ? ['0 100%', '0 0%'] : ['0 0%', '0 100%'];
+    const animation = incoming.animate(
+      [
+        { maskPosition: from, webkitMaskPosition: from },
+        { maskPosition: to, webkitMaskPosition: to },
+      ] as Keyframe[],
+      { duration: ms, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'forwards' },
+    );
+    void animation.finished.then(() => {
+      for (const prefix of ['', '-webkit-'])
+        ['mask-image', 'mask-size', 'mask-repeat'].forEach((name) => {
+          incoming.style.removeProperty(`${prefix}${name}`);
+        });
+    });
+    return animation;
+  }
+
+  /** The screens' clocks run through the hours to the chosen moment's, as in a time-lapse. */
+  function raceClocks(host: HTMLElement, next: Moment, ms: number): void {
+    const clocks = [...host.querySelectorAll<HTMLElement>('.office-screen [data-clock]')];
+    const [h = 0, m = 0] = (clocks[0]?.textContent ?? '').split(':').map(Number);
+    const start = h * 60 + m;
+    const [th = 0, tm = 0] = CLOCK[next].split(':').map(Number);
+    const span = (th * 60 + tm - start + 1440) % 1440;
+    const t0 = performance.now();
+    const tick = (now: number): void => {
+      const t = Math.min(1, (now - t0) / ms);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      const at = Math.round(start + span * e) % 1440;
+      const text = `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
+      for (const clock of clocks) clock.textContent = text;
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /**
    * The visitor asks for another moment at the screen's clock (office spec §6). The office at that moment is prepared
    * behind the one on screen, hidden (`.office-live.outgoing ~ .office-live`), its pictures decoded and drawn where it
    * rests, leaning as the one on screen leans; then it fades in over it for 1.6 s, on the compositor, and the former
    * office goes once covered. Nothing on screen is ever unplaced or blank, so nothing blinks. A computer keeps its live
    * office, made afresh at that moment (a second or so); a computer already on its layers takes those of that moment.
-   * The choice holds for the visit (`keepMoment`), kept before the new office is made, whose clock shows it.
+   * The visitor's choice holds for the visit (`keepMoment`), kept before the new office is made, whose clock shows it;
+   * the hour that turns during the visit (6 am, noon, 8 pm) plays the same change, kept for nothing.
    */
-  function switchMoment(next: Moment): void {
-    if (!office || isOfficeReplacing || !officeView || asMoment(html.dataset.moment) === next) return;
+  function switchMoment(next: Moment, chosen: boolean): boolean {
+    if (!office || isOfficeReplacing || !officeView || asMoment(html.dataset.moment) === next) return false;
     const host = office;
     const outgoing = [...host.querySelectorAll<HTMLElement>(':scope > .office-live')].pop();
-    if (!outgoing) return;
+    if (!outgoing) return false;
     isOfficeReplacing = true;
-    keepMoment(next);
+    if (chosen) keepMoment(next);
     outgoing.classList.add('outgoing');
     const former = officeView;
     const isLive = officeScene.kind === 'live' && !layersOnly();
@@ -2094,7 +2149,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
           : await prepareLayersScene(host, host, { moment: next });
         standInScene = { framing, moment: next, kind };
         if (kind === 'live') made.whenLost(onOfficeLost);
-        carryLean();
+        carryOver();
         return viewOffice(host, host, made, { moment: next, still: options.still, at: 1 });
       })
       .then(async (created) => {
@@ -2114,14 +2169,17 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         if (incoming instanceof HTMLElement && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           // Two frames first, so that the incoming office is painted, hidden, before its fade starts.
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          const fade = incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: 1600,
-            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-            fill: 'forwards',
-          });
+          const fade = sweep(incoming, next, TIMELAPSE_MS);
+          created.playIn(TIMELAPSE_MS);
+          // The former office keeps being drawn under the sweep: the head moves it still, and its sun sets.
+          former.playOut(TIMELAPSE_MS);
+          setting = former;
+          if (chosen) raceClocks(host, next, TIMELAPSE_MS);
           await fade.finished.catch(() => undefined);
+          setting = null;
           former.dispose();
           fade.cancel();
+          incoming.style.removeProperty('opacity');
         } else {
           former.dispose();
         }
@@ -2130,9 +2188,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         outgoing.classList.remove('outgoing');
         isOfficeReplacing = false;
       });
+    return true;
   }
+  // The visitor's choice at the screen's clock, or the hour that turned (Base.astro): taken, the event is cancelled.
   const onMomentAsked = (event: Event): void => {
-    switchMoment((event as CustomEvent<Moment>).detail);
+    const { moment, chosen: isChosen } = (event as CustomEvent<MomentAsked>).detail;
+    if (switchMoment(moment, isChosen)) event.preventDefault();
   };
   window.addEventListener(MOMENT_EVENT, onMomentAsked);
 
@@ -2284,7 +2345,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     followCamera(elapsed);
     if (showcase.update(elapsed)) shouldRedraw = true;
     holdWhileTurning(!showcase.settled());
-    const isAtRest = !glide && current === target && pointer.settled() && !shouldRedraw && !officeView?.busy();
+    const isAtRest =
+      !glide && current === target && pointer.settled() && !shouldRedraw && !officeView?.busy() && !setting?.busy();
     // Before the ambient motions start, nothing moves at rest: the frame drawn last still holds. The frame where the
     // camera comes to rest is always drawn, so that it says where it rests.
     if (isAtRest && isRestDrawn && (now - lastDraw < AMBIENT_FRAME || !ambient.started())) {

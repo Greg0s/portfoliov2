@@ -20,7 +20,7 @@
  * LinkedIn again; the email is left out. The taskbar's clock shows the visitor's time, or a time of the moment they
  * chose; on a computer it opens a panel with the scene's three moments (office spec §6).
  */
-import { askMoment, chosenMoment, CLOCK } from './moment-choice';
+import { askMoment, carryingOver, chosenMoment, CLOCK } from './moment-choice';
 import { track } from '../../motion/analytics';
 import { reachedBySwitch } from '../../motion/language';
 import { takeFirstWallpaper } from './first-draw';
@@ -127,8 +127,8 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     wallpaper.src = next;
     return wallpaper;
   };
-  // In the other language, the screen keeps the wallpaper it showed.
-  drawWallpaper(reachedBySwitch());
+  // In the other language, or at another moment of the day, the screen keeps the wallpaper it showed.
+  drawWallpaper(reachedBySwitch() || carryingOver());
 
   // ---- Windows: Firefox and Thunderbird are in the template, the apps come from their modules.
   const windows = new Map<string, HTMLElement>();
