@@ -74,4 +74,18 @@ describe('moment changes', () => {
     vi.advanceTimersByTime(24 * 3_600_000);
     expect(seen).toHaveLength(3);
   });
+
+  it('stop once the visitor chose a moment at the office', () => {
+    vi.useFakeTimers({ now: at(11, 59) });
+    const store = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', { getItem: (key: string) => store.get(key) ?? null });
+    const seen: string[] = [];
+    const stop = onMomentChange((moment) => seen.push(moment), '');
+    vi.advanceTimersByTime(2 * 60_000);
+    store.set('heure', 'aube');
+    vi.advanceTimersByTime(8 * 3_600_000);
+    expect(seen).toEqual(['crepuscule']);
+    stop();
+    vi.unstubAllGlobals();
+  });
 });

@@ -106,6 +106,7 @@ Trois moments selon l'heure locale du visiteur : la nuit de 20 h à 6 h, l'aube 
 
 - Au bureau, l'aube montre un ciel du bleu nuit au rose pâle, la ville dans l'ombre bleutée et la lune pleine ; le crépuscule, un ciel de l'indigo à l'orange profond, le soleil qui se couche entre deux collines et beaucoup de fenêtres allumées ; la nuit, un ciel bleu nuit avec la lune, la ville illuminée et la pièce éclairée par la lampe et l'écran (spec du bureau, section 4).
 - Si la période change pendant la visite (à 6 h, midi ou 20 h), le bureau passe de l'une à l'autre.
+- Sur ordinateur, le visiteur peut choisir le moment à l'horloge de l'écran du bureau (choix de Grégoire du 7 décembre 2026, spec du bureau, section 6) : le bureau passe à ce moment en fondu, et le choix tient pour le reste de la visite.
 - Un paramètre d'URL `?heure=aube|crepuscule|nuit` force une période, pour les tests et les captures.
 
 ### 5.4 Mise en page et composants
@@ -287,7 +288,7 @@ Ajoutées le 17 novembre 2026, à la demande de Grégoire (`src/motion/analytics
 - **Umami**, hébergé par Grégoire sur Vercel, sans cookie. Son script compte les pages, y compris les changements de page du routeur d'Astro, sans leurs ancres (`#projets` reste l'accueil).
 - **Chargé après l'événement `load`**, jamais dans le `<head>` : même en `async`, il retenait l'arrivée sur l'accueil le temps de venir de Vercel (mesuré : 800 ms de retard pour un script lent de 800 ms ; plus aucun retard une fois chargé après `load`, même lent de 3 s).
 - **Seulement sur le domaine du site** : les tests, Lighthouse et les aperçus ne le chargent pas.
-- **Événements**, comptés par un seul écouteur de clics qui ne modifie aucun clic (les attributs `data-umami-event` d'Umami transformeraient un lien interne en rechargement complet et casseraient la plongée et le changement de langue) : `case-study` (projet ; depuis l'anneau ou « Projet suivant »), `language` (langue choisie), `email` (ouvrir le mail ou copier l'adresse), `linkedin`, `github`, `cv`, `instagram`, `bin-open` et `bin-empty` (la Corbeille de l'écran du bureau, sur ordinateur : ouverte, puis vidée par « Oui », ce qui relance le tirage dans le noir), et `outbound` (adresse) pour les autres liens sortants (sites des projets, photos du mur, lettre de recommandation).
+- **Événements**, comptés par un seul écouteur de clics qui ne modifie aucun clic (les attributs `data-umami-event` d'Umami transformeraient un lien interne en rechargement complet et casseraient la plongée et le changement de langue) : `case-study` (projet ; depuis l'anneau ou « Projet suivant »), `language` (langue choisie), `email` (ouvrir le mail ou copier l'adresse), `linkedin`, `github`, `cv`, `instagram`, `bin-open` et `bin-empty` (la Corbeille de l'écran du bureau, sur ordinateur : ouverte, puis vidée par « Oui », ce qui relance le tirage dans le noir), `moment` (le moment choisi à l'horloge de l'écran du bureau, sur ordinateur), et `outbound` (adresse) pour les autres liens sortants (sites des projets, photos du mur, lettre de recommandation).
 
 ## 8. Contenu
 

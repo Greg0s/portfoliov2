@@ -40,9 +40,18 @@ export function msUntilNextChange(date: Date): number {
   return next.getTime() - date.getTime();
 }
 
+/** Whether the visitor chose a moment at the office during this visit (`src/scene/office/moment-choice.ts`). */
+function chosenInVisit(): boolean {
+  try {
+    return sessionStorage.getItem('heure') !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Calls `listener` with the new moment each time it changes during the visit. Returns a function that stops
- * listening. A moment forced by the URL never changes.
+ * listening. A moment forced by the URL never changes, nor one the visitor chose.
  */
 export function onMomentChange(listener: (moment: Moment) => void, search = location.search): () => void {
   if (momentFromSearch(search)) return () => undefined;
@@ -51,7 +60,8 @@ export function onMomentChange(listener: (moment: Moment) => void, search = loca
     // A few seconds past the hour, so that a slightly early timer does not miss the change.
     timer = setTimeout(
       () => {
-        listener(momentAt(new Date()));
+        // A moment the visitor chose at the office holds for the visit.
+        if (!chosenInVisit()) listener(momentAt(new Date()));
         schedule();
       },
       msUntilNextChange(new Date()) + 1000,
@@ -68,7 +78,14 @@ export function onMomentChange(listener: (moment: Moment) => void, search = loca
  * tint is right on the first paint, before any module loads.
  */
 export function applyMoment(): void {
-  const forced = new URLSearchParams(location.search).get('heure');
+  // The URL's moment, else the one the visitor chose at the office for this visit (`src/scene/office/moment-choice.ts`).
+  let chosen: string | null = null;
+  try {
+    chosen = sessionStorage.getItem('heure');
+  } catch {
+    // Storage refused: the hour decides.
+  }
+  const forced = new URLSearchParams(location.search).get('heure') ?? chosen;
   const hour = new Date().getHours();
   const moment =
     forced === 'aube' || forced === 'crepuscule' || forced === 'nuit'

@@ -291,6 +291,33 @@ test.describe('on desktop', () => {
     await expect(desktop).toHaveAttribute('data-open', '');
   });
 
+  test("the clock's panel changes the scene's moment, for the rest of the visit", async ({ page }) => {
+    await page.addInitScript(() => {
+      const events: string[] = [];
+      Object.assign(window, { events, umami: { track: (name: string) => events.push(name) } });
+    });
+    await openOffice(page, './?office=layers&heure=crepuscule#contact');
+    const desktop = page.locator('.office-screen .desktop');
+    await expect(desktop).toHaveAttribute('data-screen-live', '');
+    await desktop.locator('.time').dispatchEvent('click');
+    await expect(desktop).toHaveAttribute('data-moments-open', '');
+    // A click elsewhere on the screen closes it.
+    await desktop.locator('.wallpaper').dispatchEvent('click');
+    await expect(desktop).not.toHaveAttribute('data-moments-open');
+    await desktop.locator('.time').dispatchEvent('click');
+    await desktop.locator('[data-moment-choice="nuit"]').dispatchEvent('click');
+    await expect(desktop).not.toHaveAttribute('data-moments-open');
+    // The office at night fades in over the one at dusk, which then goes.
+    await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit', { timeout: 20_000 });
+    await expect(page.locator('.office-live')).toHaveCount(1, { timeout: 10_000 });
+    await expect(page.locator('.office-screen [data-clock]')).toHaveText('23:10');
+    expect(await page.evaluate(() => (window as unknown as { events: string[] }).events)).toContain('moment');
+    // The choice holds for the visit, over the hour.
+    await openOffice(page, './?office=layers#contact');
+    await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit');
+    await expect(page.locator('.office-screen [data-clock]')).toHaveText('23:10');
+  });
+
   test('emptying the Recycle Bin goes dark, draws again, then owns up that nothing happened', async ({ page }) => {
     // Umami's stand-in: the bin's opening and its emptying are counted (src/motion/analytics.ts).
     await page.addInitScript(() => {

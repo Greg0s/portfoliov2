@@ -12,6 +12,7 @@ import { getImage } from 'astro:assets';
 import { config } from '../../config';
 import { t, type Locale } from '../../i18n';
 import { withBase } from '../../lib/url';
+import { CLOCK } from '../../scene/office/moment-choice';
 
 interface Props {
   locale: Locale;
@@ -336,6 +337,27 @@ const binIcon = image('taskbar/recycle-bin.webp');
         <path d="M4 11V7.5a4 4 0 0 1 8 0V11l1 1.2H3z"></path>
         <path d="M6.6 13.6a1.5 1.5 0 0 0 2.8 0"></path>
       </svg>
+    </div>
+
+    <!-- The clock's panel (office spec §6): the scene's three moments, as Windows' calendar panel opens over the tray. -->
+    <div class="moments" data-moments>
+      <div class="moments-title">{label('screen.moments')}</div>
+      {(['aube', 'crepuscule', 'nuit'] as const).map((moment) => (
+        <span class="moment" data-moment-choice={moment}>
+          <svg width="18" height="18" viewBox="0 0 18 18" class="thin">
+            {moment === 'nuit' ? (
+              <path d="M12.5 11.8A5.5 5.5 0 0 1 6.2 3.5a5.5 5.5 0 1 0 6.3 8.3z" />
+            ) : (
+              <>
+                <path d="M2 13h14M5 13a4 4 0 0 1 8 0" />
+                <path d={moment === 'aube' ? 'M9 3.5v3M7.5 5L9 3.5 10.5 5' : 'M9 3.5v3M7.5 5L9 6.5 10.5 5'} />
+              </>
+            )}
+          </svg>
+          <span class="moment-name">{label(`screen.${moment}`)}</span>
+          <span class="moment-time">{CLOCK[moment]}</span>
+        </span>
+      ))}
     </div>
   </div>
 </template>
@@ -1025,12 +1047,119 @@ const binIcon = image('taskbar/recycle-bin.webp');
     font-variant-numeric: tabular-nums;
   }
 
+  /* The clock opens the moments' panel once the camera rests (desktop only), as the tray's clock does in Windows 11. */
+  .time {
+    margin: 0 -6px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: background-color 120ms ease;
+  }
+
+  :global([data-screen-live]:not([data-frozen])) .time {
+    pointer-events: auto;
+  }
+
+  :global([data-screen-live]:not([data-frozen])) .time:hover,
+  :global([data-moments-open]) .time {
+    background: rgb(255 255 255 / 8%);
+  }
+
+  /* The panel: in 180 ms from a little lower, out in 120 ms, as the dialogs. */
+  .moments {
+    position: absolute;
+    right: 12px;
+    bottom: 60px;
+    z-index: 100001;
+    box-sizing: border-box;
+    width: 320px;
+    padding: 16px 12px 12px;
+    border-radius: 8px;
+    background: rgb(44 44 46 / 96%);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 8%),
+      0 16px 48px rgb(0 0 0 / 55%);
+    font-size: 14px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    translate: 0 8px;
+    transition:
+      opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
+      translate 120ms cubic-bezier(0.23, 1, 0.32, 1),
+      visibility 120ms;
+  }
+
+  :global([data-moments-open]) .moments {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    translate: 0 0;
+    transition-duration: 180ms;
+  }
+
+  .moments-title {
+    padding: 0 8px 10px;
+    font-weight: 600;
+  }
+
+  .moment {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 40px;
+    padding: 0 10px;
+    border-radius: 4px;
+  }
+
+  .moment svg {
+    flex: none;
+    stroke: #fff;
+  }
+
+  .moment-name {
+    flex: 1;
+  }
+
+  .moment-time {
+    color: rgb(255 255 255 / 60%);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .moment:hover {
+    background: rgb(255 255 255 / 6%);
+  }
+
+  /* The moment shown: a blue mark on its left, as Windows marks the item in use. */
+  :global(html[data-moment='aube']) [data-moment-choice='aube'],
+  :global(html[data-moment='crepuscule']) [data-moment-choice='crepuscule'],
+  :global(html[data-moment='nuit']) [data-moment-choice='nuit'] {
+    position: relative;
+    background: rgb(255 255 255 / 8%);
+  }
+
+  :global(html[data-moment='aube']) [data-moment-choice='aube']::before,
+  :global(html[data-moment='crepuscule']) [data-moment-choice='crepuscule']::before,
+  :global(html[data-moment='nuit']) [data-moment-choice='nuit']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 12px;
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background: #60cdff;
+  }
+
   /* With reduced motion, the windows only fade. */
   @media (prefers-reduced-motion: reduce) {
     .firefox,
     .mail,
     .dialog {
       scale: 1 !important;
+    }
+
+    .moments {
+      translate: 0 0;
     }
   }
 </style>

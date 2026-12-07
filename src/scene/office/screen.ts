@@ -17,8 +17,10 @@
  * happened. The wallpaper is one of Grégoire's photos, drawn at random. On phones, with no mouse to hover the links,
  * a tap on the screen opens the pages in turn (Grégoire's choice, 5 November 2026): the first tap opens LinkedIn as a
  * hover would, the next one shrinks Firefox back, the third opens GitHub, and so on through the CV and Instagram, then
- * LinkedIn again; the email is left out. The taskbar's clock shows the visitor's time.
+ * LinkedIn again; the email is left out. The taskbar's clock shows the visitor's time, or a time of the moment they
+ * chose; on a computer it opens a panel with the scene's three moments (office spec §6).
  */
+import { askMoment, chosenMoment, CLOCK } from './moment-choice';
 import { track } from '../../motion/analytics';
 import { reachedBySwitch } from '../../motion/language';
 import { takeFirstWallpaper } from './first-draw';
@@ -575,6 +577,28 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   function refreshBin(): void {
     element.toggleAttribute('data-bin-live', live && !options.mobile && !top() && dialog === '' && !crashing);
   }
+  // ---- The clock's panel: the scene's three moments (office spec §6). A click on the clock opens it, a click anywhere
+  // else on the screen closes it, and choosing a moment asks the journey for it.
+  const showMoments = (on: boolean): void => {
+    element.toggleAttribute('data-moments-open', on);
+  };
+  element.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const asked = target.closest<HTMLElement>('[data-moment-choice]')?.dataset.momentChoice;
+    if (asked === 'aube' || asked === 'crepuscule' || asked === 'nuit') {
+      showMoments(false);
+      track('moment', { moment: asked });
+      askMoment(asked);
+      return;
+    }
+    if (target.closest('[data-moments]')) return;
+    if (target.closest('.time') && element.hasAttribute('data-screen-live') && !crashing) {
+      showMoments(!element.hasAttribute('data-moments-open'));
+      return;
+    }
+    showMoments(false);
+  });
   element.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -601,10 +625,13 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     month: '2-digit',
     year: 'numeric',
   });
+  // Once the visitor chose a moment, the clock shows a time of that moment.
+  const chosenTime = ((moment) => (moment ? CLOCK[moment] : null))(chosenMoment());
   const tick = (): void => {
     const now = new Date();
     if (clock)
-      clock.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      clock.textContent =
+        chosenTime ?? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     if (date) date.textContent = dateFormat.format(now);
   };
   tick();
@@ -621,6 +648,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
       // The screen takes the phones' taps only once the camera is at rest.
       if (options.mobile) element.style.pointerEvents = live ? 'auto' : 'none';
       element.toggleAttribute('data-screen-live', live && !options.mobile);
+      if (!live) showMoments(false);
       if (!live && !crashing) {
         // The camera leaves the desk: the screen forgets what was opened.
         chosen = '';
