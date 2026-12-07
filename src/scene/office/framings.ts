@@ -6,6 +6,7 @@
  */
 import { PerspectiveCamera } from 'three';
 import { DEG } from './common';
+import { REACH } from './reach';
 
 export type Framing = 'desktop' | 'mobile';
 
@@ -20,7 +21,7 @@ export interface FramingSpec {
 }
 
 export const FRAMINGS: Record<Framing, FramingSpec> = {
-  desktop: { w: 1440, h: 900, fov: 62, pos: [0, 1.2, 0], pitch: -3, yaw: 0 },
+  desktop: { w: 1440, h: 900, fov: REACH === 5 ? 70 : 62, pos: [0, 1.2, 0], pitch: -3, yaw: 0 },
   mobile: { w: 390, h: 844, fov: 80, pos: [0.1, 1.4, 0.35], pitch: 7, yaw: -13 },
 };
 

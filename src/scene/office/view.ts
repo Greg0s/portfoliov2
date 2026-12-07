@@ -12,6 +12,7 @@ import { drawJump, jumpStars, prepareJump } from './jump';
 import type { Head, OfficeScene, PictureSource } from './live';
 import { MOMENTS } from './moments';
 import { lastLean } from './moment-choice';
+import { REACH } from './reach';
 import { createScreen, type Screen } from './screen';
 import { createCartels, type WallPicture } from './wall';
 import { quadMatrix } from '../../lib/quad';
@@ -28,8 +29,13 @@ import type { Moment } from '../time';
  */
 const LEAN_MARGIN = 72;
 const LEAN_MAX = 22;
-const LEAN_MS = 700;
-const LEAN_BACK_DELAY = 1200;
+const LEAN_MS = REACH === 1 ? 1100 : 700;
+const LEAN_BACK_DELAY = REACH === 1 ? 900 : 1200;
+/** `?ecran=1`: how long the mouse rests on the screen before the head leans toward it. */
+const LEAN_HOVER_MS = 220;
+/** `?ecran=3`: the scene mirrored (the screen on the left); `?ecran=5`: how far the contact's text moves left (CSS px). */
+const MIRROR = REACH === 3;
+const TEXT_SHIFT = REACH === 5 ? 36 : MIRROR ? -40 : 0;
 
 /** The screen's picture, 1280 × 800 like the 16:10 monitor. */
 const SCREEN_PX = [1280, 800] as const;
@@ -184,6 +190,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const headOn = !mob && !options.still && !reduce;
 
   const root = el('div', 'office-live');
+  if (MIRROR && !mob) root.dataset.mirror = '';
   root.setAttribute('aria-hidden', 'true');
   const back = el('div', 'office-frame', root);
   root.append(live.element);
@@ -436,7 +443,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const onMove = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse') return;
     const box = section.getBoundingClientRect();
-    head.tx = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
+    head.tx = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1)) * (MIRROR ? -1 : 1);
     head.ty = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
   };
   const onLeave = (): void => {
@@ -481,7 +488,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   let using = lastLean.carry && lastLean.using;
   lastLean.carry = false;
   const onUse = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse' || !leanOn) return;
+    if (event.pointerType !== 'mouse' || !leanOn || REACH === 2 || MIRROR || REACH === 4) return;
     using = true;
     clearTimeout(lean.timer);
     lean.timer = 0;
@@ -497,8 +504,23 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       leanTo(0);
     }, LEAN_BACK_DELAY);
   };
+  let hoverTimer = 0;
   const onScreenMove = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse' || !using) return;
+    if (event.pointerType !== 'mouse') return;
+    if (REACH === 1 && !using) {
+      // The mouse rests on the screen a moment: the head leans, as a click did.
+      const over = event.target instanceof Node && desktop?.element.contains(event.target);
+      if (!over) {
+        clearTimeout(hoverTimer);
+        hoverTimer = 0;
+      } else if (!hoverTimer && leanOn)
+        hoverTimer = window.setTimeout(() => {
+          hoverTimer = 0;
+          onUse(event);
+        }, LEAN_HOVER_MS);
+      return;
+    }
+    if (!using) return;
     if (event.target instanceof Node && desktop?.element.contains(event.target)) {
       clearTimeout(lean.timer);
       lean.timer = 0;
@@ -512,6 +534,13 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     event.preventDefault();
     event.stopPropagation();
   };
+  if (REACH === 4 && desktop && !mob) {
+    desktop.element.dataset.reach = '4';
+    // The weather says the moment the scene shows, as the clock's panel names it.
+    const name = desktop.element.querySelector(`[data-moment-choice="${moment}"] .moment-name`)?.textContent;
+    const weather = desktop.element.querySelector('[data-weather-name]');
+    if (name && weather) weather.textContent = name;
+  }
   let leanOn = false;
   const contactSection = section.closest<HTMLElement>('.contact');
   if (desktop && !mob && !options.still) {
@@ -523,6 +552,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
 
   // ---- Fitting the frame to the section.
   let fit: Fit = { k: 1, x: 0, y: 0 };
+  /** `?ecran=2`: the lean the head always keeps, for the whole screen to show at this format. */
+  let restLean = 0;
   const resize = (): void => {
     const width = section.clientWidth;
     const height = section.clientHeight;
@@ -533,6 +564,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     back.style.transform = transform;
     front.style.transform = transform;
     live.resize(width, height, fit);
+    if (REACH === 2) restLean = leanNeeded();
     const ratio = Math.min(2, window.devicePixelRatio || 1) * fit.k;
     jumpCanvas.width = Math.round(jumpW * ratio);
     jumpCanvas.height = Math.round(jumpH * ratio);
@@ -588,9 +620,14 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         lean.value = t >= 1 ? lean.to : lean.from + (lean.to - lean.from) * e;
       }
       if (latest === view) Object.assign(lastLean, { value: lean.value, using });
-      const eye: Head = { x: head.x + lean.value, y: head.y };
+      const eye: Head = { x: head.x + lean.value + restLean, y: head.y };
       // The contact's text slides as far as the screen, so that it stays beside it rather than over it.
-      if (contactSection) setStyle(contactSection, '--office-lean', px(lean.value * frame.par.desk[0] * fit.k));
+      if (contactSection)
+        setStyle(
+          contactSection,
+          '--office-lean',
+          px((lean.value + restLean) * frame.par.desk[0] * fit.k + (mob ? 0 : TEXT_SHIFT)),
+        );
       const shift = (par: readonly [number, number]): string =>
         `translate3d(${(-eye.x * par[0]).toFixed(2)}px, ${(-eye.y * par[1]).toFixed(2)}px, 0)`;
       setStyle(far, 'transform', shift(frame.par.far));
@@ -654,7 +691,10 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         cartels.move(eye);
         setStyle(screen, 'visibility', drawn.screenShown ? 'visible' : 'hidden');
         if (drawn.screenShown) {
-          setStyle(screen, 'transform', quadMatrix(SCREEN_PX[0], SCREEN_PX[1], drawn.placement.screen));
+          const [q0, q1, q2, q3] = drawn.placement.screen;
+          // Mirrored, its left edge goes on the scene's right, for the mirror to bring it back readable.
+          const corners = MIRROR ? ([q1, q0, q3, q2] as const) : drawn.placement.screen;
+          setStyle(screen, 'transform', quadMatrix(SCREEN_PX[0], SCREEN_PX[1], corners));
         }
         setStyle(screen, 'opacity', drawn.opacity.desk.toFixed(3));
         if (sunHalo && drawn.sun) {
@@ -698,6 +738,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         a.cancel();
       });
       clearTimeout(lean.timer);
+      clearTimeout(hoverTimer);
       // Let go for the office at another moment, which leans the text itself from now on, it leaves it where it is.
       if (latest === view) contactSection?.style.removeProperty('--office-lean');
       window.removeEventListener('pointermove', onScreenMove);

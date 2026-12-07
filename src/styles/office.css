@@ -375,3 +375,12 @@
 .office-live.outgoing ~ .office-live {
   opacity: 0;
 }
+
+/* `?ecran=3` (proposal of 7 December 2026): the scene mirrored, the screen on the left; its texts read right. */
+.office-live[data-mirror] {
+  scale: -1 1;
+}
+
+.office-live[data-mirror] :is(.office-cartel, .office-disc > span, .office-planet-label) {
+  scale: -1 1;
+}

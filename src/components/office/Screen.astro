@@ -293,6 +293,19 @@ const binIcon = image('taskbar/recycle-bin.webp');
     </div>
 
     <div class="taskbar"></div>
+    <!-- `?ecran=4` (proposal of 7 December 2026): Windows 11's weather, on the taskbar's left, opens the moments. -->
+    <span class="weather" data-weather>
+      <svg width="22" height="22" viewBox="0 0 18 18" class="thin">
+        <path d="M2 13h14M5 13a4 4 0 0 1 8 0" />
+        <path d="M9 3.5v3M7.5 5L9 6.5 10.5 5" />
+      </svg>
+      <span class="weather-text">
+        <span class="weather-temp">12°C</span>
+        <span class="weather-name" data-weather-name>
+          {label('screen.moments')}
+        </span>
+      </span>
+    </span>
     <div class="apps">
       {APPS.map((name, index) => (
         <span class="app" data-app={name} style={icon(index, 26)} />
@@ -1062,6 +1075,61 @@ const binIcon = image('taskbar/recycle-bin.webp');
   :global([data-screen-live]:not([data-frozen])) .time:hover,
   :global([data-moments-open]) .time {
     background: rgb(255 255 255 / 8%);
+  }
+
+  /* `?ecran=4`: the weather on the taskbar's left opens the panel above it; maximized windows snap to what shows. */
+  .weather {
+    position: absolute;
+    left: 8px;
+    bottom: 0;
+    z-index: 100001;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    margin-bottom: 4px;
+    padding: 0 10px 0 6px;
+    border-radius: 4px;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.25;
+    transition: background-color 120ms ease;
+  }
+
+  .weather svg {
+    stroke: #ffd08a;
+  }
+
+  .weather-text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .weather-name {
+    color: rgb(255 255 255 / 70%);
+  }
+
+  :global([data-reach='4']) .weather {
+    display: flex;
+  }
+
+  :global([data-reach='4'][data-screen-live]:not([data-frozen])) .weather {
+    pointer-events: auto;
+  }
+
+  :global([data-reach='4'][data-screen-live]:not([data-frozen])) .weather:hover,
+  :global([data-reach='4'][data-moments-open]) .weather {
+    background: rgb(255 255 255 / 8%);
+  }
+
+  :global([data-reach='4']) .moments {
+    left: 12px;
+    right: auto;
+  }
+
+  :global([data-reach='4']) .firefox {
+    width: 1080px;
+    border-radius: 0 8px 8px 0;
   }
 
   /* The panel: in 180 ms from a little lower, out in 120 ms, as the dialogs. */

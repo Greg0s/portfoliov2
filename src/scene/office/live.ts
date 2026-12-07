@@ -26,6 +26,7 @@ import { breathe, DEG, endStep, isMesh, LAYERS, startStep } from './common';
 import { anchorsOf, placement, type Anchors, type Placement, type Quad } from './corners';
 import type { Fit, FrameSpec } from './frame';
 import { FRAMINGS, makeCamera, type Framing } from './framings';
+import { REACH } from './reach';
 import { createOffice, type Office } from './office';
 import type { TownGeometry } from './town';
 import type { Moment } from '../time';
@@ -405,6 +406,11 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
           } else {
             texture.repeat.set(1, imageAspect / frameAspect);
             texture.offset.set(0, (1 - texture.repeat.y) * (1 - picture.focus[1] / 100));
+          }
+          // `?ecran=3`: the scene is mirrored as a whole, so the pictures are drawn mirrored to read right.
+          if (REACH === 3 && framing === 'desktop') {
+            texture.offset.x += texture.repeat.x;
+            texture.repeat.x *= -1;
           }
           const material = face.material as MeshStandardMaterial;
           material.map?.dispose();

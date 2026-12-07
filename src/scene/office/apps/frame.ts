@@ -4,6 +4,10 @@
  * only the buttons; the others get the system's bar with their icon and title.
  */
 import './window.css';
+import { REACH } from '../reach';
+
+/** `?ecran=4`: the width of a snapped window, on the 1280 px desktop. */
+const SNAPPED = 1080;
 
 export interface FrameOptions {
   /** The app, for the screen's window manager (`data-win`). */
@@ -31,7 +35,9 @@ const CONTROLS = `
   </svg>`;
 
 export function frame(options: FrameOptions): { element: HTMLElement; body: HTMLElement } {
-  const [left, top, width, height] = options.rect;
+  const [left, top, full, height] = options.rect;
+  // `?ecran=4`: maximized windows snap to the screen's part that shows at the usual formats.
+  const width = REACH === 4 && full >= 1280 ? SNAPPED : full;
   const element = document.createElement('div');
   element.className = `win win-${options.theme}${options.className ? ` ${options.className}` : ''}`;
   element.dataset.win = options.name;

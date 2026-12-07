@@ -593,7 +593,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
       return;
     }
     if (target.closest('[data-moments]')) return;
-    if (target.closest('.time') && element.hasAttribute('data-screen-live') && !crashing) {
+    if (target.closest('.time, .weather') && element.hasAttribute('data-screen-live') && !crashing) {
       showMoments(!element.hasAttribute('data-moments-open'));
       return;
     }
