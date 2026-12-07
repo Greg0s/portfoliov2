@@ -37,7 +37,8 @@ interface LoopSet {
   parts: LoopPart[];
 }
 
-const SETS = manifest as unknown as Record<'desktop' | 'mobile', LoopSet>;
+// JSON types `name` as a string: tests/unit/planet-loops.test.ts checks that each one is a part the wind moves.
+const SETS: Record<'desktop' | 'mobile', LoopSet> = manifest as Record<'desktop' | 'mobile', LoopSet>;
 /** AV1, high profile (4:4:4), 8 bits. */
 const CODEC = 'video/mp4; codecs="av01.1.04M.08.0.000"';
 /** H.264, high profile (4:2:0), level 4.0: the grey tiles. */
