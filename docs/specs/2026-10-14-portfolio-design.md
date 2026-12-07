@@ -105,7 +105,7 @@ Trois moments selon l'heure locale du visiteur : la nuit de 20 h à 6 h, l'aube 
 - Le fond de la page ne suit plus l'heure : sa teinte en haut de page (rosée à l'aube, orangée au crépuscule) a laissé place aux lueurs de l'accent (section 5.2, décision de Grégoire du 9 novembre 2026).
 
 - Au bureau, l'aube montre un ciel du bleu nuit au rose pâle, la ville dans l'ombre bleutée et la lune pleine ; le crépuscule, un ciel de l'indigo à l'orange profond, le soleil qui se couche entre deux collines et beaucoup de fenêtres allumées ; la nuit, un ciel bleu nuit avec la lune, la ville illuminée et la pièce éclairée par la lampe et l'écran (spec du bureau, section 4).
-- Si la période change pendant la visite (à 6 h, midi ou 20 h), le bureau passe de l'une à l'autre.
+- Si la période change pendant la visite (à 6 h, midi ou 20 h), le bureau passe de l'une à l'autre, en fondu, sans changer ses images (7 décembre 2026).
 - Sur ordinateur, le visiteur peut choisir le moment à l'horloge de l'écran du bureau (choix de Grégoire du 7 décembre 2026, spec du bureau, section 6) : le bureau passe à ce moment en fondu, et le choix tient pour le reste de la visite.
 - Un paramètre d'URL `?heure=aube|crepuscule|nuit` force une période, pour les tests et les captures.
 

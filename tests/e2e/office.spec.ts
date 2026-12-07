@@ -304,6 +304,16 @@ test.describe('on desktop', () => {
     // A click elsewhere on the screen closes it.
     await desktop.locator('.wallpaper').dispatchEvent('click');
     await expect(desktop).not.toHaveAttribute('data-moments-open');
+    // Only the light changes: the same pictures, the same wallpaper.
+    const pictures = (): Promise<(string | null)[]> =>
+      page.evaluate(() =>
+        [
+          ...document.querySelectorAll<HTMLImageElement>(
+            '.office-live:last-child .office-layer-picture, .office-live:last-child .wallpaper',
+          ),
+        ].map((image) => image.getAttribute('src')),
+      );
+    const before = await pictures();
     await desktop.locator('.time').dispatchEvent('click');
     await desktop.locator('[data-moment-choice="nuit"]').dispatchEvent('click');
     await expect(desktop).not.toHaveAttribute('data-moments-open');
@@ -311,11 +321,23 @@ test.describe('on desktop', () => {
     await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit', { timeout: 20_000 });
     await expect(page.locator('.office-live')).toHaveCount(1, { timeout: 10_000 });
     await expect(page.locator('.office-screen [data-clock]')).toHaveText('23:10');
+    expect(await pictures()).toEqual(before);
     expect(await page.evaluate(() => (window as unknown as { events: string[] }).events)).toContain('moment');
     // The choice holds for the visit, over the hour.
     await openOffice(page, './?office=layers#contact');
     await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit');
     await expect(page.locator('.office-screen [data-clock]')).toHaveText('23:10');
+  });
+
+  test('the hour that turns during the visit fades the office into the next moment', async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 11, 7, 19, 59, 0) });
+    await openOffice(page, './?office=layers#contact');
+    await expect(page.locator('html')).toHaveAttribute('data-moment', 'crepuscule');
+    await page.clock.fastForward('01:05');
+    await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit', { timeout: 20_000 });
+    await expect(page.locator('.office-live')).toHaveCount(1, { timeout: 10_000 });
+    // Brought by the hour, the moment is not kept as a choice.
+    expect(await page.evaluate(() => sessionStorage.getItem('heure'))).toBeNull();
   });
 
   test('emptying the Recycle Bin goes dark, draws again, then owns up that nothing happened', async ({ page }) => {

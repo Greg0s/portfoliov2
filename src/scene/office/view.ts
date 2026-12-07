@@ -11,7 +11,7 @@ import { takeFirstPictures } from './first-draw';
 import { drawJump, jumpStars, prepareJump } from './jump';
 import type { Head, OfficeScene, PictureSource } from './live';
 import { MOMENTS } from './moments';
-import { lastLean } from './moment-choice';
+import { carryingOver, lastLean } from './moment-choice';
 import { createScreen, type Screen } from './screen';
 import { createCartels, type WallPicture } from './wall';
 import { quadMatrix } from '../../lib/quad';
@@ -161,7 +161,8 @@ function firstDraw(pools: ReadonlyMap<string, readonly WallPicture[]>): Map<stri
       const picture = pools.get(frame)?.[index];
       if (picture) picks.set(frame, picture);
     }
-  if (!reachedBySwitch()) return picks;
+  // In the other language, or at another moment of the day, the wall keeps the pictures it showed.
+  if (!reachedBySwitch() && !carryingOver()) return picks;
   for (const [frame, pool] of pools) {
     const src = shown.get(frame)?.src;
     const same = pool.find((picture) => picture.src === src);
@@ -450,7 +451,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
 
   // ---- Leaning toward the screen while it is used (computers): a click on it brings the head to the right, just enough
   // for the whole screen to show, and the head comes back to face the window a moment after the mouse has left it.
-  // The office made for the moment the visitor chose starts where the one it replaces leaned (`carryLean`).
+  // The office made for the moment the visitor chose starts where the one it replaces leaned (`carryOver`).
   const carried = lastLean.carry ? lastLean.value : 0;
   const lean = { value: carried, from: carried, to: carried, start: 0, timer: 0 };
   const leanTo = (to: number): void => {
@@ -479,7 +480,6 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   };
   /** Whether the screen is in use: from a click on it until the mouse has been away from it `LEAN_BACK_DELAY` ms. */
   let using = lastLean.carry && lastLean.using;
-  lastLean.carry = false;
   const onUse = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse' || !leanOn) return;
     using = true;
@@ -715,6 +715,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       view.release().dispose();
     },
   };
+  // Taken over: the next office made draws afresh.
+  lastLean.carry = false;
   latest = view;
   return view;
 }
