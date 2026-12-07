@@ -51,44 +51,25 @@ import { onTick } from '../../motion/ticker';
 import type { StarField } from '../stars/stars';
 import type { Renderer } from '../renderer';
 import type { Mat4 } from './camera3d';
-import type { Handoff } from '../planet/handoff';
-import type { LivePlanet } from '../planet/planet';
 import type { OfficeView } from '../office/view';
 import { carryOver, CLOCK, keepMoment, MOMENT_EVENT, type MomentAsked } from '../office/moment-choice';
 import type { OfficeScene } from '../office/live';
 import { asMoment, type Moment } from '../time';
 import { withBase } from '../../lib/url';
-import {
-  contextAhead,
-  drawsInSoftware,
-  frameSampler,
-  isSlow,
-  JOURNEY_MIN_FPS,
-  markSlow,
-  type FrameSampler,
-} from '../quality';
+import { contextAhead, frameSampler, isSlow, JOURNEY_MIN_FPS, markSlow, type FrameSampler } from '../quality';
 import { lowerResolution } from '../resolution';
-import { cancelRelief, modelData, startRelief } from '../planet/prepare';
 import { blurFilter } from './blur';
 import { coverTop } from '../../lib/cover';
 import { createShowcase } from '../showcase/showcase';
 import { holdStill } from '../rest';
 import { cardLoops } from './card-loops';
-import {
-  hasKept,
-  keepOffice,
-  keepPlanet,
-  keepRenderer,
-  takeOffice,
-  takePlanet,
-  takeRenderer,
-  type KeptOffice,
-} from '../keep';
+import { hasKept, keepOffice, keepRenderer, takeOffice, takeRenderer, type KeptOffice } from '../keep';
 import { startComet } from '../showcase/comet';
 import { CARTEL_GAP, type Pose } from '../showcase/ring';
 import { findCards, type CardParts, type WorldParts } from './parts';
 import { fitPhoneRing } from './phone-ring';
 import { styler } from './styler';
+import { createPlanetDriver, PLANET_KEEP } from './planet-driver';
 
 /**
  * The light on the scene (journey spec §4): how bright the planet's sky and the stars are. The same at any hour: the
@@ -431,234 +412,32 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     });
   }
 
-  // ---------- The live planet ----------
+  // ---------- The live planet (`planet-driver.ts`) ----------
 
-  // It loads as the journey starts, once the stars tell whether the device has a GPU, while the camera is near the
-  // opening: the arrival already lights it up live, its wind blowing from its first frame (Grégoire, 11 November 2026).
-  // It is let go from the middle of the journey on, so that its GPU memory is free before the office.
-  // It stays while the ring shows.
-  const PLANET_KEEP = SHOWCASE_AT + 0.02;
-  const PLANET_FREE = SHOWCASE_AT + 0.2;
-  /** The planet's blur, in px, past which it is only a blurred light: the image shows instead. */
-  const PLANET_SHARP = 3;
-  let livePlanet: LivePlanet | null = null;
-  let handoff: Handoff | null = null;
-  let isPlanetLoading = false;
-  /** Whether the live planet could not be made (no WebGL 2, no model): its image stays. */
-  let didPlanetFail = false;
-  let lastPlanetDraw = 0;
-  // Its first seconds on screen are measured: kept too slow, it gives way to its image for the rest of the visit.
-  let planetSampler: FrameSampler | null = null;
-  // `?planete=live` keeps it whatever the rate, for tests and captures on machines without a GPU.
-  const planetParam = new URLSearchParams(location.search).get('planete');
-  const isPlanetForced = planetParam === 'live';
-  // The planet in loops, rendered at build from the live scene (`src/scene/planet/loops.ts`), wherever they play
-  // (Grégoire, 24 November 2026): no model, no Three.js, the same picture. Where they cannot play (Safari), the live
-  // planet loads as before; `?planete=live` forces it. `?planete=images` (`echarpe`: the scarf alone) forces the
-  // loops, even drawn in software.
-  const areLoopsForced = planetParam === 'images' || planetParam === 'echarpe';
-  const canUsePlanetLoops = !isPlanetForced;
-  let didLoopsFail = false;
-  // A former visit found the live planet too slow: the loops still play, the live planet would not.
-  let isPlanetSlow = !isPlanetForced && !canUsePlanetLoops && isSlow('planet');
-
-  const PLANET_MODEL = withBase('/models/petit-prince.glb');
-
-  function loadPlanet(): void {
-    if (isPlanetLoading || didPlanetFail || !planet) return;
-    const container = planet;
-    isPlanetLoading = true;
-    // The planet of a former visit of the home, if any: ready at once.
-    const kept = takePlanet();
-    // Drawn in software, the image stays (below), unless the loops are asked for.
-    if (canUsePlanetLoops && !didLoopsFail && (kept || areLoopsForced || !drawsInSoftware())) {
-      loadLoops(container, kept);
-      return;
-    }
-    // Drawn in software (a machine without a GPU, Lighthouse's), the image stays, and nothing more is downloaded.
-    if (!kept && !isPlanetForced && drawsInSoftware()) {
-      isPlanetLoading = false;
-      isPlanetSlow = true;
-      markSlow('planet');
-      return;
-    }
-    // Its model downloads and its relief builds while Three.js and the planet's code still load.
-    if (!kept) {
-      void modelData(PLANET_MODEL).catch(() => undefined);
-      startRelief(scene.view.mobile);
-    }
-    void Promise.all([import('../planet/planet'), import('../planet/handoff')])
-      .then(async ([{ createPlanet, SlowRenderer }, { planetHandoff }]) => {
-        if (kept) {
-          container.append(kept.canvas);
-          kept.resize(planetSize, scene.view.mobile);
-        }
-        const created =
-          kept ??
-          (await createPlanet(container, {
-            modelUrl: PLANET_MODEL,
-            forced: isPlanetForced,
-            mobile: scene.view.mobile,
-            size: planetSize,
-          }).catch((error: unknown) => {
-            if (error instanceof SlowRenderer) {
-              isPlanetSlow = true;
-              markSlow('planet');
-            }
-            throw error;
-          }));
-        if (created.isLost()) {
-          created.dispose();
-          throw new Error('The planet lost its WebGL context.');
-        }
-        if (isStopped || !isPlanetLoading) {
-          // Ready as the home is left: kept for the way back.
-          if (isStopped && isKeeping) keepPlanet(created);
-          else created.dispose();
-          return;
-        }
-        // Its programs linked slowly: the live office would link five times as many, seconds of halting frames on the
-        // ring, and turn out too slow anyway. Its layers show from the start.
-        if (!kept && created.linksSlowly && officeMode !== 'live' && !isOfficeLoading) {
-          isOfficeSlow = true;
-          markSlow('office');
-        }
-        livePlanet?.dispose();
-        livePlanet = created;
-        created.whenLost(onPlanetLost);
-        handoff = planetHandoff(container, created.canvas);
-        planetSampler = isPlanetForced ? null : frameSampler();
-        performance.mark('journey:planet-ready');
-        shouldRedraw = true;
-      })
-      .catch(() => {
-        // Without WebGL or the model, the fallback image stays (and a relief started ahead is let go).
-        cancelRelief();
-        if (!isStopped && isPlanetLoading) didPlanetFail = true;
-      });
-  }
-
-  /** The planet in loops; where they cannot play, the live planet loads at the next frame. */
-  function loadLoops(container: HTMLElement, kept: LivePlanet | null): void {
-    void Promise.all([import('../planet/loops'), import('../planet/handoff')])
-      .then(async ([{ createLoops, loopsPlay }, { planetHandoff }]) => {
-        if (kept) container.append(kept.canvas);
-        else if (!(await loopsPlay())) throw new Error('The loops do not play here.');
-        const created =
-          kept ??
-          (await createLoops(container, {
-            base: withBase('/images/planet/loops/'),
-            size: planetSize,
-            scarfOnly: planetParam === 'echarpe',
-          }));
-        if (isStopped || !isPlanetLoading) {
-          if (isStopped && isKeeping) keepPlanet(created);
-          else created.dispose();
-          return;
-        }
-        livePlanet?.dispose();
-        livePlanet = created;
-        created.whenLost(onPlanetLost);
-        handoff = planetHandoff(container, created.canvas);
-        planetSampler = null;
-        performance.mark('journey:planet-ready');
-        shouldRedraw = true;
-      })
-      .catch(() => {
-        didLoopsFail = true;
-        isPlanetLoading = false;
-        if (!isPlanetForced && isSlow('planet')) isPlanetSlow = true;
-      });
-  }
-
-  /**
-   * The planet's WebGL context is lost (the GPU taken back while the tab was away, a driver's reset): its image comes
-   * back at once, and the planet is put together again, once. Lost again, the image stays for the rest of the page.
-   */
-  let planetLosses = 0;
-  function onPlanetLost(): void {
-    if (isStopped || !livePlanet) return;
-    planetLosses += 1;
-    planetSampler = null;
-    freePlanet();
-    if (planetLosses > 1) didPlanetFail = true;
-    shouldRedraw = true;
-  }
-
-  function freePlanet(keep = false): void {
-    isPlanetLoading = false;
-    handoff?.reset();
-    // Kept, it answers to the journey that takes it back (`src/scene/keep.ts` lets go of one lost meanwhile).
-    livePlanet?.whenLost(null);
-    if (keep && livePlanet) keepPlanet(livePlanet);
-    else livePlanet?.dispose();
-    livePlanet = null;
-    handoff = null;
-    delete html.dataset.planet;
-  }
-
-  /**
-   * Tells the arrival (`src/motion/arrival.ts`), which waits in the dark for it, once whether the planet shows live or
-   * keeps its image: so that it lights up already moving (Grégoire, 16 November 2026).
-   */
-  function settlePlanet(state: 'live' | 'image'): void {
-    html.dataset.planetSettled ??= state;
-  }
-
-  /** Draws the live planet when it shows, loads it near the opening and lets it go past the middle. */
-  function drawPlanet(now: number, u: number, blur: number): void {
-    if (!options.webgl || isPlanetSlow || didPlanetFail) {
-      settlePlanet('image');
-      return;
-    }
-    if (u > PLANET_FREE) {
-      if (isPlanetLoading) freePlanet();
-      return;
-    }
-    if (!livePlanet || !handoff) {
-      // A planet kept from a former visit of the home is ready: it comes back at once.
-      if ((areStarsSettled || ambient.started() || hasKept().planet) && u <= PLANET_KEEP) loadPlanet();
-      return;
-    }
-    const previousDraw = lastPlanetDraw;
-    const delta = !options.still && previousDraw > 0 ? Math.min(100, now - previousDraw) : 0;
-    lastPlanetDraw = now;
-    const isHandoffDrawing = handoff.update(blur < PLANET_SHARP, now);
-    html.dataset.planet = handoff.state();
-    if (isHandoffDrawing) settlePlanet('live');
-    if (!isHandoffDrawing || probing('planete')) return;
-    // The planet moves from its first frame on screen, and the weightless motions around it with it.
-    if (!options.still) ambient.start();
-    livePlanet.render(delta);
-    if (planetSampler && previousDraw > 0) {
-      // Measured at every frame, not at the resting pace.
+  const planetDriver = createPlanetDriver({
+    container: planet,
+    webgl: options.webgl,
+    still: options.still,
+    view: () => scene.view,
+    size: () => planetSize,
+    isStopped: () => isStopped,
+    isKeeping: () => isKeeping,
+    // A planet kept from a former visit of the home is ready: it comes back at once.
+    canLoad: () => areStarsSettled || ambient.started() || hasKept().planet,
+    isProbing: () => probing('planete'),
+    startAmbient: () => {
+      ambient.start();
+    },
+    requestRedraw: () => {
       shouldRedraw = true;
-      const verdict = planetSampler.add(now - previousDraw);
-      if (verdict === 'fast') planetSampler = null;
-      else if (verdict === 'lagging' && lowerResolution(window.devicePixelRatio || 1, scene.view.mobile)) {
-        // Lagging: first a little less resolution on a dense screen, measured afresh.
-        livePlanet.resize(planetSize, scene.view.mobile);
-        planetSampler.reset();
-      } else if (verdict === 'slow') {
-        // Only the planet gives way, to its image: the journey has its own measure, and turns to the list only when
-        // its own frames stay too slow (main spec §6.3).
-        isPlanetSlow = true;
-        markSlow('planet');
-        freePlanet();
-      }
-    }
-  }
-
-  /**
-   * Between the frames drawn at rest (20 a second), the live planet alone draws the wind in its scarf, which moves
-   * too much to be drawn less often than the screen.
-   */
-  function blowPlanet(now: number): void {
-    if (!livePlanet || !handoff || options.still || lastPlanetDraw <= 0 || probing('planete')) return;
-    if (handoff.state() === 'image') return;
-    livePlanet.render(Math.min(100, now - lastPlanetDraw));
-    lastPlanetDraw = now;
-  }
+    },
+    // Its layers show from the start, unless the live office is asked for or already on its way.
+    onLinkedSlowly: () => {
+      if (officeMode === 'live' || isOfficeLoading) return;
+      isOfficeSlow = true;
+      markSlow('office');
+    },
+  });
 
   // ---------- Following the scroll ----------
 
@@ -1300,7 +1079,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       const progress = current;
       layout();
       rebuildStars();
-      livePlanet?.resize(planetSize, scene.view.mobile);
+      planetDriver.resize();
       // The office's framing follows the width: across the phone's limit, it is prepared again.
       if (isOfficeLoading && officeFraming !== (scene.view.mobile ? 'mobile' : 'desktop')) freeOffice();
       else officeView?.resize();
@@ -1615,7 +1394,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       set(glow, 'transform', group);
       set(glow, 'opacity', (planetState.glowOpacity * others).toFixed(3));
     }
-    drawPlanet(now, u, planetState.blur);
+    planetDriver.draw(now, u, planetState.blur);
     {
       const relative = SHOWCASE_Z - depth;
       const ring = projectCss(held.x, held.y, 0, view, sway);
@@ -1775,8 +1554,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   /** How long the live office gets to be ready before its layers get ready too, in ms. */
   const STAND_IN_DELAY = 2500;
   /** Whether the live planet is still to be put together here: the ring shows it, so it comes before the office. */
-  const planetComing = (): boolean =>
-    options.webgl && !isPlanetSlow && !didPlanetFail && !livePlanet && current <= PLANET_KEEP;
+  const planetComing = (): boolean => planetDriver.isComing() && current <= PLANET_KEEP;
 
   function loadOffice(): void {
     if (isOfficeLoading || !office) return;
@@ -1957,7 +1735,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       if (hasKept().office && !didOfficeFail) loadOffice();
       // While the planet measures its first seconds on screen, the office's links would count against it.
       const isPlanetMeasured =
-        planetSampler !== null && html.dataset.planet !== undefined && html.dataset.planet !== 'image';
+        planetDriver.isMeasuring() && html.dataset.planet !== undefined && html.dataset.planet !== 'image';
       // On a computer, it starts at the opening already, a little after the opening's arrival has played (the page's own
       // load comes first), once the planet is ready:
       // the visitor going fast through the projects then never meets its preparation.
@@ -1966,7 +1744,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         !scene.view.mobile &&
         ambientAt > 0 &&
         now - ambientAt > OFFICE_EARLY_DELAY &&
-        !(isPlanetLoading && !livePlanet && !isPlanetSlow && !didPlanetFail && options.webgl);
+        !(planetDriver.isPreparing() && options.webgl);
       const from = isEarly ? 0 : OFFICE_START - 0.01;
       // On the ring, the planet, which shows there, is put together first: back from a case study, the planet, the
       // office and its layers all got ready at once, and held the ring's first seconds (Grégoire, 4 November 2026). A
@@ -2247,7 +2025,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * the ring, where a pause would show for nothing.
    */
   const preparing = (): boolean =>
-    (isPlanetLoading && !livePlanet && !isPlanetSlow && !didPlanetFail) ||
+    planetDriver.isPreparing() ||
     (isOfficeLoading && !officeView && !didOfficeFail && !isOfficeLoadingLayers) ||
     isOfficeReplacing;
   /** Whether the live office is still getting ready, not found too slow: worth waiting for at the arrival. */
@@ -2350,7 +2128,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // Before the ambient motions start, nothing moves at rest: the frame drawn last still holds. The frame where the
     // camera comes to rest is always drawn, so that it says where it rests.
     if (isAtRest && isRestDrawn && (now - lastDraw < AMBIENT_FRAME || !ambient.started())) {
-      blowPlanet(now);
+      planetDriver.blow(now);
       return;
     }
     isRestDrawn = isAtRest;
@@ -2461,7 +2239,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     stars?.dispose();
     if (keep && renderer) keepRenderer(renderer);
     else renderer?.dispose();
-    freePlanet(keep);
+    planetDriver.free(keep);
     freeOffice(keep);
     markers.forEach((marker) => {
       marker.remove();
