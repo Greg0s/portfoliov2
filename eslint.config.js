@@ -39,15 +39,10 @@ export default defineConfig(
           selector: 'variable',
           types: ['boolean'],
           format: ['PascalCase'],
-          prefix: ['is', 'are', 'has', 'can', 'should', 'was', 'did', 'does', 'will'],
+          prefix: ['is', 'are', 'has', 'had', 'can', 'should', 'was', 'did', 'does', 'will'],
         },
       ],
     },
-  },
-  {
-    // The office scene is being reworked on another branch: it follows these two rules once that work lands.
-    files: ['src/scene/office/**', 'src/components/office/**'],
-    rules: { '@typescript-eslint/explicit-function-return-type': 'off', '@typescript-eslint/naming-convention': 'off' },
   },
   {
     files: ['**/*.astro'],

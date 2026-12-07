@@ -48,7 +48,7 @@ import { box, canvasTexture, DEG, isMesh, LAYERS, onLayer, rng, ROOM, SCREEN, st
 import type { PictureData } from './room';
 
 /** How much more light the desk photo's face takes than its tilt gives it (`buildDeskFrame`). */
-export const PHOTO_LIGHT = 1.8;
+const PHOTO_LIGHT = 1.8;
 
 /**
  * Where each object stands on the desk: [x, z], a turn around the vertical axis and, for the mouse on its pad, a lift.
@@ -496,9 +496,9 @@ function buildPlant(): Group {
     const a = (v / vines) * Math.PI * 2 + r() * 0.4;
     const c = Math.cos(a);
     const sn = Math.sin(a);
-    const trailing = v % 3 === 0;
+    const isTrailing = v % 3 === 0;
     let curve: Curve<Vector3>;
-    if (trailing) {
+    if (isTrailing) {
       // Trailing stems climb over the rim before they hang down outside the pot.
       const out = 0.16 + r() * 0.08;
       const drop = 0.04 + r() * 0.1;
@@ -584,7 +584,7 @@ function buildPlant(): Group {
       const side = k % 2 ? 1 : -1;
       const out = v3(tan.x, 0, tan.z).normalize();
       const yaw = Math.atan2(out.x, out.z) + side * (0.6 + r() * 0.5);
-      leaf.rotation.set(-0.9 + r() * 0.7 + (trailing ? 0.9 : 0), yaw, side * (0.3 + r() * 0.3), 'YXZ');
+      leaf.rotation.set(-0.9 + r() * 0.7 + (isTrailing ? 0.9 : 0), yaw, side * (0.3 + r() * 0.3), 'YXZ');
       leaf.scale.setScalar(0.8 + r() * 0.5);
       reachOut(leaf, 0.012 + (k % 3) * 0.004);
       if (fits(leaf, kind)) {

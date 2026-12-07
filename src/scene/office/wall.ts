@@ -72,36 +72,36 @@ export function createCartels(
   frame: FrameSpec,
   linkLabel: string,
 ): Cartels {
-  const mobile = framing === 'mobile';
+  const isMobile = framing === 'mobile';
   const layers = {
     room: el('div', 'office-layer office-cartels', parent),
     desk: el('div', 'office-layer office-cartels', parent),
   };
-  let live = false;
+  let isLive = false;
   let open = '';
   const items = new Map<string, { hit: HTMLAnchorElement; card: HTMLElement; known: boolean; link: string | null }>();
 
   const setOpen = (id: string): void => {
     open = id;
-    for (const [key, item] of items) item.card.toggleAttribute('data-open', key === id && live);
+    for (const [key, item] of items) item.card.toggleAttribute('data-open', key === id && isLive);
   };
 
   // The disc over a linked picture, on desktop.
-  const disc = mobile ? null : el('div', 'office-disc', screen);
+  const disc = isMobile ? null : el('div', 'office-disc', screen);
   if (disc) el('span', '', disc).textContent = linkLabel;
   const showDisc = (event: PointerEvent | null): void => {
     if (!disc) return;
-    const shown = event !== null && live && items.get(open)?.link != null;
-    if (shown) {
+    const isShown = event !== null && isLive && items.get(open)?.link != null;
+    if (isShown) {
       const box = screen.getBoundingClientRect();
       disc.style.translate = `${(event.clientX - box.left).toFixed(1)}px ${(event.clientY - box.top).toFixed(1)}px`;
     }
-    disc.classList.toggle('on', shown);
+    disc.classList.toggle('on', isShown);
   };
 
   for (const picture of rest.pictures) {
     // On phones, only the frame on the desk is in the field.
-    if (mobile && picture.id !== 'desk') continue;
+    if (isMobile && picture.id !== 'desk') continue;
     const layer = picture.id === 'desk' ? layers.desk : layers.room;
     const { l, t, r, b } = box(picture.corners);
     // A link when the picture drawn has a post, and nothing but a hit area otherwise.
@@ -111,13 +111,13 @@ export function createCartels(
     Object.assign(hit.style, { left: px(l), top: px(t), width: px(r - l), height: px(b - t) });
     const card = el('div', 'office-cartel', layer);
     // Under the picture on desktop, above the desk's frame on phones.
-    const above = mobile;
+    const isAbove = isMobile;
     const left = Math.max(16, Math.min(picture.corners[0][0], picture.corners[3][0]));
-    const top = above ? t - 10 : b + 10;
+    const top = isAbove ? t - 10 : b + 10;
     Object.assign(card.style, { left: px(Math.min(left, frame.w - CARTEL_W - 16)), top: px(top) });
-    if (above) card.classList.add('above');
+    if (isAbove) card.classList.add('above');
     items.set(picture.id, { hit, card, known: false, link: null });
-    if (mobile) {
+    if (isMobile) {
       hit.addEventListener('click', (event) => {
         // On phones, the picture opens its cartel; the link is in it.
         event.preventDefault();
@@ -141,11 +141,11 @@ export function createCartels(
   const closeOnTap = (): void => {
     if (open) setOpen('');
   };
-  if (mobile) document.addEventListener('click', closeOnTap);
+  if (isMobile) document.addEventListener('click', closeOnTap);
 
   const refresh = (): void => {
-    for (const item of items.values()) item.hit.style.pointerEvents = live && item.known ? 'auto' : 'none';
-    if (!live) showDisc(null);
+    for (const item of items.values()) item.hit.style.pointerEvents = isLive && item.known ? 'auto' : 'none';
+    if (!isLive) showDisc(null);
   };
 
   return {
@@ -155,7 +155,7 @@ export function createCartels(
         const cartel = picture?.cartel ?? null;
         item.known = cartel !== null;
         item.link = cartel ? (picture?.link ?? null) : null;
-        if (item.link && !mobile) {
+        if (item.link && !isMobile) {
           item.hit.href = item.link;
           item.hit.target = '_blank';
           item.hit.rel = 'noopener';
@@ -164,13 +164,13 @@ export function createCartels(
           item.hit.removeAttribute('target');
           item.hit.removeAttribute('rel');
         }
-        item.hit.classList.toggle('linked', item.link !== null && !mobile);
+        item.hit.classList.toggle('linked', item.link !== null && !isMobile);
         item.card.replaceChildren();
         if (!cartel) continue;
         el('span', cartel.isTitle ? 'office-cartel-main' : 'office-cartel-sub', item.card).textContent = cartel.main;
         if (cartel.sub) el('span', 'office-cartel-sub', item.card).textContent = cartel.sub;
         if (cartel.note) el('span', 'office-cartel-note', item.card).textContent = cartel.note;
-        if (item.link && mobile) {
+        if (item.link && isMobile) {
           const link = el('a', 'office-cartel-link', item.card) as HTMLAnchorElement;
           Object.assign(link, { href: item.link, target: '_blank', rel: 'noopener', tabIndex: -1 });
           link.textContent = linkLabel;
@@ -192,9 +192,9 @@ export function createCartels(
       refresh();
     },
     setLive(next) {
-      if (next === live) return;
-      live = next;
-      if (!live) setOpen('');
+      if (next === isLive) return;
+      isLive = next;
+      if (!isLive) setOpen('');
       refresh();
     },
     move(head) {

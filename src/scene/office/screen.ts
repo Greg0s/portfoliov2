@@ -38,7 +38,7 @@ const DONE_AFTER = 450;
 /** All the apps open: how long their windows stay frozen before the blue screen. */
 const FREEZE = 1400;
 /** The pages a tap on the phones' screen opens in turn (the email left out). */
-export const TAP_PAGES: readonly ScreenPage[] = ['LinkedIn', 'GitHub', 'CV', 'Instagram'];
+const TAP_PAGES: readonly ScreenPage[] = ['LinkedIn', 'GitHub', 'CV', 'Instagram'];
 
 /** The apps' modules, each its own chunk. */
 const LOADERS: Record<AppName, () => Promise<AppModule>> = {
@@ -140,9 +140,9 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   /** The windows open (shown or minimized), Firefox always: it holds the pages. */
   const running = new Set<string>(['firefox']);
   let zIndex = 10;
-  let crashing = false;
+  let isCrashing = false;
   /** Read again after an `await`: the crash may have started meanwhile. */
-  const halted = (): boolean => crashing;
+  const halted = (): boolean => isCrashing;
   let freezeTimer = 0;
 
   /** The window in front, if any. */
@@ -192,7 +192,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   let open: ScreenPage | '' = '';
   /** What the visitor chose by clicking (desktop), until a hover of the links clears it. */
   let chosen: ScreenPage | '' = '';
-  let live = false;
+  let isLive = false;
   let shown = 'LinkedIn';
   let scrollTimer = 0;
   let closeTimer = 0;
@@ -240,9 +240,9 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
       return;
     }
     const win = page === 'Email' ? 'mail' : 'firefox';
-    const again = page === open && top() === win;
+    const isAlreadyOpen = page === open && top() === win;
     open = page;
-    if (again) return;
+    if (isAlreadyOpen) return;
     present(win, true);
     if (page === 'Email') {
       element.toggleAttribute('data-mail-seen', true);
@@ -318,7 +318,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   };
 
   async function launch(name: AppName, argument?: unknown): Promise<void> {
-    if (crashing) return;
+    if (isCrashing) return;
     const existing = apps.get(name);
     if (existing) {
       existing.focus?.(argument);
@@ -331,7 +331,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     } catch {
       return;
     }
-    if (halted() || apps.has(name) || !live) return;
+    if (halted() || apps.has(name) || !isLive) return;
     const app = module.mount(contextFor(name), argument);
     apps.set(name, app);
     windows.set(name, app.element);
@@ -374,8 +374,8 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
 
   /** Every app open at once: their windows stop answering, then the blue screen. */
   function checkAllOpen(): void {
-    if (crashing || !ALL_APPS.every((name) => running.has(name))) return;
-    crashing = true;
+    if (isCrashing || !ALL_APPS.every((name) => running.has(name))) return;
+    isCrashing = true;
     for (const node of windows.values()) if (node.hasAttribute('data-shown')) node.toggleAttribute('data-frozen', true);
     element.toggleAttribute('data-frozen', true);
     // The crash's module, while the windows freeze.
@@ -387,8 +387,8 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
 
   /** The blue screen (or a plain restart), then the PC restarts on another wallpaper, every app closed. */
   async function crash(reason: 'rm' | 'overload' | 'restart', frozen = false): Promise<void> {
-    if (crashing && !frozen) return;
-    crashing = true;
+    if (isCrashing && !frozen) return;
+    isCrashing = true;
     track('screen-crash', { reason });
     window.clearTimeout(closeTimer);
     try {
@@ -412,7 +412,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
         },
       });
     } finally {
-      crashing = false;
+      isCrashing = false;
       for (const node of windows.values()) node.removeAttribute('data-frozen');
       element.removeAttribute('data-frozen');
     }
@@ -426,7 +426,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   };
   const enter = (event: Event): void => {
     const page = pageOf(event.target);
-    if (!page || !live || crashing) return;
+    if (!page || !isLive || isCrashing) return;
     // Every other window shrinks back to the taskbar: the page hovered last is the only one open (Firefox goes when
     // the email takes over, Thunderbird when a page does, and any app opened by a click before).
     const win = page === 'Email' ? 'mail' : 'firefox';
@@ -436,7 +436,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     show(page);
   };
   const leave = (event: Event): void => {
-    if (!pageOf(event.target) || crashing) return;
+    if (!pageOf(event.target) || isCrashing) return;
     window.clearTimeout(closeTimer);
     closeTimer = window.setTimeout(() => {
       chosen = '';
@@ -479,7 +479,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     if (isApp(name)) void launch(name);
   };
   const choose = (event: Event): void => {
-    if (!live || options.mobile || crashing) return;
+    if (!isLive || options.mobile || isCrashing) return;
     const target = event.target instanceof Element ? event.target : null;
     const app = target?.closest<HTMLElement>('[data-app]')?.dataset.app;
     const tab = target?.closest<HTMLElement>('[data-tab]')?.dataset.tab as ScreenPage | undefined;
@@ -506,7 +506,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   };
   // A click in a window behind the others brings it to the front.
   const raise = (event: PointerEvent): void => {
-    if (!live || options.mobile || crashing) return;
+    if (!isLive || options.mobile || isCrashing) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('[data-window]')) return;
     const win = target?.closest<HTMLElement>('[data-win], [data-firefox], [data-mail]');
@@ -524,7 +524,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   // The wheel over a list that scrolls (the Explorer's photos, Spotify's tracks...) scrolls it, as long as it can: the
   // journey takes every other turn of the wheel for itself.
   const wheel = (event: WheelEvent): void => {
-    if (!live || crashing || event.ctrlKey) return;
+    if (!isLive || isCrashing || event.ctrlKey) return;
     let node = event.target instanceof Element ? event.target : null;
     while (node && node !== element) {
       if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight + 1) {
@@ -550,7 +550,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
   // ---- The phones' taps on the screen: a page, then the desktop, then the next page.
   let nextTap = 0;
   const tap = (): void => {
-    if (!live) return;
+    if (!isLive) return;
     if (open) {
       show('');
       // The next page's capture loads while the desktop shows.
@@ -575,7 +575,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     refreshBin();
   };
   function refreshBin(): void {
-    element.toggleAttribute('data-bin-live', live && !options.mobile && !top() && dialog === '' && !crashing);
+    element.toggleAttribute('data-bin-live', isLive && !options.mobile && !top() && dialog === '' && !isCrashing);
   }
   // ---- The clock's panel: the scene's three moments (office spec §6). A click on the clock opens it, a click anywhere
   // else on the screen closes it, and choosing a moment asks the journey for it.
@@ -593,7 +593,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
       return;
     }
     if (target.closest('[data-moments]')) return;
-    if (target.closest('.time') && element.hasAttribute('data-screen-live') && !crashing) {
+    if (target.closest('.time') && element.hasAttribute('data-screen-live') && !isCrashing) {
       showMoments(!element.hasAttribute('data-moments-open'));
       return;
     }
@@ -643,13 +643,13 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     show,
     launch: (name, argument) => launch(name, argument),
     setLive(next) {
-      if (next === live) return;
-      live = next;
+      if (next === isLive) return;
+      isLive = next;
       // The screen takes the phones' taps only once the camera is at rest.
-      if (options.mobile) element.style.pointerEvents = live ? 'auto' : 'none';
-      element.toggleAttribute('data-screen-live', live && !options.mobile);
-      if (!live) showMoments(false);
-      if (!live && !crashing) {
+      if (options.mobile) element.style.pointerEvents = isLive ? 'auto' : 'none';
+      element.toggleAttribute('data-screen-live', isLive && !options.mobile);
+      if (!isLive) showMoments(false);
+      if (!isLive && !isCrashing) {
         // The camera leaves the desk: the screen forgets what was opened.
         chosen = '';
         show('');

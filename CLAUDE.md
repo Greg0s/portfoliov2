@@ -77,7 +77,7 @@ specs in `docs/specs/` and the plan in `docs/plans/`. The v3 mockup, built in a 
 ## Conventions
 
 - Code: a boolean reads as a question (`isReady`, `hasStarted`, `shouldOpen`), every declared function states its
-  return type (both enforced by ESLint, except in the office scene for now), and an import names the file that
+  return type (both enforced by ESLint), and an import names the file that
   defines what it imports: no `index.ts` and no re-exports. A comment says why, never what the next line does.
 - Everything written in the repository is in English: code, comments, specs, READMEs, commit messages, branch names
   and pull requests (Grégoire's rule, 23 October 2026). Docs still in French are translated when Grégoire asks.

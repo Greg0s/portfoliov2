@@ -76,7 +76,7 @@ export interface Office {
 // When cold, the code every material shares is unlike any program the browser linked before (`src/scene/cold.ts`).
 ShaderChunk.common = coldSource(ShaderChunk.common);
 
-let rectAreaReady = false;
+let isRectAreaReady = false;
 
 /**
  * A pass drawn off screen, then laid over the canvas with an opacity: the room and the desk fading in, as the mockup's
@@ -84,7 +84,15 @@ let rectAreaReady = false;
  * uses the canvas's own programs: drawn into an ordinary target, every material of the room and the desk would take a
  * second program (no tone mapping, a linear output), a third of the office's, each linked on its own on a phone.
  */
-function fader() {
+/** The fader's own scene and camera, and how it lays the office over the frame at an opacity. */
+interface Fader {
+  scene: Scene;
+  camera: OrthographicCamera;
+  draw(renderer: WebGLRenderer, opacity: number, pass: () => void): void;
+  dispose(): void;
+}
+
+function fader(): Fader {
   let target: WebGLRenderTarget | null = null;
   // The texture as it is, already premultiplied by its alpha, weighed by the opacity.
   const uniforms = { map: { value: null as Texture | null }, opacity: { value: 1 } };
@@ -151,9 +159,9 @@ export async function createOffice(
   pause: Pause = noPause,
   contactMap: Texture | null = null,
 ): Promise<Office> {
-  if (!rectAreaReady) {
+  if (!isRectAreaReady) {
     RectAreaLightUniformsLib.init();
-    rectAreaReady = true;
+    isRectAreaReady = true;
   }
   const moment = MOMENTS[momentName];
   const scene = new Scene();
@@ -215,7 +223,7 @@ export async function createOffice(
     lights: { exterior: roomLights.exterior, room: roomLights, desk: deskLights },
     moment,
     render(target, cameras, opacity = { room: 1, desk: 1 }) {
-      const autoClear = target.autoClear;
+      const wasAutoClear = target.autoClear;
       target.toneMappingExposure = moment.room.exposure;
       target.shadowMap.autoUpdate = false;
       target.autoClear = false;
@@ -233,7 +241,7 @@ export async function createOffice(
           });
         }
       }
-      target.autoClear = autoClear;
+      target.autoClear = wasAutoClear;
     },
     async compile(target, camera, settle) {
       // One object at a time, and only those its layer draws: `compile` alone would take every material of the

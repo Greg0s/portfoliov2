@@ -8,7 +8,7 @@
 import type { Moment } from '../time';
 
 /** The key of the chosen moment in `sessionStorage`. */
-export const CHOSEN_KEY = 'heure';
+const CHOSEN_KEY = 'heure';
 
 /** The time the screen's clock shows once the visitor chose a moment, a believable hour for each. */
 export const CLOCK: Record<Moment, string> = { aube: '07:30', crepuscule: '18:45', nuit: '23:10' };

@@ -49,7 +49,20 @@ const APPS = [
  * small thumbnail and a picture at the screen's size. Only their addresses are in the page: the files load once an app
  * shows them.
  */
-const photo = async (src: ImageMetadata, name: string, extra: Record<string, string | number | undefined> = {}) => {
+/** A photo as the screen's apps show it: its thumbnail, its full view and its size, plus what the app adds. */
+interface ScreenPhoto {
+  name: string;
+  thumb: string;
+  full: string;
+  width: number;
+  height: number;
+  [extra: string]: string | number | undefined;
+}
+const photo = async (
+  src: ImageMetadata,
+  name: string,
+  extra: Record<string, string | number | undefined> = {},
+): Promise<ScreenPhoto> => {
   const thumb = await getImage({ src, width: 240, format: 'webp', quality: 70 });
   const full = await getImage({ src, width: Math.min(src.width, 1000), format: 'webp', quality: 80 });
   return { name, thumb: thumb.src, full: full.src, width: src.width, height: src.height, ...extra };

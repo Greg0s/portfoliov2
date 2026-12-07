@@ -11,8 +11,6 @@ import { runTown } from '../workers/client';
 import { startStep } from './common';
 import { FRAMES, framingOf } from './frame';
 import { createLiveOffice, SlowOffice, type OfficeScene } from './live';
-import type { OfficeView } from './view';
-import { viewOffice } from './warmup-layers';
 
 // Thrown when the device draws WebGL in software, or links its programs too slowly: the layers stand in.
 export { SlowOffice };
@@ -29,14 +27,6 @@ export interface OfficeOptions {
   forced: boolean;
   /** Stops the preparation (its layers played the arrival): it rejects with the signal's reason. */
   signal?: AbortSignal;
-}
-
-export async function prepareOffice(
-  section: HTMLElement,
-  host: HTMLElement,
-  options: OfficeOptions,
-): Promise<OfficeView> {
-  return viewOffice(section, host, await prepareOfficeScene(section, options), options);
 }
 
 /**

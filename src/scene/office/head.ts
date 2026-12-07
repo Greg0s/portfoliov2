@@ -12,7 +12,7 @@ export const FOLLOW_FULL = 0.75;
  * The head moves on a critically damped spring (rad/s): it starts and stops softly, with no kink when its target
  * changes (the screen taken or let go), and never overshoots. About 0.95 s to settle.
  */
-export const HEAD_SPRING = 5;
+const HEAD_SPRING = 5;
 /** Below these, the head has arrived: it stops there, so that a head at rest draws nothing. */
 const SETTLED = { position: 0.0005, speed: 0.002 };
 
@@ -54,7 +54,7 @@ export function step(axis: Axis, seconds: number): void {
 /** The tilt (degrees) that brings the head to the edge of its range, on phones. */
 export const TILT_RANGE = 18;
 /** How fast the rest follows the way the phone is held: this share of the gap, at each reading. */
-export const TILT_REST = 0.004;
+const TILT_REST = 0.004;
 /** Tilts smaller than this share of the range are tremors, left out; the rest is rounded to steps of 1/40. */
 const TILT_QUIET = 0.05;
 const TILT_STEPS = 40;

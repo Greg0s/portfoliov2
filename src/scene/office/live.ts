@@ -198,12 +198,12 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
   // A lost context (the GPU taken back while the tab was away, a driver's reset) takes with it the shadows, drawn
   // once, and the environments, which three.js does not make again when the context comes back: the room and the desk
   // would stay blank. The scene says so instead, for the journey to show its layers.
-  let lost = false;
-  let disposed = false;
+  let isLost = false;
+  let isDisposed = false;
   let onLost: (() => void) | null = null;
   canvas.addEventListener('webglcontextlost', () => {
-    if (disposed) return;
-    lost = true;
+    if (isDisposed) return;
+    isLost = true;
     onLost?.();
   });
   // The drawing buffer, made at its size in a step of its own: resizing it later, with the view, held the page
@@ -289,7 +289,7 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
   try {
     await compileOffice(renderer, office, rest, options.forced ?? false, options.signal);
   } catch (error) {
-    disposed = true;
+    isDisposed = true;
     office.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
@@ -368,7 +368,7 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
       const opacity = { room: layerFade(state.camZ, FADE_PLANES.room), desk: layerFade(state.camZ, FADE_PLANES.desk) };
       office.render(renderer, { city: cityCamera, room: roomCamera }, opacity);
       // The screen is laid over the scene only when it is wholly in front of the camera.
-      const screenShown = anchors.screen.every(
+      const isScreenShown = anchors.screen.every(
         (corner) => corner.clone().applyMatrix4(roomFull.matrixWorldInverse).z < -roomFull.near,
       );
       const restSun = sunNow;
@@ -377,7 +377,7 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
         oy + s * (restSun[1] - oy) + state.tiltY - head.y * frame.par.city[1],
         restSun[2] * s,
       ];
-      return { placement: placement(anchors, roomFull, frame.w, frame.h), screenShown, opacity, sun };
+      return { placement: placement(anchors, roomFull, frame.w, frame.h), screenShown: isScreenShown, opacity, sun };
     },
     setSun(lift) {
       const mesh = office.city.sun;
@@ -420,7 +420,7 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
         const { w, h } = face.userData as { w: number; h: number };
         loader.load(picture.src, (texture) => {
           // Let go meanwhile: nothing is left to put it on.
-          if (disposed) {
+          if (isDisposed) {
             texture.dispose();
             return;
           }
@@ -448,12 +448,12 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
         });
       }
     },
-    isLost: () => lost,
+    isLost: () => isLost,
     whenLost(callback) {
       onLost = callback;
     },
     dispose() {
-      disposed = true;
+      isDisposed = true;
       onLost = null;
       office.dispose();
       textures.forEach((texture) => {
@@ -461,7 +461,7 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
       });
       renderer.dispose();
       // Its context, the site's heaviest, is given back now rather than when the garbage collector comes.
-      if (!lost) renderer.forceContextLoss();
+      if (!isLost) renderer.forceContextLoss();
       canvas.remove();
     },
   };

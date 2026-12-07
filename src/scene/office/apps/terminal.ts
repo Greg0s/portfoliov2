@@ -246,11 +246,11 @@ export const mount: MountApp = (context) => {
       .filter((name) => !name.startsWith('.'))
       .sort();
     names.forEach((name, index) => {
-      const last = index === names.length - 1;
+      const isLast = index === names.length - 1;
       const child = folder[name];
       const label = typeof child === 'string' ? escape(name) : `<span class="term-dir">${escape(name)}</span>`;
-      print(`${escape(prefix)}${last ? '└── ' : '├── '}${label}`);
-      if (child !== undefined && typeof child !== 'string') tree(child, `${prefix}${last ? '    ' : '│   '}`);
+      print(`${escape(prefix)}${isLast ? '└── ' : '├── '}${label}`);
+      if (child !== undefined && typeof child !== 'string') tree(child, `${prefix}${isLast ? '    ' : '│   '}`);
     });
   };
 
@@ -293,12 +293,12 @@ export const mount: MountApp = (context) => {
       case 'ls':
       case 'll':
       case 'dir': {
-        const all = name === 'll' || args.some((arg) => arg.startsWith('-') && arg.includes('a'));
+        const shouldListAll = name === 'll' || args.some((arg) => arg.startsWith('-') && arg.includes('a'));
         const path = resolve(args.find((arg) => !arg.startsWith('-')) ?? '.');
         const node = nodeAt(path);
         if (node === undefined) say(text.noFile('ls', args.find((arg) => !arg.startsWith('-')) ?? path));
         else if (typeof node === 'string') say(path.split('/').at(-1) ?? '');
-        else print(listing(node, all));
+        else print(listing(node, shouldListAll));
         break;
       }
       case 'cd': {
@@ -382,14 +382,14 @@ export const mount: MountApp = (context) => {
         break;
       case 'rm': {
         const targets = args.filter((arg) => !arg.startsWith('-'));
-        const recursive = args.some((arg) => arg.startsWith('-') && /r|R/.test(arg));
+        const isRecursive = args.some((arg) => arg.startsWith('-') && /r|R/.test(arg));
         for (const target of targets) {
           const path = resolve(target);
           const parent = nodeAt(path.split('/').slice(0, -1).join('/') || '/');
           const leaf = path.split('/').at(-1) ?? '';
           const node = nodeAt(path);
           if (node === undefined || !parent || typeof parent === 'string') say(text.noFile('rm', target));
-          else if (typeof node !== 'string' && !recursive) say(text.rmDir(target));
+          else if (typeof node !== 'string' && !isRecursive) say(text.rmDir(target));
           else {
             // Gone from the fake home, as rm would do.
             Reflect.deleteProperty(parent, leaf);

@@ -2073,7 +2073,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       incoming.style.setProperty(`${prefix}mask-repeat`, 'no-repeat');
     }
     incoming.style.opacity = '1';
-    const [from, to] = down ? ['0 100%', '0 0%'] : ['0 0%', '0 100%'];
+    const [from, to] = isSweepingDown ? ['0 100%', '0 0%'] : ['0 0%', '0 100%'];
     const animation = incoming.animate(
       [
         { maskPosition: from, webkitMaskPosition: from },
