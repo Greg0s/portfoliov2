@@ -30,7 +30,9 @@ import type { Moment } from '../time';
 const LEAN_MARGIN = 72;
 const LEAN_MAX = 22;
 const LEAN_MS = REACH === 1 ? 1100 : 700;
-const LEAN_BACK_DELAY = REACH === 1 ? 900 : 1200;
+const LEAN_BACK_DELAY = REACH === 1 || REACH === 6 ? 900 : 1200;
+/** `?ecran=6`: how far the head follows the mouse to the left (the right goes as far as the whole screen needs). */
+const FREE_LEFT = 4;
 /** `?ecran=1`: how long the mouse rests on the screen before the head leans toward it. */
 const LEAN_HOVER_MS = 220;
 /** `?ecran=3`: the scene mirrored (the screen on the left); `?ecran=5`: how far the contact's text moves left (CSS px). */
@@ -441,10 +443,18 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const head: Head & { tx: number; ty: number } =
     reachedBySwitch() && headOn ? { ...lastHead } : { x: 0, y: 0, tx: 0, ty: 0 };
   let captured = false;
+  /** `?ecran=6`: where the mouse last was across the section (−1 to 1), and how far the head follows it. */
+  let mouseX = 0;
+  let freeRight = 1;
+  const freeHead = (t: number): number => (t >= 0 ? freeRight * t ** 1.5 : -FREE_LEFT * (-t) ** 1.5);
   const onMove = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse' || captured) return;
     const box = section.getBoundingClientRect();
-    head.tx = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1)) * (MIRROR ? -1 : 1);
+    mouseX = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
+    // `?ecran=6`: while the screen is in use, the head stays on it.
+    if (REACH === 6) {
+      if (!using) head.tx = freeHead(mouseX);
+    } else head.tx = mouseX * (MIRROR ? -1 : 1);
     head.ty = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
   };
   const onLeave = (): void => {
@@ -455,6 +465,9 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     window.addEventListener('pointermove', onMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
   }
+
+  /** `?ecran=6`: the text slides with the desk once the head goes beyond the usual parallax (±1). */
+  const beyond = (x: number): number => (REACH === 6 ? Math.sign(x) * Math.max(0, Math.abs(x) - 1) : 0);
 
   // ---- Leaning toward the screen while it is used (computers): a click on it brings the head to the right, just enough
   // for the whole screen to show, and the head comes back to face the window a moment after the mouse has left it.
@@ -493,7 +506,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     using = true;
     clearTimeout(lean.timer);
     lean.timer = 0;
-    leanTo(leanNeeded());
+    if (REACH === 6) head.tx = freeRight;
+    else leanTo(leanNeeded());
   };
   // Whether the mouse is on the screen is told by its own moves, not by the screen's enter and leave: those also fire
   // when the screen slides under a mouse at rest, the lean itself moving it.
@@ -502,13 +516,14 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     lean.timer = window.setTimeout(() => {
       lean.timer = 0;
       using = false;
-      leanTo(0);
+      if (REACH === 6) head.tx = freeHead(mouseX);
+      else leanTo(0);
     }, LEAN_BACK_DELAY);
   };
   let hoverTimer = 0;
   const onScreenMove = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse') return;
-    if (REACH === 1 && !using) {
+    if ((REACH === 1 || REACH === 6) && !using) {
       // The mouse rests on the screen a moment: the head leans, as a click did.
       const over = event.target instanceof Node && desktop?.element.contains(event.target);
       if (!over) {
@@ -566,6 +581,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     front.style.transform = transform;
     live.resize(width, height, fit);
     if (REACH === 2) restLean = leanNeeded();
+    if (REACH === 6) freeRight = Math.max(1, leanNeeded());
     const ratio = Math.min(2, window.devicePixelRatio || 1) * fit.k;
     jumpCanvas.width = Math.round(jumpW * ratio);
     jumpCanvas.height = Math.round(jumpH * ratio);
@@ -627,7 +643,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         setStyle(
           contactSection,
           '--office-lean',
-          px((lean.value + restLean) * frame.par.desk[0] * fit.k + (mob ? 0 : TEXT_SHIFT)),
+          px((lean.value + restLean + beyond(head.x)) * frame.par.desk[0] * fit.k + (mob ? 0 : TEXT_SHIFT)),
         );
       const shift = (par: readonly [number, number]): string =>
         `translate3d(${(-eye.x * par[0]).toFixed(2)}px, ${(-eye.y * par[1]).toFixed(2)}px, 0)`;
@@ -662,6 +678,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       if (!atRest) {
         clearTimeout(lean.timer);
         lean.timer = 0;
+        if (using && REACH === 6) head.tx = freeHead(mouseX);
         using = false;
         leanTo(0);
       }

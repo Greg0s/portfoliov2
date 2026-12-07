@@ -6,12 +6,14 @@
  * 3. the scene mirrored: the screen on the left, cut on its own left, where nothing is needed;
  * 4. the screen's own layout: the moments behind the taskbar's weather on its left, the windows snapped to the part
  *    that shows;
- * 5. a wider field of view, the whole room a little smaller.
+ * 5. a wider field of view, the whole room a little smaller;
+ * 6. the head follows the mouse much further, as if it moved (Grégoire's idea), and settles on the whole screen
+ *    once the mouse rests on it, as 1.
  */
-export type Reach = 0 | 1 | 2 | 3 | 4 | 5;
+export type Reach = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export const REACH: Reach = (() => {
   if (typeof location === 'undefined') return 0;
   const n = Number(new URLSearchParams(location.search).get('ecran'));
-  return n >= 1 && n <= 5 ? (n as Reach) : 0;
+  return n >= 1 && n <= 6 ? (n as Reach) : 0;
 })();
