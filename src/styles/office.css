@@ -369,3 +369,9 @@
     transition: opacity 200ms ease;
   }
 }
+
+/* The office at the moment chosen at the screen's clock is made hidden behind the one on screen, then fades in over it
+   (`switchMoment` in src/scene/journey/journey.ts). */
+.office-live.outgoing ~ .office-live {
+  opacity: 0;
+}
