@@ -121,6 +121,7 @@ const switchesScript = `(() => { const asked = new URLSearchParams(location.sear
   import { initSwipe } from '../motion/swipe';
   import { initSection } from '../motion/section';
   import { applyMoment, onMomentChange } from '../scene/time';
+  import { askMoment } from '../scene/office/moment-choice';
 
   // Module scripts run once per visit; the client router keeps the document, so delegated listeners stay.
   initMenu();
@@ -134,8 +135,10 @@ const switchesScript = `(() => { const asked = new URLSearchParams(location.sear
   initAnalytics();
   // The router swaps the root element's attributes for the new page's: the moment is set again on each page.
   document.addEventListener('astro:after-swap', applyMoment);
+  // The hour turns during the visit: the office on the page fades into the new moment, as at the screen's clock;
+  // without one, the moment is set at once.
   onMomentChange((moment) => {
-    document.documentElement.dataset.moment = moment;
+    if (!askMoment(moment, false)) document.documentElement.dataset.moment = moment;
   });
 </script>
 

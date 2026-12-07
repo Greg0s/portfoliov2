@@ -54,7 +54,7 @@ import type { Mat4 } from './camera3d';
 import type { Handoff } from '../planet/handoff';
 import type { LivePlanet } from '../planet/planet';
 import type { OfficeView } from '../office/view';
-import { carryLean, keepMoment, MOMENT_EVENT } from '../office/moment-choice';
+import { carryOver, keepMoment, MOMENT_EVENT, type MomentAsked } from '../office/moment-choice';
 import type { OfficeScene } from '../office/live';
 import { asMoment, type Moment } from '../time';
 import { withBase } from '../../lib/url';
@@ -2154,15 +2154,16 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
    * rests, leaning as the one on screen leans; then it fades in over it for 1.6 s, on the compositor, and the former
    * office goes once covered. Nothing on screen is ever unplaced or blank, so nothing blinks. A computer keeps its live
    * office, made afresh at that moment (a second or so); a computer already on its layers takes those of that moment.
-   * The choice holds for the visit (`keepMoment`), kept before the new office is made, whose clock shows it.
+   * The visitor's choice holds for the visit (`keepMoment`), kept before the new office is made, whose clock shows it;
+   * the hour that turns during the visit (6 am, noon, 8 pm) plays the same change, kept for nothing.
    */
-  function switchMoment(next: Moment): void {
-    if (!office || officeReplacing || !officeView || asMoment(html.dataset.moment) === next) return;
+  function switchMoment(next: Moment, chosen: boolean): boolean {
+    if (!office || officeReplacing || !officeView || asMoment(html.dataset.moment) === next) return false;
     const host = office;
     const outgoing = [...host.querySelectorAll<HTMLElement>(':scope > .office-live')].pop();
-    if (!outgoing) return;
+    if (!outgoing) return false;
     officeReplacing = true;
-    keepMoment(next);
+    if (chosen) keepMoment(next);
     outgoing.classList.add('outgoing');
     const former = officeView;
     const live = officeScene.kind === 'live' && !layersOnly();
@@ -2187,7 +2188,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
           : await prepareLayersScene(host, host, { moment: next });
         standInScene = { framing, moment: next, kind };
         if (kind === 'live') made.whenLost(onOfficeLost);
-        carryLean();
+        carryOver();
         return viewOffice(host, host, made, { moment: next, still: options.still, at: 1 });
       })
       .then(async (created) => {
@@ -2223,9 +2224,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         outgoing.classList.remove('outgoing');
         officeReplacing = false;
       });
+    return true;
   }
+  // The visitor's choice at the screen's clock, or the hour that turned (Base.astro): taken, the event is cancelled.
   const onMomentAsked = (event: Event): void => {
-    switchMoment((event as CustomEvent<Moment>).detail);
+    const { moment, chosen } = (event as CustomEvent<MomentAsked>).detail;
+    if (switchMoment(moment, chosen)) event.preventDefault();
   };
   window.addEventListener(MOMENT_EVENT, onMomentAsked);
 
