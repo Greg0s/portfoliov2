@@ -197,6 +197,24 @@ function adoptStylesheet(link: HTMLLinkElement): Promise<void> {
 }
 
 /**
+ * The case study's inline stylesheets (the build inlines every stylesheet; in development, one per module, kept by the
+ * router by their id), loaded into this page before its opening shows: without them, its header and title would show
+ * unstyled during the flight. A sheet the home already has, by its text, is left out, so that none moves in the cascade.
+ * The router drops the copies when it swaps the page, for the case study's own, identical.
+ */
+function adoptInlineStyles(page: Document): void {
+  if (handedOver) return;
+  const present = new Set(Array.from(document.querySelectorAll('style'), (style) => style.textContent));
+  for (const style of page.head.querySelectorAll<HTMLStyleElement>('style')) {
+    const id = style.dataset.viteDevId;
+    if (id && document.head.querySelector(`style[data-vite-dev-id="${CSS.escape(id)}"]`)) continue;
+    if (present.has(style.textContent)) continue;
+    present.add(style.textContent);
+    document.head.append(document.importNode(style, true));
+  }
+}
+
+/**
  * The case study's header and opening, from its page (prefetched): its content rises over the picture during the
  * flight, as it does on the page, rather than once the page has opened. Null when the page has not come.
  */
@@ -208,12 +226,7 @@ async function caseOpening(href: string): Promise<HTMLElement | null> {
   const article = page.querySelector('article.case');
   if (!header || !article) return null;
   await Promise.all(Array.from(page.head.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]'), adoptStylesheet));
-  // In development, the styles come inline, one per module, which the router keeps by their id when the page changes.
-  for (const style of page.head.querySelectorAll<HTMLStyleElement>('style[data-vite-dev-id]')) {
-    const id = style.dataset.viteDevId ?? '';
-    if (!handedOver && !document.head.querySelector(`style[data-vite-dev-id="${CSS.escape(id)}"]`))
-      document.head.append(document.importNode(style, true));
-  }
+  adoptInlineStyles(page);
   // The picture flies under the opening media's place, and the body lies below the screen. The page's own media is
   // decoded meanwhile, so that it shows at once when the page takes over from the picture.
   const cover = article.querySelector<HTMLElement>('.cover');

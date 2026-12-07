@@ -69,6 +69,18 @@ test('the sharp card dives into its case study, and the way back lands on it', a
   expect(errors).toEqual([]);
 });
 
+// The build inlines the stylesheets (astro.config.ts): the opening that rises during the flight takes the case study's
+// along, or its header and title show as raw text in the top-left corner until the page swaps.
+test('the opening rising during the dive is styled', async ({ page }) => {
+  await page.goto('./#litterature-combinatoire');
+  await expect(page.locator('[data-journey-root]')).toHaveAttribute('data-anchor', /\d/, { timeout: 20_000 });
+  await page.locator('#litterature-combinatoire a.card').click();
+  const header = page.locator('.dive-page .case-header');
+  await expect(header).toBeAttached();
+  expect(await header.evaluate((element) => getComputedStyle(element).position)).toBe('fixed');
+  await expect(page).toHaveURL(/projets\/litterature-combinatoire\/$/);
+});
+
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
