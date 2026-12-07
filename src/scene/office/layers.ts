@@ -252,7 +252,13 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
     setSun(lift: number) {
       const move = lift === 0 ? '' : `translate(${px(-lift * SUN_DRIFT * perDegree)}, ${px(-lift * perDegree)})`;
       if (sunDisc) sunDisc.style.transform = move;
-      if (sunHalo) sunHalo.style.transform = lift === 0 ? '' : `${move} scale(${sunHaloShown(lift).toFixed(3)})`;
+      // The halo stays above the hills, over where the sun sets (`live.ts`), and fades as they hide it.
+      const up = Math.max(0, lift);
+      if (sunHalo)
+        sunHalo.style.transform =
+          lift === 0
+            ? ''
+            : `translate(${px(-lift * SUN_DRIFT * perDegree)}, ${px(-up * perDegree)}) scale(${sunHaloShown(lift).toFixed(3)})`;
     },
     resize(_width: number, _height: number, fit: Fit) {
       root.style.transform = `translate(${px(fit.x)}, ${px(fit.y)}) scale(${fit.k.toFixed(5)})`;

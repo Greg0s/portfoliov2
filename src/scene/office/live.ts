@@ -383,24 +383,25 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
       const mesh = office.city.sun;
       if (!mesh || !anchors.sun) return;
       const sky = mesh.userData.sky as { azimuth: number; elevation: number; distance: number; eye: number };
-      const el = sky.elevation + lift * DEG;
       const az = sky.azimuth - lift * SUN_DRIFT * DEG;
       const d = sky.distance;
-      mesh.position.set(Math.sin(az) * Math.cos(el) * d, sky.eye + Math.sin(el) * d, -Math.cos(az) * Math.cos(el) * d);
+      const at = (el: number): Vector3 =>
+        new Vector3(Math.sin(az) * Math.cos(el) * d, sky.eye + Math.sin(el) * d, -Math.cos(az) * Math.cos(el) * d);
+      mesh.position.copy(at(sky.elevation + lift * DEG));
       mesh.lookAt(0, sky.eye, 0);
       mesh.updateMatrixWorld(true);
+      // The halo does not go down with the sun: drawn over the town, it would glow through the hills. It stays above
+      // them, over where the sun sets, and fades as they hide the sun.
       const radius = Number(mesh.userData.radius);
-      anchors.sun = {
-        centre: mesh.getWorldPosition(new Vector3()),
-        rim: new Vector3(0, radius, 0).applyMatrix4(mesh.matrixWorld),
-      };
+      const centre = at(sky.elevation + Math.max(0, lift) * DEG);
+      anchors.sun = { centre, rim: centre.clone().add(new Vector3(0, radius, 0)) };
       const shown = sunHaloShown(lift);
-      sunHalo.position.copy(anchors.sun.centre);
-      sunHalo.scale.setScalar(anchors.sun.rim.distanceTo(anchors.sun.centre) * 14 * shown);
+      sunHalo.position.copy(centre);
+      sunHalo.scale.setScalar(radius * 14 * shown);
       sunHalo.visible = shown > 0;
       sunHalo.lookAt(rest.position);
-      const at = placement(anchors, rest, frame.w, frame.h).sun;
-      sunNow = at && [at[0], at[1], at[2] * shown];
+      const placed = placement(anchors, rest, frame.w, frame.h).sun;
+      sunNow = placed && [placed[0], placed[1], placed[2] * shown];
     },
     resize(nextWidth, nextHeight, nextFit) {
       width = nextWidth;

@@ -70,6 +70,7 @@ export const SUN_DRIFT = 0.45;
 
 /**
  * How much of the setting sun's halo shows, `lift` degrees from its place: drawn over the town, the halo is not hidden
- * by the hills as the sun is, so it fades as the sun goes behind them, gone 3 degrees down.
+ * by the hills as the sun is, so it fades as they hide the sun, wholly 1.25 degrees down (a little more than its
+ * lower half is behind them at its place).
  */
-export const sunHaloShown = (lift: number): number => Math.min(1, Math.max(0, 1 + lift / 3));
+export const sunHaloShown = (lift: number): number => Math.min(1, Math.max(0, 1 + lift / 1.25));
