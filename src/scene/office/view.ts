@@ -11,7 +11,7 @@ import { takeFirstPictures } from './first-draw';
 import { drawJump, jumpStars, prepareJump } from './jump';
 import type { Head, OfficeScene, PictureSource } from './live';
 import { MOMENTS } from './moments';
-import { askMoment, LABELS, nextMoment, switchUi } from './moment-switch';
+import { askMoment, LABELS, lastLean, nextMoment, switchUi } from './moment-switch';
 import { createScreen, type Screen } from './screen';
 import { createCartels, type WallPicture } from './wall';
 import { quadMatrix } from '../../lib/quad';
@@ -141,6 +141,8 @@ const SEAS = [
 
 /** The wall's last draw, within the page's document: the page in the other language shows the same pictures. */
 let shown: ReadonlyMap<string, WallPicture> = new Map();
+/** The office view made last: the one on screen, or the one fading in over it. */
+let latest: OfficeView | null = null;
 /** Where the head last leaned, within the page's document: the page in the other language starts there. */
 const lastHead = { x: 0, y: 0, tx: 0, ty: 0 };
 /**
@@ -505,7 +507,9 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
 
   // ---- Leaning toward the screen while it is used (computers): a click on it brings the head to the right, just enough
   // for the whole screen to show, and the head comes back to face the window a moment after the mouse has left it.
-  const lean = { value: 0, from: 0, to: 0, start: 0, timer: 0 };
+  // An office made for another moment starts where the one it replaces leaned (`carryLean`).
+  const carried = lastLean.carry ? lastLean.value : 0;
+  const lean = { value: carried, from: carried, to: carried, start: 0, timer: 0 };
   const leanTo = (to: number): void => {
     if (to === lean.to) return;
     lean.from = lean.value;
@@ -531,7 +535,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     return high;
   };
   /** Whether the screen is in use: from a click on it until the mouse has been away from it `LEAN_BACK_DELAY` ms. */
-  let using = false;
+  let using = lastLean.carry && lastLean.using;
+  lastLean.carry = false;
   const onUse = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse' || !leanOn) return;
     using = true;
@@ -639,6 +644,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
         lean.value = t >= 1 ? lean.to : lean.from + (lean.to - lean.from) * e;
       }
+      if (latest === view) Object.assign(lastLean, { value: lean.value, using });
       const eye: Head = { x: head.x + lean.value, y: head.y };
       // The contact's text slides as far as the screen, so that it stays beside it rather than over it.
       if (contactSection) setStyle(contactSection, '--office-lean', px(lean.value * frame.par.desk[0] * fit.k));
@@ -749,7 +755,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         a.cancel();
       });
       clearTimeout(lean.timer);
-      contactSection?.style.removeProperty('--office-lean');
+      // Let go for an office at another moment, which leans the text itself from now on, it leaves it where it is.
+      if (latest === view) contactSection?.style.removeProperty('--office-lean');
       window.removeEventListener('pointermove', onScreenMove);
       desktop?.element.removeEventListener('wheel', onScreenWheel);
       document.documentElement.removeEventListener('pointerleave', awayFor);
@@ -767,5 +774,6 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       view.release().dispose();
     },
   };
+  latest = view;
   return view;
 }

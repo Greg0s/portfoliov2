@@ -54,6 +54,7 @@ import type { Mat4 } from './camera3d';
 import type { Handoff } from '../planet/handoff';
 import type { LivePlanet } from '../planet/planet';
 import type { OfficeView } from '../office/view';
+import { carryLean } from '../office/moment-switch';
 import type { OfficeScene } from '../office/live';
 import { asMoment, type Moment } from '../time';
 import { withBase } from '../../lib/url';
@@ -2148,44 +2149,73 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   }
 
   /**
-   * Proposal (`?changer=`): the visitor asks for another moment at the office. Its layers at that moment are prepared
-   * out of sight, then take the office's place in a cross-fade of 1.6 s (a view transition), the sky and the town
-   * changing together. The choice holds for the visit (`sessionStorage`).
+   * Proposal (`?changer=`): the visitor asks for another moment at the office. The office at that moment is prepared
+   * behind the one on screen, hidden (`.office-live.outgoing ~ .office-live`), its pictures decoded and drawn where it
+   * rests, leaning as the one on screen leans; then it fades in over it for 1.6 s, on the compositor, and the former
+   * office goes once covered. Nothing on screen is ever unplaced or blank, so nothing blinks. A computer keeps its live
+   * office, made afresh at that moment; a phone takes the layers of that moment. The choice holds for the visit
+   * (`sessionStorage`).
    */
   function switchMoment(next: Moment): void {
     if (!office || officeReplacing || !officeView || asMoment(html.dataset.moment) === next) return;
     const host = office;
+    const outgoing = [...host.querySelectorAll<HTMLElement>(':scope > .office-live')].pop();
+    if (!outgoing) return;
     officeReplacing = true;
+    outgoing.classList.add('outgoing');
+    const former = officeView;
+    const live = officeScene.kind === 'live' && !layersOnly();
     void import('../office/warmup-layers')
-      .then(({ prepareLayers, framingOf }) => {
-        standInScene = { framing: framingOf(host.clientWidth), moment: next, kind: 'layers' };
-        return prepareLayers(host, host, { moment: next, still: options.still, at: 1 });
+      .then(async ({ prepareLayersScene, viewOffice, framingOf }) => {
+        const framing = framingOf(host.clientWidth);
+        let kind: 'live' | 'layers' = live ? 'live' : 'layers';
+        const made = live
+          ? await import('../office/warmup')
+              .then(({ prepareOfficeScene }) =>
+                prepareOfficeScene(host, {
+                  modelUrl: withBase('/models/petit-prince.glb'),
+                  moment: next,
+                  still: options.still,
+                  forced: true,
+                }),
+              )
+              .catch(() => {
+                kind = 'layers';
+                return prepareLayersScene(host, host, { moment: next });
+              })
+          : await prepareLayersScene(host, host, { moment: next });
+        standInScene = { framing, moment: next, kind };
+        if (kind === 'live') made.whenLost(onOfficeLost);
+        carryLean();
+        return viewOffice(host, host, made, { moment: next, still: options.still, at: 1 });
       })
       .then(async (created) => {
-        const swap = (): void => {
-          html.dataset.moment = next;
-          sessionStorage.setItem('heure', next);
-          officeView?.dispose();
-          officeView = created;
-          officeScene = standInScene;
-          html.dataset.officeScene = 'layers';
-          officeReplacing = false;
-          redraw = true;
-          // Placed now, so that the view transition takes its picture of the new office where it stands.
-          draw(performance.now());
-        };
-        const doc = document as Document & {
-          startViewTransition?: (update: () => void) => { finished: Promise<void> };
-        };
-        if (typeof doc.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          swap();
-          return;
+        const incoming = outgoing.nextElementSibling;
+        html.dataset.moment = next;
+        sessionStorage.setItem('heure', next);
+        officeView = created;
+        officeScene = standInScene;
+        html.dataset.officeScene = standInScene.kind;
+        officeReplacing = false;
+        redraw = true;
+        draw(performance.now());
+        if (incoming instanceof HTMLElement && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          // Two frames first, so that the incoming office is painted, hidden, before its fade starts.
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const fade = incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 1600,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            fill: 'forwards',
+          });
+          await fade.finished.catch(() => undefined);
+          former.dispose();
+          fade.cancel();
+        } else {
+          former.dispose();
         }
-        html.classList.add('moment-switching');
-        await doc.startViewTransition(swap).finished.catch(() => undefined);
-        html.classList.remove('moment-switching');
       })
       .catch(() => {
+        outgoing.classList.remove('outgoing');
         officeReplacing = false;
       });
   }

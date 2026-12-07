@@ -370,14 +370,10 @@
   }
 }
 
-/* Moment switch proposals (`?changer=a|b|c|d`, scene/office/moment-switch.ts): the scene cross-fades from one light
-   to the next, slowly enough to be seen. */
-@media (prefers-reduced-motion: no-preference) {
-  html.moment-switching::view-transition-old(root),
-  html.moment-switching::view-transition-new(root) {
-    animation-duration: 1.6s;
-    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  }
+/* Moment switch proposals (`?changer=a|b|c|d`, scene/office/moment-switch.ts): the office at the next moment is
+   prepared hidden behind the one on screen, then fades in over it (journey.ts, `switchMoment`). */
+.office-live.outgoing ~ .office-live {
+  opacity: 0;
 }
 
 /* Proposal C: the sun or the moon breathes a little on hover, to show it can be clicked. */

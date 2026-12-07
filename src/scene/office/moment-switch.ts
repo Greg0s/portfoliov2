@@ -29,3 +29,14 @@ export const LABELS: Record<Moment, { fr: string; en: string }> = {
 export function askMoment(moment: Moment): void {
   window.dispatchEvent(new CustomEvent<Moment>('office-moment', { detail: moment }));
 }
+
+/**
+ * How far the head leans toward the screen, and whether the screen is in use, as the office on screen last drew it.
+ * An office made for another moment takes them up (`carryLean`), so that both match while one fades into the other.
+ */
+export const lastLean = { value: 0, using: false, carry: false };
+
+/** The next office made starts leaning as the one on screen does. */
+export function carryLean(): void {
+  lastLean.carry = true;
+}
