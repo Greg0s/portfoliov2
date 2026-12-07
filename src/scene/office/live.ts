@@ -22,7 +22,7 @@ import {
 import { FADE_PLANES, layerFade, type ArrivalState } from './arrival';
 import { loadContactShadows } from './contact';
 import { glowCanvas, screened } from './halo';
-import { breathe, DEG, endStep, isMesh, LAYERS, startStep } from './common';
+import { breathe, DEG, endStep, isMesh, LAYERS, startStep, SUN_DRIFT, sunHaloShown } from './common';
 import { anchorsOf, placement, type Anchors, type Placement, type Quad } from './corners';
 import type { Fit, FrameSpec } from './frame';
 import { FRAMINGS, makeCamera, type Framing } from './framings';
@@ -66,6 +66,11 @@ export interface OfficeScene {
   screenAt(head: Head): Quad;
   /** Draws a frame; returns where the screen and the pictures land now, in frame px, and how visible they are. */
   draw(state: ArrivalState, head: Head): Drawn;
+  /**
+   * Moves the setting sun along its path, `lift` degrees above its place (below it when negative), for the time-lapse
+   * between two moments (office spec §6); nothing at the moments without it.
+   */
+  setSun(lift: number): void;
   resize(width: number, height: number, fit: Fit): void;
   /** Puts the pictures on their frames; `loaded` is called as each one is ready to show. */
   setPictures(pictures: ReadonlyMap<string, PictureSource>, loaded: () => void): void;
@@ -331,6 +336,8 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
     camera.updateMatrixWorld();
   };
   const probe = rest.clone();
+  // The sun where the time-lapse has it, in the frame at rest.
+  let sunNow = restPlacement.sun;
 
   return {
     element: canvas,
@@ -364,13 +371,37 @@ export async function createLiveOffice(options: LiveOptions): Promise<OfficeScen
       const screenShown = anchors.screen.every(
         (corner) => corner.clone().applyMatrix4(roomFull.matrixWorldInverse).z < -roomFull.near,
       );
-      const restSun = restPlacement.sun;
+      const restSun = sunNow;
       const sun: Drawn['sun'] = restSun && [
         ox + s * (restSun[0] - ox) - head.x * frame.par.city[0],
         oy + s * (restSun[1] - oy) + state.tiltY - head.y * frame.par.city[1],
         restSun[2] * s,
       ];
       return { placement: placement(anchors, roomFull, frame.w, frame.h), screenShown, opacity, sun };
+    },
+    setSun(lift) {
+      const mesh = office.city.sun;
+      if (!mesh || !anchors.sun) return;
+      const sky = mesh.userData.sky as { azimuth: number; elevation: number; distance: number; eye: number };
+      const az = sky.azimuth - lift * SUN_DRIFT * DEG;
+      const d = sky.distance;
+      const at = (el: number): Vector3 =>
+        new Vector3(Math.sin(az) * Math.cos(el) * d, sky.eye + Math.sin(el) * d, -Math.cos(az) * Math.cos(el) * d);
+      mesh.position.copy(at(sky.elevation + lift * DEG));
+      mesh.lookAt(0, sky.eye, 0);
+      mesh.updateMatrixWorld(true);
+      // The halo does not go down with the sun: drawn over the town, it would glow through the hills. It stays above
+      // them, over where the sun sets, and fades as they hide the sun.
+      const radius = Number(mesh.userData.radius);
+      const centre = at(sky.elevation + Math.max(0, lift) * DEG);
+      anchors.sun = { centre, rim: centre.clone().add(new Vector3(0, radius, 0)) };
+      const shown = sunHaloShown(lift);
+      sunHalo.position.copy(centre);
+      sunHalo.scale.setScalar(radius * 14 * shown);
+      sunHalo.visible = shown > 0;
+      sunHalo.lookAt(rest.position);
+      const placed = placement(anchors, rest, frame.w, frame.h).sun;
+      sunNow = placed && [placed[0], placed[1], placed[2] * shown];
     },
     resize(nextWidth, nextHeight, nextFit) {
       width = nextWidth;

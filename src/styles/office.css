@@ -103,6 +103,12 @@
   mix-blend-mode: screen;
 }
 
+/* The setting sun of the layers, behind the town's picture: as the live scene draws it, paler at the top. */
+.office-sun-disc {
+  background: linear-gradient(to top, #ffbf7a, #ffefc4);
+  background: linear-gradient(to top in srgb-linear, #ffbf7a, #ffefc4);
+}
+
 .office-moon-halo {
   background: radial-gradient(circle, rgb(228 234 255 / 24%) 0%, rgb(228 234 255 / 7%) 38%, rgb(228 234 255 / 0%) 70%);
 }

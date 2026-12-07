@@ -303,6 +303,8 @@ function hillPlanes(moment: OfficeMoment): Group {
     sun.lookAt(0, eye, 0);
     sun.name = 'sun';
     sun.userData.radius = r;
+    // Where it is in the sky, for the time-lapse that moves it (`OfficeScene.setSun`).
+    sun.userData.sky = { azimuth: az, elevation: el, distance: d, eye };
     g.add(sun);
   }
   return g;

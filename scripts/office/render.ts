@@ -92,6 +92,8 @@ async function main(): Promise<void> {
   } else if (layer === 'preview') {
     office.render(renderer, { city: camera, room: camera });
   } else {
+    // The setting sun is laid apart, behind the town's picture, for the time-lapse to move it (`layers.ts`).
+    if (layer === 'city' && office.city.sun) office.city.sun.visible = false;
     office.renderLayer(renderer, camera, layer as keyof typeof LAYERS);
   }
   window.__image = renderer.domElement.toDataURL('image/png');

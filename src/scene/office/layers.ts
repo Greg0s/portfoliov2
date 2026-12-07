@@ -10,6 +10,7 @@ import type { Placement, Point, Quad } from './corners';
 import type { Fit, FrameSpec } from './frame';
 import type { Framing } from './framings';
 import type { Drawn, Head, OfficeScene, PictureSource } from './live';
+import { SUN_DRIFT, sunHaloShown } from './steps';
 import type { Moment } from '../time';
 import { avifShown } from '../../lib/avif';
 import { quadMatrix } from '../../lib/quad';
@@ -98,6 +99,14 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
   const city = layer('city');
   const room = layer('room');
   const desk = layer('desk');
+  // The setting sun, behind the town's picture (drawn without it), whose hills hide its lower part: on its own, so
+  // that the time-lapse between two moments can move it (office spec §6).
+  let sunDisc: HTMLElement | null = null;
+  if (rest.sun) {
+    const [x, y, r] = rest.sun;
+    sunDisc = el('div', 'office-round office-sun-disc', city);
+    Object.assign(sunDisc.style, { left: px(x - r), top: px(y - r), width: px(r * 2), height: px(r * 2) });
+  }
   const src = (name: string): string => `${base}/${moment}-${framing}-${name}.${avif ? 'avif' : 'webp'}`;
   const images = await Promise.all([
     picture(src('city'), city),
@@ -109,11 +118,14 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
   });
 
   // The halos, in screen blending over their layer: the setting sun's in the town, the lamp's on the wall.
+  let sunHalo: HTMLElement | null = null;
   if (rest.sun) {
     const [x, y, r] = rest.sun;
-    const halo = el('div', 'office-round office-sun-halo', city);
-    Object.assign(halo.style, { left: px(x - r * 7), top: px(y - r * 7), width: px(r * 14), height: px(r * 14) });
+    sunHalo = el('div', 'office-round office-sun-halo', city);
+    Object.assign(sunHalo.style, { left: px(x - r * 7), top: px(y - r * 7), width: px(r * 14), height: px(r * 14) });
   }
+  // A degree of the sky, in the frame's pixels near its middle.
+  const perDegree = (meta.h / 2 / Math.tan((meta.camera.fov * Math.PI) / 360)) * (Math.PI / 180);
   const lampD = 340;
   const lamp = el('div', 'office-round office-lamp-halo', desk);
   Object.assign(lamp.style, {
@@ -236,6 +248,17 @@ export async function createLayersOffice(options: LayersOptions): Promise<Office
       ];
       const placement: Placement = { ...rest, screen: rest.screen.map(onDesk) as unknown as Quad };
       return { placement, screenShown: opacity.desk > 0.002, opacity, sun: null };
+    },
+    setSun(lift: number) {
+      const move = lift === 0 ? '' : `translate(${px(-lift * SUN_DRIFT * perDegree)}, ${px(-lift * perDegree)})`;
+      if (sunDisc) sunDisc.style.transform = move;
+      // The halo stays above the hills, over where the sun sets (`live.ts`), and fades as they hide it.
+      const up = Math.max(0, lift);
+      if (sunHalo)
+        sunHalo.style.transform =
+          lift === 0
+            ? ''
+            : `translate(${px(-lift * SUN_DRIFT * perDegree)}, ${px(-up * perDegree)}) scale(${sunHaloShown(lift).toFixed(3)})`;
     },
     resize(_width: number, _height: number, fit: Fit) {
       root.style.transform = `translate(${px(fit.x)}, ${px(fit.y)}) scale(${fit.k.toFixed(5)})`;

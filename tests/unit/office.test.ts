@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { arrivalState, layerFade } from '../../src/scene/office/arrival';
 import { coverFit, FRAMES, PLANET_TOP, planetIn } from '../../src/scene/office/frame';
+import { sunHaloShown } from '../../src/scene/office/steps';
 import { buildTownGeometry, TOWN_PARTS, type TownGeometry } from '../../src/scene/office/town';
 import { squareToQuad, type Quad } from '../../src/lib/quad';
 
@@ -138,5 +139,15 @@ describe('the planet in the sky', () => {
 
   it('never moves on a phone', () => {
     expect(planetIn(FRAMES.mobile, coverFit(FRAMES.mobile, 412, 640))).toEqual(FRAMES.mobile.planet);
+  });
+});
+
+describe('the setting sun of the time-lapse', () => {
+  it('keeps its halo at its place and above, and fades it as it goes behind the hills', () => {
+    expect(sunHaloShown(0)).toBe(1);
+    expect(sunHaloShown(5)).toBe(1);
+    expect(sunHaloShown(-0.625)).toBeCloseTo(0.5);
+    expect(sunHaloShown(-1.25)).toBe(0);
+    expect(sunHaloShown(-5)).toBe(0);
   });
 });
