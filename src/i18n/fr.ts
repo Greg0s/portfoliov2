@@ -35,6 +35,7 @@ export const fr = {
   'screen.emptied': 'Vous avez vidé une corbeille vide, rien ne s’est passé, je crois.',
   'screen.ok': 'Ok',
   'screen.moments': 'Heure de la scène',
+  'screen.actuelle': 'Heure actuelle',
   'screen.aube': 'Aube',
   'screen.crepuscule': 'Crépuscule',
   'screen.nuit': 'Nuit',

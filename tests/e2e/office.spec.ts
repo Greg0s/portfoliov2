@@ -331,6 +331,31 @@ test.describe('on desktop', () => {
     await openOffice(page, './?office=layers#contact');
     await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit');
     await expect(page.locator('.office-screen [data-clock]')).toHaveText('23:10');
+    await expect(page.locator('html')).toHaveAttribute('data-moment-chosen', '');
+  });
+
+  test("the clock's panel goes back to the visitor's own time", async ({ page }) => {
+    // At 10 am, the visitor's moment is dawn; they had chosen the night.
+    await page.clock.install({ time: new Date(2026, 11, 7, 10, 0, 0) });
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('seeded')) {
+        sessionStorage.setItem('seeded', '1');
+        sessionStorage.setItem('heure', 'nuit');
+      }
+    });
+    await openOffice(page, './?office=layers#contact');
+    await expect(page.locator('html')).toHaveAttribute('data-moment', 'nuit');
+    const desktop = page.locator('.office-screen .desktop');
+    await expect(desktop).toHaveAttribute('data-screen-live', '');
+    await expect(desktop.locator('[data-moment-choice]')).toHaveCount(4);
+    await desktop.locator('.time').dispatchEvent('click');
+    await desktop.locator('[data-moment-choice="actuelle"]').dispatchEvent('click');
+    await expect(page.locator('html')).toHaveAttribute('data-moment', 'aube', { timeout: 20_000 });
+    await expect(page.locator('html')).not.toHaveAttribute('data-moment-chosen');
+    expect(await page.evaluate(() => sessionStorage.getItem('heure'))).toBeNull();
+    await page.clock.runFor(5000);
+    await expect(page.locator('.office-live')).toHaveCount(1, { timeout: 10_000 });
+    await expect(page.locator('.office-screen [data-clock]')).toHaveText('10:00');
   });
 
   test('the hour that turns during the visit fades the office into the next moment', async ({ page }) => {
