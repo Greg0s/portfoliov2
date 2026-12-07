@@ -151,11 +151,13 @@ test.describe('on desktop', () => {
     if (!at) throw new Error('no screen');
     await page.mouse.move(at.x + 40, at.y + at.height / 2, { steps: 4 });
     await page.waitForTimeout(600);
-    expect(await lean()).toBe(leaned);
+    // Within a pixel: without a GPU, a frame can take a second, so the spring's last tenths of a pixel may still be
+    // settling; following the mouse would move the head by tens of pixels.
+    expect(Math.abs((await lean()) - leaned)).toBeLessThan(1);
     // The mouse leaves the screen: a moment later, the head follows it again, here to the left.
     await page.mouse.move(200, 450);
     await page.waitForTimeout(500);
-    expect(await lean()).toBe(leaned);
+    expect(Math.abs((await lean()) - leaned)).toBeLessThan(1);
     await expect.poll(lean, { timeout: 4000 }).toBeLessThan(0);
     expect(errors).toEqual([]);
   });
