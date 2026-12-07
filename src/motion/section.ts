@@ -15,7 +15,7 @@ const contactIds = new Set<string>(Object.values(fragments.contact));
 const projectsIds = new Set<string>(Object.values(fragments.projects));
 
 /** The section of a journey fragment: the opening, the contact for the office, the projects otherwise. */
-export function sectionOf(fragment: string | null): Section | null {
+function sectionOf(fragment: string | null): Section | null {
   if (!fragment) return null;
   if (openingIds.has(fragment)) return 'opening';
   if (contactIds.has(fragment)) return 'contact';

@@ -313,14 +313,14 @@ export function icosphere(detail: number): Icosphere {
       const held = slots[slot] ?? 0;
       if (held === 0) break;
       const vertex = held - 1;
-      let same = true;
+      let isSame = true;
       for (let c = 0; c < width; c += 1) {
         if (keys[vertex * width + c] !== key[c]) {
-          same = false;
+          isSame = false;
           break;
         }
       }
-      if (same) {
+      if (isSame) {
         found = vertex;
         break;
       }

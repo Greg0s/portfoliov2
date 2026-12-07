@@ -4,7 +4,8 @@
  * links, the year (or period), the role and the stack. A column of its own that stays in view beside the content on a
  * computer, the top of the content on a phone.
  */
-import { t, type Locale } from '../i18n';
+import { t } from '../i18n/translate';
+import type { Locale } from '../i18n/routes';
 import type { Project } from '../lib/projects';
 import { withBase } from '../lib/url';
 
@@ -15,7 +16,7 @@ interface Props {
 
 const { locale, project } = Astro.props;
 const label = t(locale);
-const { year, stack, links, letter, button } = project.data;
+const { year, stack, links, letter: hasLetter, button: hasButton } = project.data;
 const { period, role } = project.text.data;
 /** The role in parts, its hyphenated words ("full-stack", "front-end") kept whole so a line never breaks inside them. */
 const roleParts = role.split(/(\S+-\S+)/).filter(Boolean);
@@ -38,15 +39,15 @@ const kinds = [
 ] as const;
 const hrefs: Partial<Record<(typeof kinds)[number]['key'], string | undefined>> = {
   ...links,
-  ...(letter ? { letter: withBase(`letters/${project.slug}-${locale}.pdf`) } : {}),
+  ...(hasLetter ? { letter: withBase(`letters/${project.slug}-${locale}.pdf`) } : {}),
 };
 const present = kinds.flatMap((kind) => {
   const href = hrefs[kind.key];
   return href ? [{ ...kind, href }] : [];
 });
 // A project may have no main link (`button: false`): all its links are then plain links.
-const main = button ? present[0] : undefined;
-const others = button ? present.slice(1) : present;
+const main = hasButton ? present[0] : undefined;
+const others = hasButton ? present.slice(1) : present;
 ---
 
 <aside class="facts" aria-label={label('case.facts')}>

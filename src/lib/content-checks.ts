@@ -44,7 +44,7 @@ export function checkProjectCount(count: number, expected: number): string[] {
       ];
 }
 
-export const MIN_WALL_SIDE = 600;
+const MIN_WALL_SIDE = 600;
 
 type Shape = 'portrait' | 'square' | 'landscape' | 'wide';
 

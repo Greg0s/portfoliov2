@@ -26,12 +26,12 @@ export const CENTER = new Vector3(0, 0, -0.58);
  * The spot's and the sky's colours, warm as at dusk. They no longer follow the visitor's moment: the two moments looked
  * the same on the opening (Grégoire's choice of 12 November 2026); only the office keeps them.
  */
-export const LIGHT_COLORS = { spot: 0xffa070, sky: 0xd98a7a } as const;
+const LIGHT_COLORS = { spot: 0xffa070, sky: 0xd98a7a } as const;
 
 const accent = (t: number): Color => new Color().setRGB(...accentAt(t), SRGBColorSpace);
 
 /** The colours with the accent in them: the spot leans toward its start, the sky toward its middle. */
-export function withAccent(colors: { spot: Color; sky: Color }): { spot: Color; sky: Color } {
+function withAccent(colors: { spot: Color; sky: Color }): { spot: Color; sky: Color } {
   return { spot: colors.spot.clone().lerp(accent(0), 0.6), sky: colors.sky.clone().lerp(accent(0.5), 0.7) };
 }
 

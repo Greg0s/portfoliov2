@@ -193,10 +193,10 @@ const format = (measure: Measure, value: number): string =>
 const width = Math.max(...measures.map((measure) => measure.name.length));
 let failures = 0;
 for (const measure of measures) {
-  const ok = measure.bytes <= measure.limit;
-  if (!ok) failures += 1;
+  const isWithinLimit = measure.bytes <= measure.limit;
+  if (!isWithinLimit) failures += 1;
   console.log(
-    `${ok ? '✓' : '✗'} ${measure.name.padEnd(width)}  ${format(measure, measure.bytes).padStart(9)} / ${format(measure, measure.limit)}`,
+    `${isWithinLimit ? '✓' : '✗'} ${measure.name.padEnd(width)}  ${format(measure, measure.bytes).padStart(9)} / ${format(measure, measure.limit)}`,
   );
 }
 

@@ -4,8 +4,7 @@
  */
 import type { Locale } from '../i18n/routes';
 
-export const frameTypes = ['poster', 'film', 'painting', 'photo', 'album'] as const;
-export type FrameType = (typeof frameTypes)[number];
+export type FrameType = 'poster' | 'film' | 'painting' | 'photo' | 'album';
 
 export interface Frame {
   id: string;
@@ -25,8 +24,6 @@ export const frames = [
   { id: 'album', type: 'album', aspect: 1, place: 'wall' },
   { id: 'desk', type: 'photo', aspect: 4 / 5, place: 'desk' },
 ] as const satisfies readonly Frame[];
-
-export type FrameId = (typeof frames)[number]['id'];
 
 /** What the site knows of a picture; everything is optional. */
 export interface PictureInfo {

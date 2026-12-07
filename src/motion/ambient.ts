@@ -7,7 +7,7 @@
  */
 
 /** How long after the page's `load` the ambient motions start on their own, in ms. */
-export const AMBIENT_DELAY = 4000;
+const AMBIENT_DELAY = 4000;
 
 /** The gestures that start the ambient motions at once (a scroll alone does not: the page scrolls itself). */
 const gestures = ['pointermove', 'pointerdown', 'wheel', 'touchstart', 'keydown'] as const;

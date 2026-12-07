@@ -30,12 +30,12 @@ export function initNav(): void {
         return;
       }
       const id = decodeURIComponent(url.hash.slice(1));
-      const menuOpen = isMenuOpen();
+      const wasMenuOpen = isMenuOpen();
       const journey = currentJourney();
       if (journey?.has(id)) {
         event.preventDefault();
         // Already there, a click does nothing.
-        if (journey.isAt(id) && !menuOpen) return;
+        if (journey.isAt(id) && !wasMenuOpen) return;
         void blackout(() => {
           closeMenu({ instant: true });
           journey.jumpTo(id);
@@ -48,9 +48,9 @@ export function initNav(): void {
       if (!anchor) return;
       event.preventDefault();
 
-      const there = location.hash === url.hash && Math.abs(anchor.getBoundingClientRect().top) < 2;
+      const isAlreadyThere = location.hash === url.hash && Math.abs(anchor.getBoundingClientRect().top) < 2;
       // Already there, a click does nothing.
-      if (there && !menuOpen) return;
+      if (isAlreadyThere && !wasMenuOpen) return;
       void blackout(() => {
         closeMenu({ instant: true });
         anchor.scrollIntoView({ block: 'start', behavior: 'instant' });

@@ -65,14 +65,14 @@ try {
     { locale, name: 'home', path: pathFor({ id: 'home' }, locale), signed: false },
     ...slugs.map((slug) => ({ locale, name: slug, path: pathFor({ id: 'project', slug }, locale), signed: true })),
   ]);
-  for (const { locale, name, path, signed } of pages) {
+  for (const { locale, name, path, signed: isSigned } of pages) {
     await page.goto(`${origin}${path.replace(/^\//, '')}?heure=${MOMENT}`);
     // The home waits for its arrival to end and its planet to turn into the live one; a case study, for its cover.
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-arrival'), null, {
       timeout: 30_000,
     });
     await page.addStyleTag({ content: css });
-    if (signed) {
+    if (isSigned) {
       await page.evaluate(() => {
         const signature = document.createElement('p');
         signature.className = 'share-signature';

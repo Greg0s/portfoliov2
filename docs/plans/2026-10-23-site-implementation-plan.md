@@ -154,7 +154,7 @@ language switch and blackout.
 | `src/config.ts`                                   | email `gregoire.tinnes@gmail.com`, LinkedIn, GitHub, Instagram, CV path                                                                                         |
 | `src/i18n/fr.ts`, `en.ts`                         | interface strings; `en` typed as `Record<keyof typeof fr, string>`                                                                                              |
 | `src/i18n/routes.ts`                              | route ids → path per locale (`home`, `project`), `alternate(url)`, fragments per locale                                                                         |
-| `src/i18n/index.ts`                               | `getLocale(url)`, `t(locale)`                                                                                                                                   |
+| `src/i18n/translate.ts`                           | `getLocale(url)`, `t(locale)`                                                                                                                                   |
 | `src/scene/time.ts`                               | `momentAt(date)` (dawn before noon, dusk after), `?heure=` override, `onMomentChange`                                                                           |
 | `src/layouts/Base.astro`                          | `<html lang>`, meta, canonical, `hreflang` and `x-default`, the inline moment script (sets `data-moment` before first paint), skip link, header, `ClientRouter` |
 | `src/components/Header.astro`                     | name, Projects, Contact, FR/EN                                                                                                                                  |

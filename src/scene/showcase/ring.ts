@@ -178,8 +178,8 @@ export function fitRing(view: View, room: RingRoom): RingFit | null {
   for (const [i, bottom] of room.bottoms.entries()) {
     const smallest = i < room.bottoms.length - 1 ? SMALLEST_PREFERRED : SMALLEST;
     for (let f = 1; f >= smallest - 1e-9; f -= 0.02) {
-      const { lift, fits } = place(f, bottom);
-      if (fits) return { lift, scale: f, clears: i };
+      const { lift, fits: doesFit } = place(f, bottom);
+      if (doesFit) return { lift, scale: f, clears: i };
     }
   }
   const last = room.bottoms.length - 1;

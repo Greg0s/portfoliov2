@@ -28,8 +28,8 @@ for (const frame of readdirSync(source, { withFileTypes: true }).filter((entry) 
     const { name } = parse(file);
     const image = sharp(join(from, file)).rotate();
     const { width, height } = await image.metadata();
-    const portrait = height > width;
-    const resized = portrait
+    const isPortrait = height > width;
+    const resized = isPortrait
       ? image.resize({ width: Math.min(width, SHORTER_SIDE) })
       : image.resize({ height: Math.min(height, SHORTER_SIDE) });
     const info = await resized.webp({ quality: 78 }).toFile(join(to, `${name}.webp`));

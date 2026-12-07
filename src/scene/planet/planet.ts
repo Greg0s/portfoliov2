@@ -238,12 +238,12 @@ function roseSway(model: PlanetModel): (degrees: number) => void {
 }
 
 export async function createPlanet(container: HTMLElement, options: PlanetOptions): Promise<LivePlanet> {
-  const mobile = options.mobile;
+  const isMobile = options.mobile;
   // Without a GPU, the live planet would hold the page: the image stays, before anything is downloaded.
   if (!options.forced && drawsInSoftware()) throw new SlowRenderer();
   const steps = pauses(1500);
   // The relief's surface builds while the model downloads (the journey may have started both already).
-  startRelief(mobile);
+  startRelief(isMobile);
   try {
     let model: PlanetModel;
     try {
@@ -253,7 +253,7 @@ export async function createPlanet(container: HTMLElement, options: PlanetOption
       throw error;
     }
     await steps.pause('model');
-    const geometry = await reliefFor(mobile, model.calm);
+    const geometry = await reliefFor(isMobile, model.calm);
     return await assemble(container, options, model, geometry, steps.pause);
   } finally {
     steps.stop();
@@ -325,12 +325,12 @@ async function assemble(
   // A lost context (the GPU taken back while the tab was away, a driver's reset) takes the environment's reflections
   // with it, which three.js does not make again when the context comes back: the planet would come back dark. It
   // says so instead, for the journey to show its image and put it together again.
-  let lost = false;
-  let disposed = false;
+  let isLost = false;
+  let isDisposed = false;
   let onLost: (() => void) | null = null;
   canvas.addEventListener('webglcontextlost', () => {
-    if (disposed) return;
-    lost = true;
+    if (isDisposed) return;
+    isLost = true;
     onLost?.();
   });
 
@@ -409,12 +409,12 @@ async function assemble(
     },
     resize,
     linksSlowly: slowLinks >= 2,
-    isLost: () => lost,
+    isLost: () => isLost,
     whenLost(callback) {
       onLost = callback;
     },
     dispose() {
-      disposed = true;
+      isDisposed = true;
       onLost = null;
       scene.traverse((mesh) => {
         if (!isMesh(mesh)) return;
@@ -428,7 +428,7 @@ async function assemble(
       });
       lights.dispose();
       renderer.dispose();
-      if (!lost) renderer.forceContextLoss();
+      if (!isLost) renderer.forceContextLoss();
       canvas.remove();
     },
   };

@@ -89,7 +89,7 @@ async function plays(codec: string): Promise<boolean> {
 let kindFound: Promise<LoopKind | null> | null = null;
 
 /** How this browser plays the loops, if it does: AV1 in 4:4:4 first, lighter, then H.264. Asked once. */
-export function loopKind(): Promise<LoopKind | null> {
+function loopKind(): Promise<LoopKind | null> {
   kindFound ??= (async (): Promise<LoopKind | null> => {
     if (await plays(CODEC)) return 'stacked';
     if (await plays(PLANES)) return 'planes';
@@ -279,33 +279,33 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
 
   const wind = createWind();
   let rate = 1;
-  let playing = false;
-  let disposed = false;
+  let isPlaying = false;
+  let isDisposed = false;
   // Read after an await, where the compiler takes it for the value before.
-  const gone = (): boolean => disposed;
-  let lost = false;
+  const gone = (): boolean => isDisposed;
+  let isLost = false;
   let onLost: (() => void) | null = null;
   let idle = 0;
-  let drawn = false;
+  let isDrawn = false;
 
   const loops: Loop[] = [];
   const watch = (loop: Loop): void => {
     const { video } = loop;
     if (!('requestVideoFrameCallback' in video)) return;
     const next = (): void => {
-      if (disposed) return;
+      if (isDisposed) return;
       loop.fresh = true;
       video.requestVideoFrameCallback(next);
     };
     video.requestVideoFrameCallback(next);
   };
   const join = (part: LoopPart, video: HTMLVideoElement): void => {
-    if (disposed) return;
+    if (isDisposed) return;
     video.playbackRate = rate;
     const loop: Loop = { part, video, texture: texture(gl), ready: true, fresh: true };
     loops.push(loop);
     watch(loop);
-    if (playing) void video.play().catch(() => undefined);
+    if (isPlaying) void video.play().catch(() => undefined);
   };
   join(first, firstVideo);
   // The others, one after the other: the scarf first, then the ears and the tail, which move most, then the rose.
@@ -321,13 +321,13 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
   })();
 
   const pause = (): void => {
-    playing = false;
+    isPlaying = false;
     for (const { video } of loops) video.pause();
   };
 
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
-    lost = true;
+    isLost = true;
     pause();
     onLost?.();
   });
@@ -357,7 +357,7 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
   return {
     canvas,
     render(delta) {
-      if (disposed || lost) return;
+      if (isDisposed || isLost) return;
       if (delta > 0) {
         wind.advance(delta);
         const gust = wind.rate();
@@ -365,29 +365,29 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
           rate = gust;
           for (const { video } of loops) video.playbackRate = rate;
         }
-        if (!playing) {
-          playing = true;
+        if (!isPlaying) {
+          isPlaying = true;
           for (const { video } of loops) void video.play().catch(() => undefined);
         }
         window.clearTimeout(idle);
         idle = window.setTimeout(pause, IDLE);
       }
       // A WebGL canvas not drawn to keeps what it shows: drawn again only when a video brought a frame.
-      if (!drawn || loops.some((loop) => loop.fresh || !('requestVideoFrameCallback' in loop.video))) {
+      if (!isDrawn || loops.some((loop) => loop.fresh || !('requestVideoFrameCallback' in loop.video))) {
         draw();
-        drawn = true;
+        isDrawn = true;
       }
     },
     resize() {
       // Drawn at the set's size, laid out at the planet's by CSS.
     },
     linksSlowly: false,
-    isLost: () => lost,
+    isLost: () => isLost,
     whenLost(callback) {
       onLost = callback;
     },
     dispose() {
-      disposed = true;
+      isDisposed = true;
       window.clearTimeout(idle);
       for (const { video } of loops) {
         video.pause();

@@ -21,8 +21,8 @@ const args = Object.fromEntries(
   }),
 );
 const OUT = resolve(args.out ?? 'public/images/office/layers');
-const PREVIEW = args.preview === 'true';
-const LAYERS = PREVIEW ? ['preview'] : (args.layers ?? 'contact,city,room,desk,windows').split(',');
+const isPreview = args.preview === 'true';
+const LAYERS = isPreview ? ['preview'] : (args.layers ?? 'contact,city,room,desk,windows').split(',');
 const CONTACT_FILE = resolve('public/images/office/contact-shadows.png');
 const MOMENTS = (args.moments ?? 'aube,crepuscule,nuit').split(',');
 const FRAMINGS = (args.framings ?? 'desktop,mobile').split(',');
@@ -83,8 +83,8 @@ try {
           continue;
         }
         const png = Buffer.from(result.image.split(',')[1] ?? '', 'base64');
-        const file = join(OUT, `${name}.${PREVIEW ? 'png' : 'webp'}`);
-        if (PREVIEW) writeFileSync(file, png);
+        const file = join(OUT, `${name}.${isPreview ? 'png' : 'webp'}`);
+        if (isPreview) writeFileSync(file, png);
         else {
           await sharp(png).webp({ quality: 86, alphaQuality: 90, effort: 6 }).toFile(file);
           // And in AVIF, for the browsers that show it (`src/lib/avif.ts`): at quality 60, as faithful to the render
@@ -97,14 +97,14 @@ try {
         const seconds = ((Date.now() - started) / 1000).toFixed(1);
         const kB = (path: string): string => String(Math.round(statSync(path).size / 1024));
         console.log(
-          PREVIEW
+          isPreview
             ? `${file}: ${kB(file)} kB, ${seconds} s`
             : `${file}: ${kB(file)} kB, AVIF ${kB(file.replace(/\.webp$/, '.avif'))} kB, ${seconds} s`,
         );
       }
     }
   }
-  if (!PREVIEW) writeFileSync(join(OUT, 'placement.json'), `${JSON.stringify(placement, null, 2)}\n`);
+  if (!isPreview) writeFileSync(join(OUT, 'placement.json'), `${JSON.stringify(placement, null, 2)}\n`);
 } finally {
   await browser.close();
   await server.close();

@@ -11,7 +11,7 @@ import { PROJECTS, RING_DEPTH } from './anchors';
 import { MOBILE_CARD_WIDTH, mobileSlotAt, slotAt } from '../slots';
 
 /** Below this width, the journey has its mobile framing (the same breakpoint as the CSS). */
-export const MOBILE_BELOW = 768;
+const MOBILE_BELOW = 768;
 
 const DESKTOP = { width: 1440, height: 900, perspective: 1000 } as const;
 const MOBILE = { width: 390, height: 844, perspective: 700, vpY: 248 } as const;
@@ -101,12 +101,12 @@ export function seeded(seed: number): () => number {
 
 /** The view for a screen of `width` × `height` px. */
 export function viewFor(width: number, height: number): View {
-  const mobile = width < MOBILE_BELOW;
-  return mobile
+  const isMobile = width < MOBILE_BELOW;
+  return isMobile
     ? {
         width,
         height,
-        mobile,
+        mobile: isMobile,
         vpX: width / 2,
         vpY: MOBILE.vpY,
         perspective: (MOBILE.perspective * width) / MOBILE.width,
@@ -114,7 +114,7 @@ export function viewFor(width: number, height: number): View {
     : {
         width,
         height,
-        mobile,
+        mobile: isMobile,
         vpX: width / 2,
         vpY: height / 2,
         perspective: (DESKTOP.perspective * width) / DESKTOP.width,
@@ -172,16 +172,16 @@ export const worldCount = { desktop: DESKTOP_WORLDS.length, mobile: MOBILE_WORLD
 /** The whole scene for a screen. */
 export function sceneFor(width: number, height: number): Scene {
   const view = viewFor(width, height);
-  const { mobile } = view;
-  const rand = seeded(mobile ? 29 : 7);
+  const { mobile: isMobile } = view;
+  const rand = seeded(isMobile ? 29 : 7);
   // Horizontal and vertical scales from the mockup's framing to this screen.
-  const sx = width / (mobile ? MOBILE.width : DESKTOP.width);
-  const sy = height / (mobile ? MOBILE.height : DESKTOP.height);
+  const sx = width / (isMobile ? MOBILE.width : DESKTOP.width);
+  const sy = height / (isMobile ? MOBILE.height : DESKTOP.height);
 
   const cards: CardPlace[] = Array.from({ length: PROJECTS }, (_, index) => {
     const floatDuration = Math.round(8000 + (2500 * ((index * 3) % 8)) / 7);
     const floatDelay = -1700 * index;
-    if (mobile) {
+    if (isMobile) {
       const slot = mobileSlotAt(index);
       const cardWidth = (MOBILE_CARD_WIDTH / 100) * width;
       return {
@@ -217,31 +217,42 @@ export function sceneFor(width: number, height: number): Scene {
 
   const stars: Star[] = [];
   // Far stars: a backdrop that barely moves; the first ones stay until the end.
-  const farCount = mobile ? 50 : 90;
-  const keepCount = mobile ? 16 : 30;
+  const farCount = isMobile ? 50 : 90;
+  const keepCount = isMobile ? 16 : 30;
   for (let k = 0; k < farCount; k += 1) {
-    const big = rand() < 0.12;
-    const size = big ? 2.2 + rand() * 1.2 : 1 + rand() * 1.1;
+    const isBig = rand() < 0.12;
+    const size = isBig ? 2.2 + rand() * 1.2 : 1 + rand() * 1.1;
     const x = (rand() * 2 - 1) * width * 0.85;
     const y = -view.vpY * 1.7 + rand() * height * 1.7;
     const alpha = 0.35 + rand() * 0.6;
     const twinkleDuration = Math.round(2500 + rand() * 4500);
     const twinkleDelay = -Math.round(rand() * 7000);
-    stars.push({ near: false, x, y, z: 0, size, alpha, big, twinkleDuration, twinkleDelay, keep: k < keepCount });
+    stars.push({
+      near: false,
+      x,
+      y,
+      z: 0,
+      size,
+      alpha,
+      big: isBig,
+      twinkleDuration,
+      twinkleDelay,
+      keep: k < keepCount,
+    });
   }
   // Near stars, spread along the camera's path: they come from behind and stream toward the planet.
-  const nearCount = mobile ? 36 : 56;
+  const nearCount = isMobile ? 36 : 56;
   for (let k = 0; k < nearCount; k += 1) {
     const z = 0.4 + ((k + rand()) / nearCount) * 10;
-    const big = rand() < 0.18;
-    const size = big ? 3.5 + rand() * 2.5 : 1.4 + rand() * 1.2;
-    const x = (rand() * 2 - 1) * (mobile ? 600 : 1700) * sx;
-    const y = (mobile ? -700 + rand() * 2000 : (rand() * 2 - 1) * 1050) * sy;
+    const isBig = rand() < 0.18;
+    const size = isBig ? 3.5 + rand() * 2.5 : 1.4 + rand() * 1.2;
+    const x = (rand() * 2 - 1) * (isMobile ? 600 : 1700) * sx;
+    const y = (isMobile ? -700 + rand() * 2000 : (rand() * 2 - 1) * 1050) * sy;
     const alpha = 0.4 + rand() * 0.5;
-    stars.push({ near: true, x, y, z, size, alpha, big, twinkleDuration: 0, twinkleDelay: 0, keep: true });
+    stars.push({ near: true, x, y, z, size, alpha, big: isBig, twinkleDuration: 0, twinkleDelay: 0, keep: true });
   }
 
-  const worlds: World[] = (mobile ? MOBILE_WORLDS : DESKTOP_WORLDS).map(([x, y, z, size, kind]) => {
+  const worlds: World[] = (isMobile ? MOBILE_WORLDS : DESKTOP_WORLDS).map(([x, y, z, size, kind]) => {
     const alpha = 0.5 + rand() * 0.25;
     const ringRotation = -8 - rand() * 14;
     const lineRotation = -30 - rand() * 15;
@@ -250,7 +261,7 @@ export function sceneFor(width: number, height: number): Scene {
     return {
       kind,
       x: x * sx,
-      y: mobile ? y : y * sy,
+      y: isMobile ? y : y * sy,
       z,
       size: size * sx,
       alpha,

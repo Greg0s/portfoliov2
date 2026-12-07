@@ -11,10 +11,10 @@ import type { AstroIntegration } from 'astro';
 import { PDFDocument } from 'pdf-lib';
 import { config } from '../config';
 import { locales, type Locale } from '../i18n/routes';
-import { t } from '../i18n';
+import { t } from '../i18n/translate';
 
 /** What a CV's properties say, in its language. */
-export function cvProperties(locale: Locale): { title: string; author: string; subject: string; language: string } {
+function cvProperties(locale: Locale): { title: string; author: string; subject: string; language: string } {
   const job = t(locale)('opening.job');
   return {
     title: `${config.name} · CV · ${job}`,

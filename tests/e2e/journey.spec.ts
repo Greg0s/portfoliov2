@@ -177,10 +177,10 @@ test('the language switch shows the ring at once, never the opening on the way',
     (window as unknown as { seen: string[] }).seen = seen;
     const tick = (): void => {
       const html = document.documentElement;
-      const held = html.matches(':active-view-transition') && html.hasAttribute('data-lang-switch');
+      const isHeld = html.matches(':active-view-transition') && html.hasAttribute('data-lang-switch');
       const intro = document.querySelector('.opening .intro');
       const opening = intro ? Number(getComputedStyle(intro).opacity) : 0;
-      if (held) seen.push('held');
+      if (isHeld) seen.push('held');
       else if (opening > 0) seen.push(`${html.lang}: opening at ${String(opening)}`);
       requestAnimationFrame(tick);
     };

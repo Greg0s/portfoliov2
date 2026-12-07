@@ -44,13 +44,13 @@ interface Gesture {
   samples: { x: number; t: number }[];
 }
 
-let ready = false;
+let isReady = false;
 let gesture: Gesture | null = null;
 let offset = 0;
-let leaving = false;
+let isLeaving = false;
 let nudgeTimer = 0;
 /** Whether the swipe holds the page's scrolling (`holdScroll`). */
-let holding = false;
+let isHolding = false;
 
 const onCaseStudy = (): boolean => document.querySelector('[data-case-slug]') !== null;
 const touchScreen = (): boolean => matchMedia('(pointer: coarse)').matches;
@@ -95,8 +95,8 @@ function place(x: number): void {
  * slanted, stops there.
  */
 function holdScroll(on: boolean): void {
-  if (on === holding) return;
-  holding = on;
+  if (on === isHolding) return;
+  isHolding = on;
   if (on) document.documentElement.style.overflow = 'hidden';
   else document.documentElement.style.removeProperty('overflow');
 }
@@ -244,11 +244,11 @@ const wait = (ms: number): Promise<void> =>
 /** Leaves for the neighbour on `side`, the page going on from where the finger left it. */
 async function leave(side: Side): Promise<void> {
   const href = peek(side)?.dataset.href;
-  if (!href || leaving) {
+  if (!href || isLeaving) {
     springBack();
     return;
   }
-  leaving = true;
+  isLeaving = true;
   remember(STORE.swiped, '1');
   try {
     await Promise.race([warm(side), wait(COVER_WAIT_MS)]);
@@ -258,7 +258,7 @@ async function leave(side: Side): Promise<void> {
     if (moving().some((element) => element.style.transform)) springBack();
     else holdScroll(false);
   } finally {
-    leaving = false;
+    isLeaving = false;
   }
 }
 
@@ -276,9 +276,9 @@ function release(touch: Touch): void {
   if (!current?.dragging) return;
   const dx = touch.clientX - current.x;
   const velocity = speed(current.samples);
-  const far = Math.abs(dx) >= width() * COMMIT;
-  const flung = Math.abs(dx) >= FLICK_MIN && Math.abs(velocity) >= FLICK && Math.sign(velocity) === Math.sign(dx);
-  if (far || flung) void leave(dx < 0 ? 'next' : 'previous');
+  const isFarEnough = Math.abs(dx) >= width() * COMMIT;
+  const isFlung = Math.abs(dx) >= FLICK_MIN && Math.abs(velocity) >= FLICK && Math.sign(velocity) === Math.sign(dx);
+  if (isFarEnough || isFlung) void leave(dx < 0 ? 'next' : 'previous');
   else springBack();
 }
 
@@ -302,7 +302,7 @@ function nudge(): void {
   const shown = Number(recall(STORE.nudges) ?? '0');
   if (shown >= NUDGES) return;
   nudgeTimer = window.setTimeout(() => {
-    if (gesture || leaving || offset !== 0 || !onCaseStudy()) return;
+    if (gesture || isLeaving || offset !== 0 || !onCaseStudy()) return;
     remember(STORE.nudges, String(shown + 1));
     const lean = `translateX(${String(-NUDGE_PX)}px)`;
     const options = { duration: NUDGE_MS, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' };
@@ -336,8 +336,8 @@ function stopNudge(): void {
 }
 
 export function initSwipe(): void {
-  if (ready) return;
-  ready = true;
+  if (isReady) return;
+  isReady = true;
 
   // Touch events, not pointer events: on a real finger, Firefox for Android cancels the pointer at its first move on a
   // page that can scroll, and Chrome once it starts scrolling; their touch events go on. The page keeps the browser's
@@ -350,7 +350,7 @@ export function initSwipe(): void {
         return;
       }
       const touch = event.changedTouches[0];
-      if (!touch || isSliding() || leaving || !onCaseStudy()) return;
+      if (!touch || isSliding() || isLeaving || !onCaseStudy()) return;
       stopNudge();
       gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, dragging: false, samples: [] };
     },
@@ -408,7 +408,7 @@ export function initSwipe(): void {
   document.addEventListener('astro:page-load', () => {
     gesture = null;
     // The router gave the root element the new page's attributes: the hold went with them.
-    holding = false;
+    isHolding = false;
     offset = 0;
     dropDots();
     nudge();

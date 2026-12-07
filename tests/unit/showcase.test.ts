@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { viewFor } from '../../src/scene/journey/layout';
-import { CARTEL_GAP, fitRing, offset, ringFor, ringPose } from '../../src/scene/showcase/ring';
+import { CARTEL_GAP, fitRing, offset, ringFor, ringPose, type RingRoom } from '../../src/scene/showcase/ring';
 
 describe('the ring of projects', () => {
   it('wraps the offsets around the selection', () => {
@@ -70,7 +70,7 @@ describe('the ring of projects', () => {
       const card = view.vpY + (ring.cy + ring.ry) * k + ((ring.card * 9) / 32) * k;
       return { cartel: card + CARTEL_GAP + height, planet: view.vpY + ring.cy - ring.planet / 2 };
     };
-    const room = (height: number, bottoms: number[]) => ({ top: 78, bottoms, cartel: () => height });
+    const room = (height: number, bottoms: number[]): RingRoom => ({ top: 78, bottoms, cartel: () => height });
 
     it('leaves the ring as drawn on a phone tall enough', () => {
       const view = viewFor(390, 844);

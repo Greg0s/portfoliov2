@@ -15,9 +15,9 @@ import { currentJourney } from '../scene/journey/registry';
 /** The longest hold on the old page, in ms, if the new one never says it is ready (base.css holds a little longer). */
 const HOLD_MAX = 2000;
 
-let ready = false;
+let isReady = false;
 /** Whether this page was reached by the language switch: the office then shows the pictures it showed (view.ts). */
-let reached = false;
+let wasReachedBySwitch = false;
 /** The switch in progress: the view transition to end, and the case study's scroll to keep, as a share of its length. */
 let switching: { transition: ViewTransition | null; scroll: number | null } | null = null;
 
@@ -37,7 +37,7 @@ function scrollShare(): number | null {
 
 /** Whether the page was reached by the language switch, until the next page change. */
 export function reachedBySwitch(): boolean {
-  return reached;
+  return wasReachedBySwitch;
 }
 
 /**
@@ -50,8 +50,8 @@ async function settled(): Promise<void> {
     while (!currentJourney() && performance.now() < until) await frame();
     const html = document.documentElement;
     const hash = decodeURIComponent(location.hash.slice(1));
-    const atContact = Object.values(fragments.contact).some((name) => name === hash);
-    while (atContact && html.dataset.office !== 'live' && performance.now() < until) await frame();
+    const isAtContact = Object.values(fragments.contact).some((name) => name === hash);
+    while (isAtContact && html.dataset.office !== 'live' && performance.now() < until) await frame();
   }
   // The frame where the new page is drawn in its place, then the one where it shows.
   await frame();
@@ -66,13 +66,13 @@ function mark(): void {
 }
 
 export function initLanguage(): void {
-  if (ready) return;
-  ready = true;
+  if (isReady) return;
+  isReady = true;
 
   document.addEventListener('astro:before-preparation', (event) => {
     const source = event.sourceElement;
     switching = source?.closest('a[data-lang-switch]') ? { transition: null, scroll: scrollShare() } : null;
-    reached = switching !== null;
+    wasReachedBySwitch = switching !== null;
     // Set before the old page is captured: it is held as it is, with no fade (base.css).
     if (switching) document.documentElement.dataset.langSwitch = '';
   });

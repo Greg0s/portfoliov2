@@ -8,18 +8,18 @@
  */
 export function applyJourneyMode(): void {
   const root = document.documentElement;
-  let slow = false;
+  let isSlow = false;
   try {
-    slow = (sessionStorage.getItem('portfolio:slow') ?? '').split(',').includes('lite');
+    isSlow = (sessionStorage.getItem('portfolio:slow') ?? '').split(',').includes('lite');
   } catch {
     // Without storage, only the URL decides.
   }
   // `?lite=0` keeps the journey, even on a device found too slow for it (to look at it, or to test it there).
   const asked = new URLSearchParams(location.search).get('lite');
-  const lite = asked === '1' || (slow && asked !== '0');
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isLite = asked === '1' || (isSlow && asked !== '0');
+  const shouldReduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const has3d = typeof CSS !== 'undefined' && CSS.supports('transform-style', 'preserve-3d');
-  if (!lite && !reduce && has3d) root.dataset.journey = 'on';
+  if (!isLite && !shouldReduceMotion && has3d) root.dataset.journey = 'on';
   else delete root.dataset.journey;
   // Measurement switches, to weigh on a device what the CSS blurs (`?flou=0`) and blend modes (`?fusion=0`) cost.
   const params = new URLSearchParams(location.search);

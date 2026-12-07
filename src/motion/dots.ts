@@ -115,7 +115,14 @@ function lift(drop: Drop): void {
 }
 
 /** Plays the drop from `start` to `end` over `duration` ms, then calls `done`. */
-function play(drop: Drop, start: number, end: number, duration: number, ease: (t: number) => number, done: () => void) {
+function play(
+  drop: Drop,
+  start: number,
+  end: number,
+  duration: number,
+  ease: (t: number) => number,
+  done: () => void,
+): void {
   const began = performance.now();
   const frame = (now: number): void => {
     if (!drop.element.isConnected) return;
