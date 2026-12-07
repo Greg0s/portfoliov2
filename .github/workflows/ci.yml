@@ -44,7 +44,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.timeout || 15 }}
     strategy:
       fail-fast: false
       matrix:
@@ -53,8 +53,9 @@ jobs:
           - { name: chromium 1/3, browser: chromium, args: --project=desktop --project=mobile --shard=1/3 }
           - { name: chromium 2/3, browser: chromium, args: --project=desktop --project=mobile --shard=2/3 }
           - { name: chromium 3/3, browser: chromium, args: --project=desktop --project=mobile --shard=3/3 }
-          # WebKit runs the smoke test alone, so it is the only job that installs it.
-          - { name: webkit, browser: webkit, args: --project=webkit }
+          # WebKit runs the smoke test alone, so it is the only job that installs it. Its system libraries alone took 6
+          # to 14 minutes to install on 7 December 2026: it gets more time, so that a slow mirror does not cut its test.
+          - { name: webkit, browser: webkit, args: --project=webkit, timeout: 30 }
     steps:
       - uses: actions/checkout@v7
 
