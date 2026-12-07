@@ -9,6 +9,7 @@ import { coverFit, FRAMES, planetIn, type Fit, type FrameSpec } from './frame';
 import type { Framing } from './framings';
 import { takeFirstPictures } from './first-draw';
 import { drawJump, jumpStars, prepareJump } from './jump';
+import { createTilt, follow, step, type Axis } from './head';
 import type { Head, OfficeScene, PictureSource } from './live';
 import { MOMENTS } from './moments';
 import { carryingOver, lastLean } from './moment-choice';
@@ -22,14 +23,15 @@ import { rng } from './steps';
 import type { Moment } from '../time';
 
 /**
- * Leaning toward the screen while it is used: the screen's right edge comes this far (CSS px) inside the section, over
- * `LEAN_MS`, and `LEAN_BACK_DELAY` ms after the mouse has left the screen the head comes back. The lean is in the head's
- * units (the mouse leans it from −1 to 1; the desk slides `par.desk` px for each), at most `LEAN_MAX`.
+ * The head toward the screen while it is used: the screen's right edge comes this far (CSS px) inside the section. The
+ * head is in its own units (the mouse alone moves it from −1 to 1; the desk slides `par.desk` px for each), and goes
+ * at most `LEAN_MAX`. The mouse resting `LEAN_HOVER_MS` ms on the screen takes it, and `LEAN_BACK_DELAY` ms after the
+ * mouse has left it, the head follows the mouse again.
  */
 const LEAN_MARGIN = 72;
 const LEAN_MAX = 22;
-const LEAN_MS = 700;
-const LEAN_BACK_DELAY = 1200;
+const LEAN_HOVER_MS = 220;
+const LEAN_BACK_DELAY = 900;
 /** Where the time-lapse takes the setting sun, in degrees from its place: high in the sky, and set behind the hills. */
 const SUN_HIGH = 5;
 const SUN_LOW = -5;
@@ -153,8 +155,29 @@ const SEAS = [
 let shown: ReadonlyMap<string, WallPicture> = new Map();
 /** The office view made last: the one on screen, or the one fading in over it (`switchMoment` in journey.ts). */
 let latest: OfficeView | null = null;
-/** Where the head last leaned, within the page's document: the page in the other language starts there. */
-const lastHead = { x: 0, y: 0, tx: 0, ty: 0 };
+/**
+ * Where the head last was, within the page's document: the page in the other language starts there, and so does the
+ * office made for another moment.
+ */
+const lastHead = { x: { at: 0, speed: 0, to: 0 }, y: { at: 0, speed: 0, to: 0 } };
+
+/** The browser's own ask before a page reads the phone's tilt (`DeviceOrientationEvent.requestPermission`). */
+type TiltAsk = () => Promise<PermissionState>;
+/** The phone's tilt, within the page's document: whether it has been read yet, and whether the visitor was asked. */
+const tiltSeen = { read: false, asked: false };
+/**
+ * Asks the browser for the phone's tilt, once per page, where it asks the visitor first: Safari, which sends nothing
+ * until allowed, and allows the ask only on a tap. Chrome has the ask too, but sends the tilt without it.
+ */
+function askTilt(): void {
+  if (tiltSeen.read || tiltSeen.asked || typeof DeviceOrientationEvent === 'undefined') return;
+  const ask = (DeviceOrientationEvent as unknown as { requestPermission?: TiltAsk }).requestPermission;
+  if (typeof ask !== 'function') return;
+  tiltSeen.asked = true;
+  // Refused, or turned off in the settings: no tilt for this page, and nothing else changes.
+  ask.call(DeviceOrientationEvent).catch(() => undefined);
+}
+
 /**
  * Where the sky's quiet life was when the view was let go (the clouds, the stars' twinkle): the page in the other
  * language takes it up there, rather than from its start.
@@ -444,45 +467,70 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     });
   };
 
-  // ---- The head follows the mouse, damped over about half a second.
-  const head: Head & { tx: number; ty: number } =
-    reachedBySwitch() && headOn ? { ...lastHead } : { x: 0, y: 0, tx: 0, ty: 0 };
+  // ---- The head (computers): it follows the mouse across the whole scene, as if the visitor moved their head
+  // (Grégoire's idea of 7 December 2026). Toward the screen, it goes just as far as the whole screen needs to show;
+  // while the screen is used, it holds still on it. On a spring (`head.ts`), so that it starts and stops softly, with
+  // no kink when its target changes. The office made for the moment the visitor chose starts where the one it replaces
+  // was (`carryOver`), and so does the page in the other language.
+  const carried = (reachedBySwitch() && headOn) || carryingOver();
+  const head: { x: Axis; y: Axis } = carried
+    ? { x: { ...lastHead.x }, y: { ...lastHead.y } }
+    : { x: { at: 0, speed: 0, to: 0 }, y: { at: 0, speed: 0, to: 0 } };
+  /** Where the mouse last was across the section, from −1 to 1. */
+  let mouseX = 0;
+  /** How far the head goes toward the screen: just far enough for the whole screen to show (set on each resize). */
+  let toScreen = 1;
+  const across = (at: number, from: number, size: number): number =>
+    Math.max(-1, Math.min(1, ((at - from) / size) * 2 - 1));
   const onMove = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse') return;
     const box = section.getBoundingClientRect();
-    head.tx = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
-    head.ty = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
+    mouseX = across(event.clientX, box.left, box.width);
+    // On the screen in use, the head holds still, up and down too: nothing slips from under the mouse.
+    if (using) return;
+    head.x.to = follow(mouseX, toScreen);
+    head.y.to = across(event.clientY, box.top, box.height);
   };
   const onLeave = (): void => {
-    head.tx = 0;
-    head.ty = 0;
+    mouseX = 0;
+    if (using) return;
+    head.x.to = 0;
+    head.y.to = 0;
   };
   if (headOn) {
     window.addEventListener('pointermove', onMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
   }
 
-  // ---- Leaning toward the screen while it is used (computers): a click on it brings the head to the right, just enough
-  // for the whole screen to show, and the head comes back to face the window a moment after the mouse has left it.
-  // The office made for the moment the visitor chose starts where the one it replaces leaned (`carryOver`).
-  const carried = lastLean.carry ? lastLean.value : 0;
-  const lean = { value: carried, from: carried, to: carried, start: 0, timer: 0 };
-  const leanTo = (to: number): void => {
-    if (to === lean.to) return;
-    lean.from = lean.value;
-    lean.to = to;
-    lean.start = -1;
+  // ---- Using the screen (computers): the mouse resting on it a moment, or a click on it, brings the head all the way
+  // to it and holds it there; `LEAN_BACK_DELAY` ms after the mouse has left the screen, the head follows the mouse again.
+  // With "reduce motion", the head does not follow the mouse, and goes to the screen and back at once.
+  let using = carryingOver() && lastLean.using;
+  const timers = { hover: 0, back: 0 };
+  const stop = (name: keyof typeof timers): void => {
+    clearTimeout(timers[name]);
+    timers[name] = 0;
   };
-  /** How far the head leans for the screen's right edge to come `LEAN_MARGIN` px inside the section. */
+  const useScreen = (): void => {
+    stop('hover');
+    stop('back');
+    using = true;
+    head.x.to = toScreen;
+  };
+  const leaveScreen = (): void => {
+    using = false;
+    head.x.to = follow(mouseX, toScreen);
+  };
+  /** How far the head goes for the screen's right edge to come `LEAN_MARGIN` px inside the section. */
   const leanNeeded = (): number => {
     const shown = (section.clientWidth - fit.x) / fit.k;
     const target = shown - LEAN_MARGIN / fit.k;
     const rightAt = (x: number): number => Math.max(...live.screenAt({ x, y: 0 }).map(([cx]) => cx));
-    // The layers' desk must still cover the section's right edge, the mouse's own lean (up to 1) included.
-    const most = Math.min(LEAN_MAX, (live.bleed + frame.w - shown) / frame.par.desk[0] - 1);
+    // The layers' desk must still cover the section's right edge.
+    const most = Math.min(LEAN_MAX, (live.bleed + frame.w - shown) / frame.par.desk[0]);
     if (most <= 0 || rightAt(0) <= target) return 0;
     if (rightAt(most) > target) return most;
-    // The screen's right edge moves steadily left as the head leans right: halved until it is within a tenth of a px.
+    // The screen's right edge moves steadily left as the head goes right: halved until it is within a tenth of a px.
     let [low, high] = [0, most];
     while (high - low > 0.01) {
       const mid = (low + high) / 2;
@@ -491,47 +539,68 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     }
     return high;
   };
-  /** Whether the screen is in use: from a click on it until the mouse has been away from it `LEAN_BACK_DELAY` ms. */
-  let using = lastLean.carry && lastLean.using;
   const onUse = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse' || !leanOn) return;
-    using = true;
-    clearTimeout(lean.timer);
-    lean.timer = 0;
-    leanTo(leanNeeded());
+    if (event.pointerType === 'mouse' && screenOn) useScreen();
   };
   // Whether the mouse is on the screen is told by its own moves, not by the screen's enter and leave: those also fire
-  // when the screen slides under a mouse at rest, the lean itself moving it.
-  const awayFor = (): void => {
-    if (!using || lean.timer) return;
-    lean.timer = window.setTimeout(() => {
-      lean.timer = 0;
-      using = false;
-      leanTo(0);
-    }, LEAN_BACK_DELAY);
-  };
+  // when the screen slides under a mouse at rest, the head itself moving it.
   const onScreenMove = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse' || !using) return;
+    if (event.pointerType !== 'mouse' || !screenOn) return;
     if (event.target instanceof Node && desktop?.element.contains(event.target)) {
-      clearTimeout(lean.timer);
-      lean.timer = 0;
-    } else awayFor();
+      stop('back');
+      if (!using && !timers.hover) timers.hover = window.setTimeout(useScreen, LEAN_HOVER_MS);
+      return;
+    }
+    stop('hover');
+    if (using && !timers.back) timers.back = window.setTimeout(leaveScreen, LEAN_BACK_DELAY);
   };
-  // While the screen is in use, the wheel over it stays in it: a list scrolled to its end, or no list at all, no longer
-  // hands the wheel to the journey, which moved the whole site (Grégoire's report of 4 December 2026). The lists scroll
-  // first (`src/scene/office/screen.ts`, on the same element).
+  const onPageLeave = (): void => {
+    stop('hover');
+    if (using && !timers.back) timers.back = window.setTimeout(leaveScreen, LEAN_BACK_DELAY);
+  };
+  // While the screen is in use, the wheel over one of its windows stays in it: a list scrolled to its end, or no list at
+  // all, no longer hands the wheel to the journey, which moved the whole site (Grégoire's report of 4 December 2026).
+  // Over the wallpaper or the taskbar, the wheel still scrolls the site: the mouse resting there on its way takes the
+  // screen too. The lists scroll first (`src/scene/office/screen.ts`, on the same element).
   const onScreenWheel = (event: WheelEvent): void => {
     if (!using || event.ctrlKey) return;
+    if (!(event.target instanceof Element) || !event.target.closest('[data-win], [data-firefox], [data-mail]')) return;
     event.preventDefault();
     event.stopPropagation();
   };
-  let leanOn = false;
+  let screenOn = false;
   const contactSection = section.closest<HTMLElement>('.contact');
   if (desktop && !mob && !options.still) {
+    // The whole screen answers the mouse, its wallpaper too, so that resting anywhere on it counts.
+    desktop.element.dataset.screenHover = '';
     desktop.element.addEventListener('pointerdown', onUse);
     window.addEventListener('pointermove', onScreenMove, { passive: true });
-    document.documentElement.addEventListener('pointerleave', awayFor);
+    document.documentElement.addEventListener('pointerleave', onPageLeave);
     desktop.element.addEventListener('wheel', onScreenWheel, { passive: false });
+  }
+
+  // ---- The head on phones: it follows the phone's tilt, as it follows the mouse on computers. The way the phone is
+  // held becomes the rest, slowly, and tremors are left out, so that a phone at rest draws nothing (`createTilt`).
+  // Upright only: on its side, the axes swap. Safari asks the visitor first, which it allows only on a tap: the first
+  // tap on the scene asks, where no tilt came yet (`askTilt`).
+  const readTilt = createTilt();
+  const landscape = window.matchMedia('(orientation: landscape)');
+  const onTilt = (event: DeviceOrientationEvent): void => {
+    if (event.beta === null || event.gamma === null) return;
+    tiltSeen.read = true;
+    if (!landscape.matches) [head.x.to, head.y.to] = readTilt(event.gamma, event.beta);
+  };
+  const tiltOn = mob && !options.still && !reduce;
+  const tapTarget = contactSection ?? section;
+  const onTap = (event: MouseEvent): void => {
+    // A link or a button does its own job: the next tap on the scene asks.
+    if (event.target instanceof Element && event.target.closest('a, button')) return;
+    tapTarget.removeEventListener('click', onTap);
+    askTilt();
+  };
+  if (tiltOn) {
+    window.addEventListener('deviceorientation', onTilt);
+    tapTarget.addEventListener('click', onTap);
   }
 
   // ---- Fitting the frame to the section.
@@ -546,6 +615,10 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     back.style.transform = transform;
     front.style.transform = transform;
     live.resize(width, height, fit);
+    // The head goes toward the screen at least as far as the mouse alone took it.
+    toScreen = Math.max(1, leanNeeded());
+    if (using) head.x.to = toScreen;
+    else if (headOn) head.x.to = follow(mouseX, toScreen);
     const ratio = Math.min(2, window.devicePixelRatio || 1) * fit.k;
     jumpCanvas.width = Math.round(jumpW * ratio);
     jumpCanvas.height = Math.round(jumpH * ratio);
@@ -589,24 +662,21 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     update(arrival, now, delta) {
       state = arrivalState(arrival, frame, calm, mob);
       play(arrival > 0.01);
-      // The head.
-      const k = 1 - Math.exp(-Math.min(64, delta) / 520);
-      head.x += (head.tx - head.x) * k;
-      head.y += (head.ty - head.y) * k;
-      if (Math.abs(head.tx - head.x) < 0.0005) head.x = head.tx;
-      if (Math.abs(head.ty - head.y) < 0.0005) head.y = head.ty;
-      Object.assign(lastHead, head);
-      // The lean toward the screen, eased in and out, added to where the head leans.
-      if (lean.value !== lean.to) {
-        if (lean.start < 0) lean.start = now;
-        const t = reduce ? 1 : Math.min(1, (now - lean.start) / LEAN_MS);
-        const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-        lean.value = t >= 1 ? lean.to : lean.from + (lean.to - lean.from) * e;
+      // The head, on its spring; with "reduce motion", at once.
+      for (const axis of [head.x, head.y]) {
+        if (reduce) Object.assign(axis, { at: axis.to, speed: 0 });
+        else step(axis, Math.min(64, delta) / 1000);
       }
-      if (latest === view) Object.assign(lastLean, { value: lean.value, using });
-      const eye: Head = { x: head.x + lean.value, y: head.y };
-      // The contact's text slides as far as the screen, so that it stays beside it rather than over it.
-      if (contactSection) setStyle(contactSection, '--office-lean', px(lean.value * frame.par.desk[0] * fit.k));
+      if (latest === view) {
+        lastHead.x = { ...head.x };
+        lastHead.y = { ...head.y };
+        lastLean.using = using;
+      }
+      const eye: Head = { x: head.x.at, y: head.y.at };
+      // The contact's text slides with the desk, wherever the head goes and at its speed, so that it stays beside the
+      // screen rather than over it. Held still within the mouse's usual reach and sliding beyond it, it seemed to start
+      // late and catch up (Grégoire's report of 7 December 2026).
+      if (contactSection) setStyle(contactSection, '--office-lean', px(eye.x * frame.par.desk[0] * fit.k));
       const shift = (par: readonly [number, number]): string =>
         `translate3d(${(-eye.x * par[0]).toFixed(2)}px, ${(-eye.y * par[1]).toFixed(2)}px, 0)`;
       setStyle(far, 'transform', shift(frame.par.far));
@@ -635,13 +705,12 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       setStyle(button, 'pointer-events', arrival > 0.95 ? 'auto' : 'none');
       // The screen, the Recycle Bin and the cartels answer once the camera is at rest.
       const atRest = arrival > 0.95 && !options.still;
-      // The camera leaves the desk: the head faces the window again.
-      leanOn = atRest;
+      // The camera leaves the desk: the screen is no longer in use, and the head follows the mouse again.
+      screenOn = atRest;
       if (!atRest) {
-        clearTimeout(lean.timer);
-        lean.timer = 0;
-        using = false;
-        leanTo(0);
+        stop('hover');
+        stop('back');
+        if (using) leaveScreen();
       }
       desktop?.setLive(atRest);
       cartels.setLive(atRest);
@@ -714,22 +783,25 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       lastArrival = arrival;
     },
     resize,
-    busy: () => repaint || sunMove !== null || head.x !== head.tx || head.y !== head.ty || lean.value !== lean.to,
+    busy: () => repaint || sunMove !== null || [head.x, head.y].some((axis) => axis.at !== axis.to || axis.speed !== 0),
     setHead(x, y) {
-      head.x = head.tx = x;
-      head.y = head.ty = y;
+      head.x = { at: x, speed: 0, to: x };
+      head.y = { at: y, speed: 0, to: y };
     },
     release() {
       lifeTimes = anims.map((a) => a.currentTime);
       anims.forEach((a) => {
         a.cancel();
       });
-      clearTimeout(lean.timer);
+      stop('hover');
+      stop('back');
       // Let go for the office at another moment, which leans the text itself from now on, it leaves it where it is.
       if (latest === view) contactSection?.style.removeProperty('--office-lean');
       window.removeEventListener('pointermove', onScreenMove);
       desktop?.element.removeEventListener('wheel', onScreenWheel);
-      document.documentElement.removeEventListener('pointerleave', awayFor);
+      document.documentElement.removeEventListener('pointerleave', onPageLeave);
+      window.removeEventListener('deviceorientation', onTilt);
+      tapTarget.removeEventListener('click', onTap);
       window.removeEventListener('pointermove', onMove);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       desktop?.dispose();

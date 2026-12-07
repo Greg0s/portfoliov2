@@ -22,7 +22,10 @@ export interface FrameSpec {
   welcome: { x: number; y: number; w: number; dx: number; dy: number };
   /** The moon at dawn and at night: centre and diameter. */
   moon: [number, number, number];
-  /** How far each depth slides when the head follows the mouse, at the edge of the frame (x, y). */
+  /**
+   * How far each depth slides for each unit of the head (x, y): the mouse moves it from −1 to 1 on computers, beyond
+   * toward the screen; the phone's tilt from −1 to 1, within the layers' margin.
+   */
   par: { far: [number, number]; city: [number, number]; room: [number, number]; desk: [number, number] };
   /** The flare's width and the number of stars in the light-speed jump. */
   flare: number;
@@ -59,7 +62,7 @@ export const FRAMES: Record<Framing, FrameSpec> = {
     shoot: { x: 378, y: 232, w: 56, dx: -76, dy: 18 },
     welcome: { x: 392, y: 210, w: 84, dx: -136, dy: 30 },
     moon: [352, 246, 14],
-    par: { far: [0, 0], city: [0, 0], room: [0, 0], desk: [0, 0] },
+    par: { far: [1.5, 1], city: [3, 2], room: [7, 6], desk: [12, 10] },
     flare: 520,
     jumpStars: 120,
     seed: 61,
