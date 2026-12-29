@@ -19,7 +19,7 @@ import { quadMatrix } from '../../lib/quad';
 import { draw } from '../../lib/wall';
 import { blackout } from '../../motion/blackout';
 import { reachedBySwitch } from '../../motion/language';
-import { rng } from './steps';
+import { rng, smoothstep } from './steps';
 import type { Moment } from '../time';
 
 /**
@@ -35,6 +35,9 @@ const LEAN_BACK_DELAY = 900;
 /** Where the time-lapse takes the setting sun, in degrees from its place: high in the sky, and set behind the hills. */
 const SUN_HIGH = 5;
 const SUN_LOW = -5;
+
+/** The share of the arrival over which the journey's planet turns into its light, and back into the planet. */
+const LIGHT_IN = 0.12;
 
 /** The screen's picture, 1280 × 800 like the 16:10 monitor. */
 const SCREEN_PX = [1280, 800] as const;
@@ -61,7 +64,11 @@ export interface OfficeView {
   moment: Moment;
   /** The arrival's state at the last frame, for the contact's text. */
   state: ArrivalState;
-  update(arrival: number, now: number, delta: number): void;
+  /**
+   * Draws the arrival at `arrival`. `journeyPlanet` is where the journey draws its own planet, in px of the section:
+   * the light starts from it on the way in, and comes back onto it on the way out.
+   */
+  update(arrival: number, now: number, delta: number, journeyPlanet?: readonly [number, number]): void;
   /** Whether it still moves on its own (the head catching up with the mouse). */
   busy(): boolean;
   /** Puts the head at once where it leans (for captures). */
@@ -362,7 +369,9 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   };
   const shoot = streak(frame.shoot, 'office-shoot');
   const welcome = streak(frame.welcome, 'office-welcome');
-  const breath = el('div', 'office-round office-breath', tilt);
+  // The planet's light: its place and its fade on the light, its breath inside.
+  const light = el('div', 'office-light', tilt);
+  const breath = el('div', 'office-round office-breath', light);
 
   // ---- In front of the canvas: the screen, then the planet's button.
   const screen = el('div', 'office-screen', front);
@@ -406,12 +415,9 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
   const cartels = createCartels(front, root, rest, framing, frame, options.linkLabel);
   const skyFront = el('div', 'office-layer', front);
   const planet = el('div', 'office-planet', skyFront);
-  /** How far the planet came down from its place in the frame (`planetIn`). */
-  const lowered = (): number => frame.planet[1] - FRAMES[framing].planet[1];
   const placePlanet = (): void => {
     const [x, y] = frame.planet;
-    Object.assign(breath.style, { left: px(x - 16), top: px(y - 16) });
-    Object.assign(planet.style, { left: px(x), top: px(y) });
+    for (const node of [light, planet]) Object.assign(node.style, { left: px(x), top: px(y) });
   };
   placePlanet();
   const button = el('button', 'office-planet-button', planet);
@@ -701,7 +707,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     get state() {
       return state;
     },
-    update(arrival, now, delta) {
+    update(arrival, now, delta, journeyPlanet) {
       state = arrivalState(arrival, frame, isCalm, isMobile);
       play(arrival > 0.01);
       // The head, on its spring; with "reduce motion", at once.
@@ -725,11 +731,24 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       setStyle(skyFront, 'transform', shift(frame.par.far));
       const [sx, sy] = state.jump.shake;
       setStyle(tilt, 'transform', `translate(${sx.toFixed(2)}px, ${(sy + state.tiltSkyY).toFixed(1)}px)`);
-      // A planet brought down (`planetIn`) still starts the arrival where the journey left it, in the middle of the
-      // screen, and rises a little less than the sky to its place.
-      const lift = frame.tiltSky > 0 ? (lowered() * state.tiltSkyY) / frame.tiltSky : 0;
-      setStyle(planet, 'transform', `translate(${sx.toFixed(2)}px, ${(sy + state.tiltSkyY - lift).toFixed(1)}px)`);
-      setStyle(breath, 'translate', `0px ${(-lift).toFixed(1)}px`);
+      // The planet's light and the jump around it start on the journey's own planet, wherever the screen's size, its
+      // drift and the mouse put it, and leave it for their place in the sky as the sky comes down. On the way back, the
+      // light so ends on the planet the camera then closes in on (Grégoire's report of 29 December 2026).
+      const down = frame.tiltSky > 0 ? state.tiltSkyY / frame.tiltSky : 0;
+      const [restX, restY] = frame.planet;
+      const [fromX, fromY] = journeyPlanet
+        ? [
+            (journeyPlanet[0] - fit.x) / fit.k + eye.x * frame.par.far[0],
+            (journeyPlanet[1] - fit.y) / fit.k + eye.y * frame.par.far[1],
+          ]
+        : [FRAMES[framing].planet[0], FRAMES[framing].planet[1] + frame.tiltSky];
+      const awayX = (fromX - restX) * down;
+      const awayY = (fromY - restY) * down;
+      setStyle(planet, 'transform', `translate(${(sx + awayX).toFixed(2)}px, ${(sy + awayY).toFixed(2)}px)`);
+      // In the sky's layer, which comes down on its own: only what differs from the sky's move.
+      const slideY = awayY - state.tiltSkyY;
+      setStyle(light, 'transform', `translate(${awayX.toFixed(2)}px, ${slideY.toFixed(2)}px)`);
+      setStyle(light, 'opacity', smoothstep(0, LIGHT_IN, arrival).toFixed(3));
       // The sky rises from the horizon, like a quick sunrise.
       const yH = L + skyFade;
       const soft = 0.45 * yH;
@@ -758,7 +777,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       cartels.setLive(isAtRest);
       if (arrival <= 0.95) label.classList.remove('on');
       // The jump.
-      const key = state.jump.on ? arrival.toFixed(4) : 'off';
+      const key = state.jump.on ? `${arrival.toFixed(4)} ${awayX.toFixed(0)} ${awayY.toFixed(0)}` : 'off';
       if (key !== drawnJump && jumpCtx) {
         drawnJump = key;
         jumpCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -766,8 +785,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         if (state.jump.on) {
           const ratio = jumpCanvas.width / jumpW;
           jumpCtx.setTransform(ratio, 0, 0, ratio, jumpMargin * ratio, (frame.tiltSky + jumpMargin) * ratio);
-          const [jx, jy] = frame.planet;
-          drawJump(jumpCtx, details.jump, { ...frame, planet: [jx, jy - lift] }, state);
+          drawJump(jumpCtx, details.jump, { ...frame, planet: [restX + awayX, restY + slideY] }, state);
         }
       }
       setStyle(jumpCanvas, 'opacity', state.jump.on ? state.jump.opacity.toFixed(3) : '0');

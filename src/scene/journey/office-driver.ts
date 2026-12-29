@@ -59,7 +59,7 @@ export interface OfficeDriverDeps {
 
 export interface OfficeDriver {
   /** Prepares the office when it is due, draws it while the contact shows, measures it, puts its layers in its place. */
-  draw: (now: number, u: number, arrival: number) => void;
+  draw: (now: number, u: number, arrival: number, planet: readonly [number, number]) => void;
   /** Lets the office go, or keeps it for the next visit of the home. */
   free: (keep?: boolean) => void;
   /** Fits the office to the screen's new height (its framing stays). */
@@ -300,9 +300,9 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
 
   /**
    * Prepares the office from the first project on, its layers too if it is not ready by the middle of the journey, and
-   * draws it while the contact shows.
+   * draws it while the contact shows. `planet` is where the journey's planet is on screen, for the office's light.
    */
-  function drawOffice(now: number, u: number, arrival: number): void {
+  function drawOffice(now: number, u: number, arrival: number, planet: readonly [number, number]): void {
     if (!officeView) {
       // An office kept from a former visit of the home has nothing left to link: it comes back at once.
       if (hasKept().office && !didOfficeFail) loadOffice();
@@ -364,8 +364,8 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
     const wasShown = drawnArrival > 0;
     drawnArrival = arrival;
     if (arrival <= 0 && !wasShown) return;
-    officeView.update(arrival, now, previousDraw ? now - previousDraw : 16);
-    setting?.update(arrival, now, previousDraw ? now - previousDraw : 16);
+    officeView.update(arrival, now, previousDraw ? now - previousDraw : 16, planet);
+    setting?.update(arrival, now, previousDraw ? now - previousDraw : 16, planet);
     if (officeSampler && previousDraw > 0 && arrival > 0) {
       deps.requestRedraw();
       const verdict = officeSampler.add(now - previousDraw);

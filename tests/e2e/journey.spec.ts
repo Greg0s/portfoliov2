@@ -450,6 +450,40 @@ test('on a computer, the planet in the office’s sky shows its name and leads b
   await expectAnchor(page, RING);
 });
 
+test('on the way back from the contact, the light in the sky ends on the planet', async ({ page, isMobile }) => {
+  // Off the mockup's own format, where the office's frame and the journey's screen do not line up by themselves.
+  await page.setViewportSize(isMobile ? { width: 390, height: 664 } : { width: 1536, height: 730 });
+  await page.clock.install();
+  await openJourney(page, './?office=layers#contact');
+  await expect(page.locator('html')).toHaveAttribute('data-office', 'live', { timeout: 20_000 });
+  await expectAnchor(page, CONTACT);
+  // Frame by frame, whatever the machine's speed.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.keyboard.press('ArrowUp');
+  const gaps: number[] = [];
+  for (let i = 0; i < 90; i += 1) {
+    await page.clock.runFor(64);
+    const frame = await page.evaluate(() => {
+      const centre = (selector: string): [number, number] => {
+        const box = document.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
+        return [box.x + box.width / 2, box.y + box.height / 2];
+      };
+      const [x, y] = centre('.office-breath');
+      const [toX, toY] = centre('.planet-image');
+      return {
+        gap: Math.hypot(x - toX, y - toY),
+        isJumping: Number(document.querySelector<HTMLElement>('.office-jump')?.style.opacity) > 0,
+        anchor: document.querySelector<HTMLElement>('[data-journey-root]')?.dataset.anchor,
+      };
+    });
+    if (frame.isJumping) gaps.push(frame.gap);
+    if (frame.anchor === String(RING)) break;
+  }
+  expect(gaps.length).toBeGreaterThan(5);
+  // The jump shakes the light by up to 2 px.
+  expect(Math.max(...gaps)).toBeLessThan(4);
+});
+
 test('the focus goes from card to card, with its cartel, and Enter opens the case study', async ({ page }) => {
   await openJourney(page);
   const first = page.locator('[data-project="0"]');
