@@ -131,3 +131,15 @@ html[data-showcase][data-journey='on'] .journey .project .cartel {
   text-align: left !important;
   transition: none !important;
 }
+
+/* The cartel is drawn over the card (`CARTEL_LEAD` in `journey.ts`): its dark halo stops at the card's edge, the gap
+   between the two away (40 px beside the card, `CARTEL_GAP` under it on a phone), rather than darken the card. */
+html[data-showcase][data-journey='on'] .journey .project .cartel::before {
+  clip-path: inset(0 0 0 40px);
+}
+
+@media (width < 768px) {
+  html[data-showcase][data-journey='on'] .journey .project .cartel::before {
+    clip-path: inset(42px 0 0);
+  }
+}
