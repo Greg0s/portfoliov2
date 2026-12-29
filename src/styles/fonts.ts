@@ -1,9 +1,10 @@
 /**
- * Self-hosted variable fonts (main spec §5.1): Libre Franklin (roman and italic) and Manrope, Latin subset only. The
- * two romans are preloaded; the italic, used by the animated job title and the wall labels, is not.
+ * Self-hosted fonts (main spec §5.1): Libre Franklin (roman and italic) and Manrope, Latin subset only. The two romans
+ * are variable and preloaded. The italic, set in light alone (the animated job title and the wall labels), comes in that
+ * one weight, half the variable file, and is not preloaded.
  */
-import franklinItalic from '@fontsource-variable/libre-franklin/files/libre-franklin-latin-wght-italic.woff2?url';
 import franklin from '@fontsource-variable/libre-franklin/files/libre-franklin-latin-wght-normal.woff2?url';
+import franklinItalic from '@fontsource/libre-franklin/files/libre-franklin-latin-300-italic.woff2?url';
 import manrope from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 
 /** Fontsource's Latin unicode range. */
@@ -20,7 +21,7 @@ interface Face {
 
 const faces: Face[] = [
   { family: 'Libre Franklin Variable', style: 'normal', weight: '100 900', url: franklin, preload: true },
-  { family: 'Libre Franklin Variable', style: 'italic', weight: '100 900', url: franklinItalic, preload: false },
+  { family: 'Libre Franklin Variable', style: 'italic', weight: '300', url: franklinItalic, preload: false },
   { family: 'Manrope Variable', style: 'normal', weight: '200 800', url: manrope, preload: true },
 ];
 
@@ -30,6 +31,6 @@ export const fontFaceCss = faces
   .map(
     (face) =>
       `@font-face{font-family:'${face.family}';font-style:${face.style};font-display:swap;font-weight:${face.weight};` +
-      `src:url(${face.url}) format('woff2-variations');unicode-range:${latin}}`,
+      `src:url(${face.url}) format('woff2');unicode-range:${latin}}`,
   )
   .join('');
