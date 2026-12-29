@@ -75,11 +75,15 @@ const LIGHT = { sky: 0.7, stars: 0.8 } as const;
 /** At rest, the time between two frames, in ms. */
 const AMBIENT_FRAME = 50;
 
-/** How far in front of the cards the cartels sit, in px (see where they are placed). */
-const CARTEL_Z = 120;
-
 /** How far the sharp card stands out toward the mouse over it, in px. */
 const HOVER_LIFT = 24;
+
+/**
+ * How far in front of the front card its cartel sits, in px: past the card's hover and the camera's sway, or the
+ * card's shadow, which reaches the text, is drawn over it.
+ */
+const CARTEL_LEAD = HOVER_LIFT + 40;
+
 /**
  * How far from the front (in projects) a card plays its loop, coming in or going: at 0.85 it is nearly as blurred as
  * the neighbours at rest (desktop), or nearly where the neighbours peek in at rest (phone). A card that comes in starts its loop there,
@@ -1235,10 +1239,11 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         x = at.x + half * Math.cos((pose.rotateY * Math.PI) / 180) + 40;
         y = at.y + rise;
       }
-      const back = (view.perspective - CARTEL_Z) / view.perspective;
+      const cartelZ = ring.rz * view.perspective + CARTEL_LEAD;
+      const back = (view.perspective - cartelZ) / view.perspective;
       const bx = view.vpX + (x - view.vpX) * back;
       const by = view.vpY + (y - view.vpY) * back;
-      set(parts.cartel, 'translate', `${bx.toFixed(1)}px ${by.toFixed(1)}px ${String(CARTEL_Z)}px`);
+      set(parts.cartel, 'translate', `${bx.toFixed(1)}px ${by.toFixed(1)}px ${cartelZ.toFixed(1)}px`);
       set(parts.cartel, 'scale', back.toFixed(4));
       set(parts.cartel, '--cartel-width', `${cartelWidth.toFixed(1)}px`);
       set(parts.cartel, 'opacity', shown.toFixed(3));
@@ -1410,8 +1415,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     if (decorGroup && !isCovered) set(decorGroup, 'transform', `${group} scale(${sP.toFixed(4)})`);
     if (decor) set(decor, 'opacity', (planetState.decorOpacity * others).toFixed(3));
     if (halo) set(halo, 'opacity', (planetState.haloOpacity * others).toFixed(3));
+    const bob = options.still ? 0 : swing(time, 7000);
     if (planet && !isCovered) {
-      const bob = options.still ? 0 : swing(time, 7000);
       set(
         planet,
         'transform',
@@ -1465,7 +1470,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     }
 
     // The end: the office arrives, then the contact. The live office plays its own arrival; its image fades in.
-    officeDriver.draw(now, u, arrival);
+    officeDriver.draw(now, u, arrival, [view.vpX + planetRest.x + dx, view.vpY + planetRest.y + dy + 10 * bob * sP]);
     if (contact) {
       const events = arrival > 0.95 ? 'auto' : 'none';
       set(contact, 'pointer-events', events);
@@ -1687,7 +1692,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       canPause &&
       !isArrivalHeld &&
       pastRing(target) &&
-      current <= LAST_PROJECT &&
+      !pastRing(current) &&
       arrivalWaits() &&
       !html.dataset.officeArrival
     ) {

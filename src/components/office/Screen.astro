@@ -236,12 +236,14 @@ const binIcon = image('taskbar/recycle-bin.webp');
       <div class="view">
         {PAGES.map((page) => (
           <div class="page" data-page={page.name} data-height={page.height} style={`background: ${page.background}`}>
-            <div class="scroll" style={`height: ${String(page.height)}px`}>
-              {page.name === 'CV' ? (
-                <img class="cv" data-src={image(`screen/cv-${locale}.webp`)} alt="" width="794" height="1123" />
-              ) : (
-                page.slices.map((slice) => <img data-src={image(`screen/${slice}`)} alt="" width="1280" />)
-              )}
+            <div class="viewport">
+              <div class="scroll" style={`height: ${String(page.height)}px`}>
+                {page.name === 'CV' ? (
+                  <img class="cv" data-src={image(`screen/cv-${locale}.webp`)} alt="" width="794" height="1123" />
+                ) : (
+                  page.slices.map((slice) => <img data-src={image(`screen/${slice}`)} alt="" width="1280" />)
+                )}
+              </div>
             </div>
             {page.name === 'CV' && (
               <div class="pdf-bar">
@@ -679,11 +681,25 @@ const binIcon = image('taskbar/recycle-bin.webp');
     visibility: visible;
   }
 
+  .viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  /* Opened by a click, the page scrolls under the visitor's wheel (`src/scene/office/screen.ts`). */
+  .page[data-by-hand] .viewport {
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(128 128 134 / 80%) transparent;
+  }
+
+  /* As wide as the captures, whether the scrollbar shows or not. */
   .scroll {
     position: absolute;
     left: 0;
-    right: 0;
     top: 0;
+    width: 1280px;
   }
 
   .cv {

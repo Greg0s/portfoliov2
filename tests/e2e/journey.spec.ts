@@ -502,6 +502,40 @@ test('on a computer, the planet in the office’s sky shows its name and leads b
   await expectAnchor(page, RING);
 });
 
+test('on the way back from the contact, the light in the sky ends on the planet', async ({ page, isMobile }) => {
+  // Off the mockup's own format, where the office's frame and the journey's screen do not line up by themselves.
+  await page.setViewportSize(isMobile ? { width: 390, height: 664 } : { width: 1536, height: 730 });
+  await page.clock.install();
+  await openJourney(page, './?office=layers#contact');
+  await expect(page.locator('html')).toHaveAttribute('data-office', 'live', { timeout: 20_000 });
+  await expectAnchor(page, CONTACT);
+  // Frame by frame, whatever the machine's speed.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.keyboard.press('ArrowUp');
+  const gaps: number[] = [];
+  for (let i = 0; i < 90; i += 1) {
+    await page.clock.runFor(64);
+    const frame = await page.evaluate(() => {
+      const centre = (selector: string): [number, number] => {
+        const box = document.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
+        return [box.x + box.width / 2, box.y + box.height / 2];
+      };
+      const [x, y] = centre('.office-breath');
+      const [toX, toY] = centre('.planet-image');
+      return {
+        gap: Math.hypot(x - toX, y - toY),
+        isJumping: Number(document.querySelector<HTMLElement>('.office-jump')?.style.opacity) > 0,
+        anchor: document.querySelector<HTMLElement>('[data-journey-root]')?.dataset.anchor,
+      };
+    });
+    if (frame.isJumping) gaps.push(frame.gap);
+    if (frame.anchor === String(RING)) break;
+  }
+  expect(gaps.length).toBeGreaterThan(5);
+  // The jump shakes the light by up to 2 px.
+  expect(Math.max(...gaps)).toBeLessThan(4);
+});
+
 test('the focus goes from card to card, with its cartel, and Enter opens the case study', async ({ page }) => {
   await openJourney(page);
   const first = page.locator('[data-project="0"]');
@@ -975,6 +1009,57 @@ test('the arrival waits a few seconds at most for the live office, a comet going
   expect(errors).toEqual([]);
 });
 
+test('the arrival waits for the office from the ring too, whose anchor is rounded to a whole pixel', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the anchor's rounding is set by the screen's height");
+  test.slow();
+  // 1.625 screens of 900 px are 1462.5 px: the ring's anchor, 1463 px, lies a hair past the ring itself.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Nothing to play the arrival yet: the office's layers never come.
+  await page.route('**/images/office/layers/**', () => undefined);
+  await openJourney(page, './?pause=1#projets');
+  await expectAnchor(page, RING);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-journey-root]')).toHaveAttribute('data-loading', 'arrival', { timeout: 20_000 });
+});
+
+test('an office ready after the visitor reached the contact is prepared out of sight', async ({ page }) => {
+  test.slow();
+  let release = (): void => undefined;
+  const isReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/images/office/layers/**', async (route) => {
+    await isReleased;
+    await route.continue();
+  });
+  await openJourney(page, './#contact');
+  await expectAnchor(page, CONTACT);
+  // The draws made ahead go through the arrival, whose screen fills the view: none may show.
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    const look = (): void => {
+      for (const view of document.querySelectorAll<HTMLElement>('.office-live')) {
+        root.dataset.officeSeen = 'true';
+        const screen = view.querySelector('.office-screen');
+        if (!screen) continue;
+        const isShown = [view, screen].every((element) => getComputedStyle(element).opacity !== '0');
+        if (isShown && screen.getBoundingClientRect().width > 1.5 * window.innerWidth)
+          root.dataset.officeFilled = 'true';
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  release();
+  await expect(page.locator('html')).toHaveAttribute('data-office', 'live', { timeout: 60_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-office-seen', 'true');
+  await expect(page.locator('html')).not.toHaveAttribute('data-office-filled');
+  await expect(page.locator('.office-live')).toHaveCSS('opacity', '1');
+});
+
 test('once the device is found too slow, the visit goes on in the light version', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('portfolio:slow', 'planet,lite');
@@ -1003,6 +1088,24 @@ test('on a short phone, the text of the card in front stays above the arrows', a
     expect(gaps?.arrows).toBeGreaterThan(0);
     await next.click();
   }
+});
+
+test('the text of the card in front is drawn over the card and its shadow', async ({ page }) => {
+  await openJourney(page, './#projets');
+  await expectAnchor(page, RING);
+  await expectFront(page, 0);
+  const depths = await page.evaluate(() => {
+    const cartel = document.querySelector('.project.lit .cartel');
+    const place = document.querySelector('.project.lit .place');
+    if (!cartel || !place) return null;
+    return {
+      cartel: Number.parseFloat(getComputedStyle(cartel).translate.split(' ')[2] ?? '0'),
+      card: new DOMMatrix(getComputedStyle(place).transform).m43,
+    };
+  });
+  expect(depths).not.toBeNull();
+  // The card comes 24 px closer under the mouse, its shadow with it.
+  expect((depths?.cartel ?? 0) - (depths?.card ?? 0)).toBeGreaterThan(24);
 });
 
 test("on a phone, the front card's text keeps its width, so its lines, as the scroll leaves the ring", async ({

@@ -38,6 +38,7 @@
 .office-shoot,
 .office-welcome,
 .office-screen,
+.office-light,
 .office-planet {
   position: absolute;
   display: block;
@@ -129,6 +130,8 @@
 }
 
 .office-breath {
+  left: -16px;
+  top: -16px;
   width: 32px;
   height: 32px;
   background: radial-gradient(
@@ -156,6 +159,7 @@
   background: linear-gradient(118deg, rgb(255 255 255 / 7%) 0%, rgb(255 255 255 / 0%) 38%);
 }
 
+.office-light,
 .office-planet {
   width: 0;
   height: 0;
@@ -374,6 +378,12 @@
   .office-disc {
     transition: opacity 200ms ease;
   }
+}
+
+/* The office drawn out of sight before it takes its place (`viewOffice` in src/scene/office/warmup-layers.ts): the
+   visitor may already be at the contact, before its still image. */
+.office-live.warming {
+  opacity: 0;
 }
 
 /* The office at the moment chosen at the screen's clock is made hidden behind the one on screen, then fades in over it

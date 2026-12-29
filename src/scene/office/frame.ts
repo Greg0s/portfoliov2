@@ -13,7 +13,7 @@ export interface FrameSpec {
   /** How far the town (`tilt`) and the sky (`tiltSky`) sit lower at the start of the arrival. */
   tilt: number;
   tiltSky: number;
-  /** The planet B 612, where the journey leaves it once the sky has risen. */
+  /** The planet B 612, at rest, once the sky has risen: it comes there from the journey's own planet (view.ts). */
   planet: [number, number];
   /** Where the sky's stars are scattered. */
   sky: { x0: number; x1: number; y0: number; y1: number };
@@ -101,8 +101,8 @@ export const PLANET_TOP = 28;
  * Where the planet sits in the frame once the frame covers the section. On a computer, a screen much wider than the
  * frame's 16:10 crops the sky's top, and the planet went up against the screen's edge (6 px from the top on a
  * 1536 × 730 laptop), its halo and label cut: it comes down just enough to stay whole, `PLANET_TOP` px from the top,
- * and no further (Grégoire's choice of 24 November 2026). The jump and the sky's breath are drawn around it, so the
- * arrival keeps its shape.
+ * and no further (Grégoire's choice of 24 November 2026). The arrival starts it from the
+ * journey's own planet all the same (`update` in view.ts).
  */
 export function planetIn(spec: Pick<FrameSpec, 'w' | 'planet'>, fit: Fit): [number, number] {
   const [x, y] = spec.planet;
