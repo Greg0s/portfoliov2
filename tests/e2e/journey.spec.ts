@@ -957,6 +957,57 @@ test('the arrival waits a few seconds at most for the live office, a comet going
   expect(errors).toEqual([]);
 });
 
+test('the arrival waits for the office from the ring too, whose anchor is rounded to a whole pixel', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the anchor's rounding is set by the screen's height");
+  test.slow();
+  // 1.625 screens of 900 px are 1462.5 px: the ring's anchor, 1463 px, lies a hair past the ring itself.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Nothing to play the arrival yet: the office's layers never come.
+  await page.route('**/images/office/layers/**', () => undefined);
+  await openJourney(page, './?pause=1#projets');
+  await expectAnchor(page, RING);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-journey-root]')).toHaveAttribute('data-loading', 'arrival', { timeout: 20_000 });
+});
+
+test('an office ready after the visitor reached the contact is prepared out of sight', async ({ page }) => {
+  test.slow();
+  let release = (): void => undefined;
+  const isReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/images/office/layers/**', async (route) => {
+    await isReleased;
+    await route.continue();
+  });
+  await openJourney(page, './#contact');
+  await expectAnchor(page, CONTACT);
+  // The draws made ahead go through the arrival, whose screen fills the view: none may show.
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    const look = (): void => {
+      for (const view of document.querySelectorAll<HTMLElement>('.office-live')) {
+        root.dataset.officeSeen = 'true';
+        const screen = view.querySelector('.office-screen');
+        if (!screen) continue;
+        const isShown = [view, screen].every((element) => getComputedStyle(element).opacity !== '0');
+        if (isShown && screen.getBoundingClientRect().width > 1.5 * window.innerWidth)
+          root.dataset.officeFilled = 'true';
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  release();
+  await expect(page.locator('html')).toHaveAttribute('data-office', 'live', { timeout: 60_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-office-seen', 'true');
+  await expect(page.locator('html')).not.toHaveAttribute('data-office-filled');
+  await expect(page.locator('.office-live')).toHaveCSS('opacity', '1');
+});
+
 test('once the device is found too slow, the visit goes on in the light version', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('portfolio:slow', 'planet,lite');

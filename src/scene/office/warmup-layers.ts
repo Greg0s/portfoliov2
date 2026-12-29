@@ -129,6 +129,8 @@ export async function viewOffice(
   // frame, the journey's first read there (the glide's scroll) would have to do it in the middle of that frame.
   // Taking over on screen, it is drawn where the arrival is, and nowhere else: the other points would show.
   let done = 'view';
+  // The visitor may already be at the contact, before its still image: these draws show the screen filling the view.
+  if (!options.kept) view.root.classList.add('warming');
   const draws = options.kept ? [] : options.at === undefined ? [1, ...fadingArrivals(framing), 0] : [options.at];
   for (const arrival of draws) {
     await breathe(done);
@@ -136,6 +138,7 @@ export async function viewOffice(
     section.getBoundingClientRect();
     done = `draw at ${arrival.toFixed(2)}`;
   }
+  view.root.classList.remove('warming');
   endStep(done);
   return view;
 }

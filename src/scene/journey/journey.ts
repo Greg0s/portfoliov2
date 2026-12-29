@@ -1648,7 +1648,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       canPause &&
       !isArrivalHeld &&
       pastRing(target) &&
-      current <= LAST_PROJECT &&
+      !pastRing(current) &&
       arrivalWaits() &&
       !html.dataset.officeArrival
     ) {
