@@ -7,7 +7,8 @@
  * windows shrink back 0.6 s after the mouse leaves the links. On desktop, the visitor can also click: every icon of the
  * taskbar opens its app (office spec §6, « Les logiciels », Grégoire's ask of 2 December 2026), each in its own window, several at once;
  * a click on the icon of the window in front minimizes it, on another one brings it to the front. Firefox's tabs bring
- * their page to the front. The minimize button sends a window back to the taskbar, the close button closes its app,
+ * their page to the front; a page opened by a click never scrolls by itself, the visitor's wheel scrolls it (Grégoire's
+ * ask of 29 December 2026). The minimize button sends a window back to the taskbar, the close button closes its app,
  * Firefox and Thunderbird included (Grégoire's choice of 2 December 2026, replacing that of 26 November). A hover still takes over, and once
  * the mouse leaves the links the screen goes back to the bare desktop, whatever was clicked before (his choice of the
  * same day): the open apps wait in the taskbar. The apps load on demand (`apps/`), each on its icon's first hover. With
@@ -221,6 +222,20 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     if (!scroll) return;
     scroll.style.transition = 'none';
     scroll.style.transform = '';
+    // Only a page scrolled by hand has a scroll of its own: setting it on the others would lay the page out for nothing.
+    if (page.hasAttribute('data-by-hand')) scroll.parentElement?.scrollTo(0, 0);
+    page.removeAttribute('data-by-hand');
+  };
+  /** Hands a page to the visitor's wheel, from where it is: its own scroll replaces the move that took it down. */
+  const handOver = (page: HTMLElement): void => {
+    const scroll = scrollOf(page);
+    if (!scroll || page.hasAttribute('data-by-hand')) return;
+    const { transform } = getComputedStyle(scroll);
+    const top = transform === 'none' ? 0 : -new DOMMatrix(transform).m42;
+    scroll.style.transition = 'none';
+    scroll.style.transform = '';
+    page.toggleAttribute('data-by-hand', true);
+    scroll.parentElement?.scrollTo(0, top);
   };
   const scrollDown = (page: HTMLElement): void => {
     const scroll = scrollOf(page);
@@ -232,7 +247,8 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     scroll.style.transform = `translateY(${String(-by)}px)`;
   };
 
-  function show(page: ScreenPage | '', scrollAfter = SCROLL_AFTER): void {
+  /** Shows a link's page, or none. `isByHand`: opened by a click, the page waits for the visitor's wheel. */
+  function show(page: ScreenPage | '', isByHand = false): void {
     window.clearTimeout(closeTimer);
     if (!page) {
       open = '';
@@ -243,7 +259,15 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     const win = page === 'Email' ? 'mail' : 'firefox';
     const isAlreadyOpen = page === open && top() === win;
     open = page;
-    if (isAlreadyOpen) return;
+    const node = pages.get(page);
+    // A page a click opened goes back to scrolling by itself once its link is hovered.
+    if (isAlreadyOpen && (isByHand || !node?.hasAttribute('data-by-hand'))) {
+      if (isByHand && node) {
+        window.clearTimeout(scrollTimer);
+        handOver(node);
+      }
+      return;
+    }
     present(win, true);
     if (page === 'Email') {
       element.toggleAttribute('data-mail-seen', true);
@@ -251,17 +275,17 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
       return;
     }
     window.clearTimeout(scrollTimer);
-    // A tab brought to the front starts again from the top.
-    const node = pages.get(page);
     if (!node) return;
-    for (const other of pages.values()) rewind(other);
+    // A hovered page starts again from the top; between clicks, each tab stays where the visitor left it.
+    for (const other of pages.values()) if (!isByHand || !other.hasAttribute('data-by-hand')) rewind(other);
+    if (isByHand) handOver(node);
     load(node);
     shown = page;
     front(shown);
-    if (!options.still && !options.reduce) {
+    if (!isByHand && !options.still && !options.reduce) {
       scrollTimer = window.setTimeout(() => {
         scrollDown(node);
-      }, scrollAfter);
+      }, SCROLL_AFTER);
     }
   }
 
@@ -296,7 +320,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     open: (other, argument) => {
       if (other === 'firefox' || other === 'mail') {
         chosen = other === 'mail' ? 'Email' : (shown as ScreenPage);
-        show(chosen);
+        show(chosen, true);
       } else void launch(other, argument);
     },
     close: () => {
@@ -468,13 +492,13 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     if (name === 'firefox') {
       chosen = shown as ScreenPage;
       if (isShown) present('firefox', true);
-      else show(chosen);
+      else show(chosen, true);
       return;
     }
     if (name === 'mail') {
       chosen = 'Email';
       if (isShown) present('mail', true);
-      else show('Email');
+      else show('Email', true);
       return;
     }
     if (isApp(name)) void launch(name);
@@ -491,7 +515,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
       clickIcon(app);
     } else if (tab && PAGES.includes(tab)) {
       chosen = tab;
-      show(tab);
+      show(tab, true);
     } else if (button === 'minimize' || button === 'close') {
       if (winName === 'firefox' || winName === 'mail') {
         chosen = '';
@@ -522,7 +546,7 @@ export function createScreen(template: HTMLTemplateElement, links: ParentNode, o
     const name = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-app]')?.dataset.app : '';
     if (name && isApp(name)) void moduleOf(name).catch(() => undefined);
   };
-  // The wheel over a list that scrolls (the Explorer's photos, Spotify's tracks...) scrolls it, as long as it can: the
+  // The wheel over a list that scrolls (a page of Firefox opened by a click, the Explorer's photos, Spotify's tracks...) scrolls it, as long as it can: the
   // journey takes every other turn of the wheel for itself.
   const wheel = (event: WheelEvent): void => {
     if (!isLive || isCrashing || event.ctrlKey) return;
