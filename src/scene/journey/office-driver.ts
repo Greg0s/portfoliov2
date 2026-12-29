@@ -74,9 +74,7 @@ export interface OfficeDriver {
   isBusy: () => boolean;
   /** Whether a scene is getting ready in a way that holds frames (the live office, or a replacement under way). */
   isPreparing: () => boolean;
-  /** Whether the live office is still getting ready, not found too slow: worth waiting for at the arrival. */
-  isComing: () => boolean;
-  /** Whether the arrival should wait for the office: it is coming, and no layers stand by to play the arrival. */
+  /** Whether the arrival should wait for the office, live or its layers: it is coming, and none stands by to play it. */
   isArrivalWaiting: () => boolean;
   /** The planet's programs linked slowly: unless the live office is asked for or on its way, its layers show. */
   markSlowFromPlanet: () => void;
@@ -555,7 +553,6 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
 
   window.addEventListener(MOMENT_EVENT, onMomentAsked);
 
-  const isComing = (): boolean => isOfficeLoading && !officeView && !didOfficeFail && !isOfficeSlow;
   return {
     draw: drawOffice,
     free: freeOffice,
@@ -574,8 +571,7 @@ export function createOfficeDriver(deps: OfficeDriverDeps): OfficeDriver {
     isBusy: () => (officeView?.busy() ?? false) || (setting?.busy() ?? false),
     isPreparing: () =>
       (isOfficeLoading && !officeView && !didOfficeFail && !isOfficeLoadingLayers) || isOfficeReplacing,
-    isComing,
-    isArrivalWaiting: () => isComing() && !standIn,
+    isArrivalWaiting: () => isOfficeLoading && !officeView && !didOfficeFail && !standIn,
     markSlowFromPlanet: () => {
       if (officeMode === 'live' || isOfficeLoading) return;
       isOfficeSlow = true;
