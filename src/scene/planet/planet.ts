@@ -45,8 +45,11 @@ export interface PlanetOptions {
 
 export interface LivePlanet {
   canvas: HTMLCanvasElement;
-  /** Draws a frame: `delta` ms of wind since the last one (0 holds the pose). */
-  render(delta: number): void;
+  /**
+   * Draws a frame: `delta` ms of wind since the last one (0 holds the pose). Says whether the rest of the scene should
+   * be drawn with it: the loops' frames, 30 a second, not the live scene's, drawn at every frame of the screen.
+   */
+  render(delta: number): boolean;
   /**
    * Draws each part at its own time on the wind's clock, in ms, the wind fully risen: for the planet's loops, rendered
    * at build one part at a time (`scripts/render-planet-loops.ts`).
@@ -400,6 +403,7 @@ async function assemble(
         fox(windState.tailDeg * amount, [windState.earsDeg[0] * amount, windState.earsDeg[1] * amount]);
       }
       renderer.render(scene, camera);
+      return false;
     },
     renderPose(times) {
       blow((times.scarf / SCARF_LOOP) % 1, 1);

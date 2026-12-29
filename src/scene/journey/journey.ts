@@ -48,9 +48,9 @@ import { drift, swing } from '../../motion/float';
 import { isMenuOpen } from '../../motion/menu';
 import { followPointer, tiltToward } from '../../motion/tilt';
 import { onTick } from '../../motion/ticker';
-import type { StarField } from '../stars/stars';
-import type { Renderer } from '../renderer';
-import type { Mat4 } from './camera3d';
+import { createStars, type StarField } from '../stars/stars';
+import { createRenderer, type Renderer } from '../renderer';
+import { swayMatrix } from './camera3d';
 import { contextAhead, frameSampler, JOURNEY_MIN_FPS, markSlow, type FrameSampler } from '../quality';
 import { blurFilter } from './blur';
 import { coverTop } from '../../lib/cover';
@@ -63,7 +63,7 @@ import { CARTEL_GAP, type Pose } from '../showcase/ring';
 import { findCards, type CardParts, type WorldParts } from './parts';
 import { fitPhoneRing } from './phone-ring';
 import { styler } from './styler';
-import { createPlanetDriver, PLANET_KEEP } from './planet-driver';
+import { createPlanetDriver, PLANET_KEEP, warmPlanet } from './planet-driver';
 import { createOfficeDriver } from './office-driver';
 
 /**
@@ -148,6 +148,19 @@ export interface JourneyOptions {
    * the project shown (its fragment), or at its top.
    */
   onLite?: (fragment: string | null) => void;
+}
+
+/** The stars' WebGL context, made by `warmJourney()` before the journey starts, for the journey to take. */
+let canvasWarm: HTMLCanvasElement | null = null;
+
+/**
+ * What the opening waits for in the dark, started as soon as the journey's code is there, before the page has loaded and
+ * the journey starts: the stars' context, which tells whether the device has a GPU, then the planet's first files.
+ */
+export function warmJourney(): void {
+  if (document.documentElement.dataset.arrival !== 'waiting') return;
+  canvasWarm ??= contextAhead();
+  if (canvasWarm) warmPlanet();
 }
 
 /**
@@ -344,7 +357,6 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   let isStopped = false;
   /** Whether the scenes are kept as the journey stops (the home is left for another page), rather than let go. */
   let isKeeping = false;
-  let swayMatrixOf: ((sway: Sway) => Mat4) | null = null;
   /**
    * Whether the stars' WebGL context was made, or could not be: the live planet waits for it, which tells it, without a
    * context of its own, whether the device draws in software (see `drawsInSoftware()`).
@@ -353,43 +365,44 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   /** Whether the stars showed in the frame drawn last on their canvas: faded out, they are drawn once more, then not. */
   let areStarsDrawnShown = true;
   /**
-   * The stars' context, made before their code has loaded (none when a former visit's renderer comes back): it says at
-   * once whether the device has a GPU, and the live planet loads alongside their code rather than after it.
+   * The stars' context, made before the stars themselves (none when a former visit's renderer comes back): it says at
+   * once whether the device has a GPU, and the planet's files load before anything else is put together.
    */
-  let canvasAhead = options.webgl && !hasKept().renderer ? contextAhead() : null;
+  let canvasAhead = options.webgl && !hasKept().renderer ? (canvasWarm ?? contextAhead()) : null;
+  canvasWarm = null;
   if (canvasAhead) areStarsSettled = true;
+  function startStars(): void {
+    if (isStopped) return;
+    areStarsSettled = true;
+    shouldRedraw = true;
+    // The renderer of a former visit of the home, if any: its canvas comes back into this page.
+    const kept = takeRenderer();
+    const ahead = canvasAhead;
+    canvasAhead = null;
+    if (kept) {
+      // Its stars' program comes back linked: the new field takes it over rather than link it again in the middle of
+      // the way back.
+      renderer = kept;
+      stage.prepend(kept.canvas);
+      kept.resize(scene.view);
+      ahead?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+    } else {
+      try {
+        renderer = createRenderer(stage, scene.view, ahead ?? undefined);
+      } catch {
+        // Without WebGL, the journey goes on without its stars.
+        return;
+      }
+    }
+    stars = createStars(scene.stars, scene.view, renderer.pixelRatio);
+    renderer.field = stars;
+    html.dataset.stars = 'webgl';
+  }
   if (options.webgl) {
-    void Promise.all([import('../renderer'), import('../stars/stars'), import('./camera3d')]).then(
-      ([{ createRenderer }, { createStars }, { swayMatrix }]) => {
-        if (isStopped) return;
-        areStarsSettled = true;
-        shouldRedraw = true;
-        // The renderer of a former visit of the home, if any: its canvas comes back into this page.
-        const kept = takeRenderer();
-        const ahead = canvasAhead;
-        canvasAhead = null;
-        if (kept) {
-          // Its stars' program comes back linked: the new field takes it over rather than link it again in the middle
-          // of the way back.
-          renderer = kept;
-          stage.prepend(kept.canvas);
-          kept.resize(scene.view);
-          ahead?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-        } else {
-          try {
-            renderer = createRenderer(stage, scene.view, ahead ?? undefined);
-          } catch {
-            // Without WebGL, the journey goes on without its stars.
-            return;
-          }
-        }
-        stars = createStars(scene.stars, scene.view, renderer.pixelRatio);
-        renderer.field = stars;
-        swayMatrixOf = swayMatrix;
-        html.dataset.stars = 'webgl';
-        shouldRedraw = true;
-      },
-    );
+    // In a task of its own on a first visit, so that the journey's start never holds the page in one block; back on the
+    // home, the stars are there from its first frame.
+    if (hasKept().renderer) queueMicrotask(startStars);
+    else setTimeout(startStars);
   }
 
   function rebuildStars(): void {
@@ -397,12 +410,9 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     renderer.resize(scene.view);
     renderer.field = null;
     stars.dispose();
-    void import('../stars/stars').then(({ createStars }) => {
-      if (isStopped || !renderer) return;
-      stars = createStars(scene.stars, scene.view, renderer.pixelRatio);
-      renderer.field = stars;
-      shouldRedraw = true;
-    });
+    stars = createStars(scene.stars, scene.view, renderer.pixelRatio);
+    renderer.field = stars;
+    shouldRedraw = true;
   }
 
   // ---------- The live planet (`planet-driver.ts`) ----------
@@ -1085,6 +1095,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
   /** The showcase's plane, where its cards are sharp: the first project's depth. */
   const SHOWCASE_Z = RING_DEPTH;
   let showcasePoses: Pose[] = [];
+  /** What the cards were last placed for while the ring is out of sight: `null` as soon as it shows or moves. */
+  let hiddenRing: { scene: typeof scene; u: number; turn: number } | null = null;
 
   /**
    * Places the showcase's cards and the cartel of the one in front, the whole showcase at its plane's depth: it comes
@@ -1141,6 +1153,13 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       hoverGlow[i] = Math.abs(want - eased) < 0.004 ? want : eased;
       if (hoverGlow[i] !== want) shouldRedraw = true;
     });
+    // Out of sight (on the opening, at the contact), with the camera at rest, the cards stay where they were last
+    // placed: they would only sway unseen, seven of them, 20 times a second, each time composited over the screen.
+    const turn = showcase.offsetOf(0);
+    const isRingHidden = Math.max(plane.opacity, presence) < 0.0005 && diving < 0 && current === target;
+    if (isRingHidden && hiddenRing?.scene === scene && hiddenRing.u === current && hiddenRing.turn === turn)
+      return { x: ring.cx, y: ring.cy, diameter: ring.planet };
+    hiddenRing = isRingHidden ? { scene, u: current, turn } : null;
     showcasePoses.forEach((pose, i) => {
       const parts = cards[i];
       const place = scene.cards[i];
@@ -1268,6 +1287,26 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
 
   // ---------- Drawing a frame ----------
 
+  /** The light running down the call to action's line (Opening.astro), once the journey draws it. */
+  let ctaLight: { animation: Animation; from: number } | null = null;
+
+  /**
+   * Draws the call's light with the rest of the scene: playing on its own, it had the browser recompose the whole
+   * screen at every frame of it, for a line one px wide. Out of sight, it holds still.
+   */
+  function lightCta(now: number): void {
+    if (!ctaLight) {
+      const animation = cta?.querySelector('.cta-line span')?.getAnimations()[0];
+      if (!animation) return;
+      ctaLight = { animation, from: now - Number(animation.currentTime ?? 0) };
+      animation.pause();
+    }
+    ctaLight.animation.currentTime = now - ctaLight.from;
+  }
+
+  /** The scene the opening was last placed in under the office, which covers it, the camera at rest. */
+  let coveredScene: typeof scene | null = null;
+
   function draw(now: number): void {
     const { view } = scene;
     const u = current;
@@ -1327,11 +1366,15 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // The cards on their ring, and the cartel of the one in front.
     const held = drawShowcase(view, depth, sway, time, floatRest, k, diving, others);
 
+    // At rest at the contact, the office covers all that follows, up to the stars: placed once, it holds still unseen.
+    const isCovered = arrival === 1 && current === target && coveredScene === scene;
+    coveredScene = arrival === 1 && current === target ? scene : null;
+
     // The small worlds give way to the ring's own stellar bodies around its stop.
     const worldsK = smoothstep(0.15, 0.6, Math.abs(SHOWCASE_Z - depth));
     scene.worlds.forEach((world, i) => {
       const parts = worlds[i];
-      if (!parts) return;
+      if (!parts || isCovered) return;
       const look = worldLook(world, depth);
       const isShown = look.opacity * worldsK >= 0.01;
       set(parts.body, 'visibility', isShown ? 'visible' : 'hidden');
@@ -1364,10 +1407,10 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     }
     const planetState = { ...planetLook(Math.pow(sP, -1 / 1.3) - 1, light.sky, arrival), scale: sP, blur: blurPlanet };
     const group = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${sway.roll.toFixed(3)}deg)`;
-    if (decorGroup) set(decorGroup, 'transform', `${group} scale(${sP.toFixed(4)})`);
+    if (decorGroup && !isCovered) set(decorGroup, 'transform', `${group} scale(${sP.toFixed(4)})`);
     if (decor) set(decor, 'opacity', (planetState.decorOpacity * others).toFixed(3));
     if (halo) set(halo, 'opacity', (planetState.haloOpacity * others).toFixed(3));
-    if (planet) {
+    if (planet && !isCovered) {
       const bob = options.still ? 0 : swing(time, 7000);
       set(
         planet,
@@ -1379,7 +1422,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         set(planetFrame, 'filter', blurFilter(planetState.blur));
       }
     }
-    if (glow) {
+    if (glow && !isCovered) {
       set(glow, 'transform', group);
       set(glow, 'opacity', (planetState.glowOpacity * others).toFixed(3));
     }
@@ -1418,6 +1461,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
       const isAtOpening = depth < 0.004;
       set(cta, 'opacity', isAtOpening ? '1' : '0');
       set(cta, 'visibility', isAtOpening ? 'visible' : 'hidden');
+      if (isAtOpening && ambient.started()) lightCta(now);
     }
 
     // The end: the office arrives, then the contact. The live office plays its own arrival; its image fades in.
@@ -1462,7 +1506,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     // software (CI's machines), the arrival's frames, each 250 ms of it at most, come quicker so.
     const areStarsShown = starsK * others > 0 || current !== target;
     if (renderer) set(renderer.canvas, 'visibility', areStarsShown || areStarsDrawnShown ? '' : 'hidden');
-    if (renderer && stars && swayMatrixOf && !probing('etoiles') && (areStarsShown || areStarsDrawnShown)) {
+    if (renderer && stars && !probing('etoiles') && (areStarsShown || areStarsDrawnShown)) {
       areStarsDrawnShown = areStarsShown;
       stars.update({
         time,
@@ -1474,7 +1518,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
         farFade: 1 - smoothstep(0.15, 0.75, tEnd),
         nearOpacity: (0.55 + 0.45 * light.stars) * starsK * others,
       });
-      stars.setMatrix(swayMatrixOf(sway));
+      stars.setMatrix(swayMatrix(sway));
       renderer.render();
     }
 
@@ -1664,9 +1708,12 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     const isAtRest = !glide && current === target && pointer.settled() && !shouldRedraw && !officeDriver.isBusy();
     // Before the ambient motions start, nothing moves at rest: the frame drawn last still holds. The frame where the
     // camera comes to rest is always drawn, so that it says where it rests.
-    if (isAtRest && isRestDrawn && (now - lastDraw < AMBIENT_FRAME || !ambient.started())) {
-      planetDriver.blow(now);
-      return;
+    if (isAtRest && isRestDrawn) {
+      const wasPlanetDrawn = planetDriver.blow(now);
+      // Together with the planet, whose loops bring 30 frames a second, rather than each at its own pace: each frame
+      // drawn, whatever moved in it, has the whole screen composited.
+      const pace = wasPlanetDrawn ? AMBIENT_FRAME / 2 : AMBIENT_FRAME;
+      if (!ambient.started() || now - lastDraw < pace) return;
     }
     isRestDrawn = isAtRest;
     lastDraw = now;
@@ -1745,6 +1792,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     canvasAhead?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
     canvasAhead = null;
     stopTick();
+    ctaLight?.animation.play();
     stopComet();
     cursor?.update(0, 0, null);
     stopGlideTick();

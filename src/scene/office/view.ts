@@ -213,10 +213,15 @@ function askTilt(): void {
 }
 
 /**
- * Where the sky's quiet life was when the view was let go (the clouds, the stars' twinkle): the page in the other
+ * How long the sky's quiet life had played when the view was let go (the clouds, the stars' twinkle): the page in the other
  * language takes it up there, rather than from its start.
  */
-let lifeTimes: (CSSNumberish | null)[] = [];
+let lifeTime = 0;
+
+/** The shooting star crosses the sky every so many ms, the first time from this point of its round, over this share. */
+const SHOOT_EVERY = 17000;
+const SHOOT_FROM = 9000;
+const SHOOT_CROSSING = 0.06;
 
 /** A new draw, or, in the other language, the pictures the wall showed (the same files, their labels translated). */
 function firstDraw(pools: ReadonlyMap<string, readonly WallPicture[]>): Map<string, WallPicture> {
@@ -433,7 +438,8 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
 
   section.append(root);
 
-  // ---- Quiet life, on the compositor.
+  // ---- Quiet life: drawn with the office, 20 times a second at rest (`AMBIENT_FRAME`). Playing on their own, these
+  // animations had the browser recompose the whole screen at every frame of it, for motions of a px per second.
   const anims: Animation[] = [];
   const sine = 'cubic-bezier(0.37, 0, 0.63, 1)';
   if (!options.still && !shouldReduceMotion) {
@@ -459,10 +465,10 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         [
           { opacity: 0, transform: `translate(0px, 0px) ${turn}`, offset: 0 },
           { opacity: 1, offset: 0.012 },
-          { opacity: 0, transform: to, offset: 0.06 },
+          { opacity: 0, transform: to, offset: SHOOT_CROSSING },
           { opacity: 0, transform: to, offset: 1 },
         ],
-        { duration: 17000, delay: -9000, iterations: Infinity, easing: 'linear' },
+        { duration: SHOOT_EVERY, delay: -SHOOT_FROM, iterations: Infinity, easing: 'linear' },
       ),
     );
     stars.forEach((s) =>
@@ -488,25 +494,20 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       ),
     );
   }
-  if (reachedBySwitch() && lifeTimes.length === anims.length) {
-    anims.forEach((a, i) => {
-      a.currentTime = lifeTimes[i] ?? 0;
-    });
-  }
-  let isPlaying = true;
-  const play = (on: boolean): void => {
-    if (on === isPlaying) return;
-    isPlaying = on;
-    // After the frame: playing or pausing an animation brings the page's style up to date.
-    setTimeout(() => {
-      anims.forEach((a) => {
-        if (isPlaying) a.play();
-        else a.pause();
-      });
-      // Settled now rather than by the next frame's first read.
-      section.getBoundingClientRect();
-    });
+  /** How long the quiet life has played, in ms. */
+  let lived = reachedBySwitch() ? lifeTime : 0;
+  anims.forEach((a) => {
+    a.pause();
+    a.currentTime = lived;
+  });
+  const liveOn = (delta: number): void => {
+    if (delta <= 0) return;
+    lived += delta;
+    for (const a of anims) a.currentTime = lived;
   };
+  /** Whether the shooting star crosses the sky: too fast to be drawn at the resting pace. */
+  const isShooting = (): boolean =>
+    anims.length > 0 && (lived + SHOOT_FROM) % SHOOT_EVERY < SHOOT_EVERY * SHOOT_CROSSING;
 
   // ---- The head (computers): it follows the mouse across the whole scene, as if the visitor moved their head
   // (Grégoire's idea of 7 December 2026). Toward the screen, it goes just as far as the whole screen needs to show;
@@ -703,7 +704,7 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     },
     update(arrival, now, delta) {
       state = arrivalState(arrival, frame, isCalm, isMobile);
-      play(arrival > 0.01);
+      if (arrival > 0.01) liveOn(delta);
       // The head, on its spring; with "reduce motion", at once.
       for (const axis of [head.x, head.y]) {
         if (shouldReduceMotion) Object.assign(axis, { at: axis.to, speed: 0 });
@@ -826,13 +827,16 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
     },
     resize,
     busy: () =>
-      shouldRepaint || sunMove !== null || [head.x, head.y].some((axis) => axis.at !== axis.to || axis.speed !== 0),
+      shouldRepaint ||
+      sunMove !== null ||
+      isShooting() ||
+      [head.x, head.y].some((axis) => axis.at !== axis.to || axis.speed !== 0),
     setHead(x, y) {
       head.x = { at: x, speed: 0, to: x };
       head.y = { at: y, speed: 0, to: y };
     },
     release() {
-      lifeTimes = anims.map((a) => a.currentTime);
+      lifeTime = lived;
       anims.forEach((a) => {
         a.cancel();
       });

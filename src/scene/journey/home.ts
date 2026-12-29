@@ -6,6 +6,15 @@
 import { applyJourneyMode, journeyOn, webglAllowed } from './mode';
 import { isStill, onReducedMotionChange } from '../../motion/reducedMotion';
 
+// The journey's code and the planet's first files download as soon as this module runs: the router says the page is
+// loaded only once its pictures are, and the opening waits for the planet in the dark (`src/motion/arrival.ts`).
+if (journeyOn() && webglAllowed(location.search))
+  void import('./journey')
+    .then(({ warmJourney }) => {
+      warmJourney();
+    })
+    .catch(() => undefined);
+
 let stops: ((keep?: boolean) => void)[] = [];
 /** Counts the starts, so that a journey still loading when the home stops never starts. */
 let generation = 0;

@@ -99,6 +99,58 @@ test('a visit starts in the dark, then the planet, the name, the job, the header
   expect(errors).toEqual([]);
 });
 
+test('while the opening waits in the dark, the cards leave the network to the planet', async ({ page }) => {
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (document.documentElement.dataset.arrival !== 'playing') return;
+      performance.mark('arrival-plays');
+      observer.disconnect();
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-arrival'] });
+  });
+  await page.goto('./');
+  // The covers come once the arrival plays, long before the ring.
+  const covers = page.locator('.card img');
+  await expect(covers).toHaveCount(7);
+  for (const cover of await covers.all()) {
+    await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
+  const early = await page.evaluate(() => {
+    const plays = performance.getEntriesByName('arrival-plays')[0]?.startTime ?? 0;
+    return [...document.querySelectorAll<HTMLImageElement>('.card img')].filter((img) => {
+      const file = performance.getEntriesByName(img.currentSrc)[0];
+      return !file || file.startTime < plays;
+    }).length;
+  });
+  expect(early).toBe(0);
+});
+
+test('at rest, what is out of sight holds still and the call to action is drawn with the scene', async ({ page }) => {
+  await openJourney(page);
+  await expectAnchor(page, 0);
+  await page.mouse.move(200, 200);
+  // The ambient motions have started: the light of the call moves on the journey's own frames.
+  const light = (): Promise<[string, number]> =>
+    page.locator('.cta-line span').evaluate((span) => {
+      const [animation] = span.getAnimations();
+      return [animation?.playState ?? '', Number(animation?.currentTime)];
+    });
+  await expect.poll(async () => (await light())[0]).toBe('paused');
+  const [, before] = await light();
+  await expect.poll(async () => (await light())[1]).toBeGreaterThan(before);
+  const writes = await page.evaluate(async () => {
+    let count = 0;
+    const observer = new MutationObserver((changes) => {
+      count += changes.length;
+    });
+    for (const item of document.querySelectorAll('.journey li'))
+      observer.observe(item, { subtree: true, attributes: true, attributeFilter: ['style'] });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    observer.disconnect();
+    return count;
+  });
+  expect(writes).toBe(0);
+});
+
 test('a gesture plays the rest of the arrival faster', async ({ page }) => {
   await page.goto('./');
   const html = page.locator('html');

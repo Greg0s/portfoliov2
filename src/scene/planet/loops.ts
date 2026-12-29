@@ -51,7 +51,8 @@ const IDLE = 250;
 
 export interface PlanetLoops {
   canvas: HTMLCanvasElement;
-  render(delta: number): void;
+  /** Draws a frame, if a video brought one; says whether it did. */
+  render(delta: number): boolean;
   resize(size: number, mobile: boolean): void;
   linksSlowly: boolean;
   isLost(): boolean;
@@ -216,19 +217,52 @@ function loadVideo(src: string): Promise<HTMLVideoElement> {
   });
 }
 
-export async function createLoops(container: HTMLElement, options: LoopsOptions): Promise<PlanetLoops> {
-  const set = setFor(options.size);
-  const parts = options.scarfOnly ? set.parts.filter((part) => part.name === 'scarf') : set.parts;
-  const [first, ...others] = parts;
-  if (!first) throw new NoLoops('No loops.');
+/** How long a part's new frame waits for the scarf's, in ms: a frame and a half of the videos (30 a second). */
+const TOGETHER = 50;
+
+/** What the planet shows with first: its still, and the scarf, with which it shows moving. */
+interface First {
+  set: LoopSet;
+  kind: LoopKind;
+  still: HTMLImageElement;
+  scarf: { part: LoopPart; video: HTMLVideoElement };
+}
+
+const fileOf = (base: string, kind: LoopKind, part: LoopPart): string =>
+  `${base}${kind === 'planes' ? part.planes : part.src}`;
+
+async function loadFirst(set: LoopSet, base: string): Promise<First> {
+  const part = set.parts.find(({ name }) => name === 'scarf');
+  if (!part) throw new NoLoops('No loops.');
   const kind = await loopKind();
   if (!kind) throw new NoLoops('The loops do not play here.');
-  const fileOf = (part: LoopPart): string => `${options.base}${kind === 'planes' ? part.planes : part.src}`;
-
   const still = new Image();
-  still.src = `${options.base}${set.base}`;
-  // The scarf comes with the still: the planet shows moving.
-  const [firstVideo] = await Promise.all([loadVideo(fileOf(first)), still.decode()]);
+  still.fetchPriority = 'high';
+  still.src = `${base}${set.base}`;
+  const [video] = await Promise.all([loadVideo(fileOf(base, kind, part)), still.decode()]);
+  return { set, kind, still, scarf: { part, video } };
+}
+
+/** What `warmLoops()` started loading, for the loops made next. */
+let warm: { set: LoopSet; first: Promise<First> } | null = null;
+
+/** Starts loading what the planet shows with first, for `createLoops()` to take. */
+export function warmLoops({ base, size }: Pick<LoopsOptions, 'base' | 'size'>): void {
+  if (warm) return;
+  const set = setFor(size);
+  const first = loadFirst(set, base);
+  // A failure is `createLoops()`'s to tell.
+  first.catch(() => undefined);
+  warm = { set, first };
+}
+
+export async function createLoops(container: HTMLElement, options: LoopsOptions): Promise<PlanetLoops> {
+  const set = setFor(options.size);
+  // Warmed at another size (the window resized meanwhile), they load again at this one.
+  const warmed = warm?.set === set ? warm.first : null;
+  warm = null;
+  const { kind, still, scarf } = await (warmed ?? loadFirst(set, options.base));
+  const others = options.scarfOnly ? [] : set.parts.filter((part) => part !== scarf.part);
 
   const canvas = document.createElement('canvas');
   canvas.className = 'planet-canvas';
@@ -288,6 +322,7 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
   let onLost: (() => void) | null = null;
   let idle = 0;
   let isDrawn = false;
+  let drawnAt = 0;
 
   const loops: Loop[] = [];
   const watch = (loop: Loop): void => {
@@ -308,13 +343,13 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
     watch(loop);
     if (isPlaying) void video.play().catch(() => undefined);
   };
-  join(first, firstVideo);
+  join(scarf.part, scarf.video);
   // The others, one after the other: the scarf first, then the ears and the tail, which move most, then the rose.
   void (async () => {
     for (const part of others) {
       if (gone()) return;
       try {
-        join(part, await loadVideo(fileOf(part)));
+        join(part, await loadVideo(fileOf(options.base, kind, part)));
       } catch {
         // Its part keeps the still's pose.
       }
@@ -358,7 +393,7 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
   return {
     canvas,
     render(delta) {
-      if (isDisposed || isLost) return;
+      if (isDisposed || isLost) return false;
       if (delta > 0) {
         wind.advance(delta);
         const gust = wind.rate();
@@ -373,11 +408,23 @@ export async function createLoops(container: HTMLElement, options: LoopsOptions)
         window.clearTimeout(idle);
         idle = window.setTimeout(pause, IDLE);
       }
-      // A WebGL canvas not drawn to keeps what it shows: drawn again only when a video brought a frame.
-      if (!isDrawn || loops.some((loop) => loop.fresh || !('requestVideoFrameCallback' in loop.video))) {
+      // A WebGL canvas not drawn to keeps what it shows: drawn again only when a video brought a frame. The videos
+      // bring theirs each at its own moment: they are drawn together, on the scarf's frames, or at every frame of the
+      // screen some part would have moved. Should the scarf's video stall, the others wait no more than `TOGETHER` ms.
+      const now = performance.now();
+      const [lead] = loops;
+      if (
+        !isDrawn ||
+        loops.some((loop) => !('requestVideoFrameCallback' in loop.video)) ||
+        lead?.fresh ||
+        (now - drawnAt > TOGETHER && loops.some((loop) => loop.fresh))
+      ) {
         draw();
         isDrawn = true;
+        drawnAt = now;
+        return true;
       }
+      return false;
     },
     resize() {
       // Drawn at the set's size, laid out at the planet's by CSS.

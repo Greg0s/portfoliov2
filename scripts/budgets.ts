@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { staticGraph } from '../src/lib/module-graph.ts';
 
 const dist = resolve(process.argv[2] ?? 'dist');
 const base = process.env.BASE_PATH ?? '/';
@@ -43,19 +44,6 @@ function fileOf(url: string, from: string): string | undefined {
   return resolve(dirname(from), path);
 }
 
-/** A module and everything it imports statically: what the browser loads before the page runs. */
-function staticGraph(entry: string, seen = new Set<string>()): Set<string> {
-  if (seen.has(entry) || !existsSync(entry)) return seen;
-  seen.add(entry);
-  const code = readFileSync(entry, 'utf8');
-  // Static `import … from "./x.js"` and `import "./x.js"`; dynamic `import("…")` is deferred and left out.
-  for (const match of code.matchAll(/\bimport\s*(?:[^"'()]*?\bfrom\s*)?["'](\.{1,2}\/[^"']+)["']/g)) {
-    const specifier = match[1];
-    if (specifier) staticGraph(resolve(dirname(entry), specifier), seen);
-  }
-  return seen;
-}
-
 function attributes(tag: string): Map<string, string> {
   const result = new Map<string, string>();
   for (const match of tag.matchAll(/([\w-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
@@ -82,12 +70,16 @@ for (const page of listFiles(dist).filter((path) => path.endsWith('.html'))) {
     if (file) staticGraph(file, files);
     else inline += match[2] ?? '';
   }
+  // What the home asks for as its scripts run, unless the visitor reduces motion: the journey (`module-preload.ts`).
+  const journey = new Set<string>();
   for (const match of html.matchAll(/<link\b([^>]*)>/gi)) {
     const attrs = attributes(match[1] ?? '');
     const href = attrs.get('href');
     const file = href && attrs.get('rel') === 'modulepreload' ? fileOf(href, page) : undefined;
-    if (file) staticGraph(file, files);
+    if (file) staticGraph(file, attrs.has('media') ? journey : files);
   }
+  const journeyBytes = [...journey].filter((file) => !files.has(file)).reduce((sum, file) => sum + gzipSize(file), 0);
+  if (journey.size > 0) measures.push({ name: `the journey, ${name} (gzip)`, bytes: journeyBytes, limit: 40 * KB });
 
   const bytes =
     [...files].reduce((sum, file) => sum + gzipSize(file), 0) +
