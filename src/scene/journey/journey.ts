@@ -1372,8 +1372,8 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     if (decorGroup) set(decorGroup, 'transform', `${group} scale(${sP.toFixed(4)})`);
     if (decor) set(decor, 'opacity', (planetState.decorOpacity * others).toFixed(3));
     if (halo) set(halo, 'opacity', (planetState.haloOpacity * others).toFixed(3));
+    const bob = options.still ? 0 : swing(time, 7000);
     if (planet) {
-      const bob = options.still ? 0 : swing(time, 7000);
       set(
         planet,
         'transform',
@@ -1426,7 +1426,7 @@ export function startJourney(root: HTMLElement, options: JourneyOptions): (keep?
     }
 
     // The end: the office arrives, then the contact. The live office plays its own arrival; its image fades in.
-    officeDriver.draw(now, u, arrival);
+    officeDriver.draw(now, u, arrival, [view.vpX + planetRest.x + dx, view.vpY + planetRest.y + dy + 10 * bob * sP]);
     if (contact) {
       const events = arrival > 0.95 ? 'auto' : 'none';
       set(contact, 'pointer-events', events);
