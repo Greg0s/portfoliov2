@@ -953,6 +953,24 @@ test('on a short phone, the text of the card in front stays above the arrows', a
   }
 });
 
+test('the text of the card in front is drawn over the card and its shadow', async ({ page }) => {
+  await openJourney(page, './#projets');
+  await expectAnchor(page, RING);
+  await expectFront(page, 0);
+  const depths = await page.evaluate(() => {
+    const cartel = document.querySelector('.project.lit .cartel');
+    const place = document.querySelector('.project.lit .place');
+    if (!cartel || !place) return null;
+    return {
+      cartel: Number.parseFloat(getComputedStyle(cartel).translate.split(' ')[2] ?? '0'),
+      card: new DOMMatrix(getComputedStyle(place).transform).m43,
+    };
+  });
+  expect(depths).not.toBeNull();
+  // The card comes 24 px closer under the mouse, its shadow with it.
+  expect((depths?.cartel ?? 0) - (depths?.card ?? 0)).toBeGreaterThan(24);
+});
+
 test("on a phone, the front card's text keeps its width, so its lines, as the scroll leaves the ring", async ({
   page,
   isMobile,
