@@ -890,10 +890,12 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       if (moment !== 'nuit') {
         // The sun's glow: up from the horizon at dawn, down to it at dusk.
         const shift = (moment === 'aube' ? 1 : -1) * glowR * 0.9;
+        // No opacity at the end: it comes to the glow's own, whatever the moment's strength. Ending at 1, the sky
+        // behind the text dimmed at once when the time-lapse was over (Grégoire's report of 29 December 2026).
         glow.animate(
           [
-            { transform: `translateY(${px(shift)})`, opacity: 0.2 },
-            { transform: 'none', opacity: 1 },
+            { transform: `translateY(${px(shift)})`, opacity: 0.2 * M.glow.strength, offset: 0 },
+            { transform: 'none', offset: 1 },
           ],
           { duration: ms, easing: ease },
         );
@@ -904,11 +906,13 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
         sunLift = SUN_HIGH;
         live.setSun(SUN_HIGH);
       }
+      // Each star comes to its twinkle where it is by then, rather than to its full light.
       for (const star of stars)
-        star.node.animate([{ opacity: 0 }, { opacity: star.op }], {
+        star.node.animate([{ opacity: 0, offset: 0 }], {
           duration: ms,
           easing: ease,
           delay: Math.random() * ms * 0.4,
+          fill: 'backwards',
         });
     },
     playOut(ms, next) {
