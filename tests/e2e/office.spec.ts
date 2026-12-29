@@ -371,6 +371,34 @@ test.describe('on desktop', () => {
     expect(await page.evaluate(() => sessionStorage.getItem('heure'))).toBeNull();
   });
 
+  test('the time-lapse ends on the light the sky keeps', async ({ page }) => {
+    await openOffice(page, './?office=layers&heure=crepuscule#contact');
+    const desktop = page.locator('.office-screen .desktop');
+    await expect(desktop).toHaveAttribute('data-screen-live', '');
+    await desktop.locator('.time').dispatchEvent('click');
+    await desktop.locator('[data-moment-choice="aube"]').dispatchEvent('click');
+    await page.waitForFunction(() => document.querySelectorAll('.office-live').length === 2);
+    // The sky's glow and stars at the time-lapse's last instant, then once it is over, their twinkle held still.
+    const jumps = await page.evaluate(async () => {
+      const incoming = [...document.querySelectorAll('.office-live')].pop();
+      const sky = [...(incoming?.querySelectorAll('.office-frame:first-child .office-round') ?? [])];
+      const animations = (): Animation[] => sky.flatMap((node) => node.getAnimations());
+      const passing = (): Animation[] =>
+        animations().filter((animation) => animation.effect?.getComputedTiming().iterations === 1);
+      while (passing().length === 0) await new Promise(requestAnimationFrame);
+      for (const animation of animations()) animation.pause();
+      const ending = passing();
+      for (const animation of ending) animation.currentTime = Number(animation.effect?.getComputedTiming().endTime) - 1;
+      const light = (): number[] => sky.map((node) => Number(getComputedStyle(node).opacity));
+      const last = light();
+      for (const animation of ending) animation.finish();
+      return light().map((opacity, i) => Math.abs(opacity - (last[i] ?? 0)));
+    });
+    expect(jumps.length).toBeGreaterThan(10);
+    // Before the fix, the glow fell from 1 to 0.5 (Grégoire's report of 29 December 2026).
+    expect(Math.max(...jumps)).toBeLessThan(0.02);
+  });
+
   test('emptying the Recycle Bin goes dark, draws again, then owns up that nothing happened', async ({ page }) => {
     // Umami's stand-in: the bin's opening and its emptying are counted (src/motion/analytics.ts).
     await page.addInitScript(() => {
