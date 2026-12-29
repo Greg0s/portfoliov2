@@ -126,6 +126,12 @@ const href = withBase(pathFor({ id: 'project', slug }, locale));
     object-fit: cover;
   }
 
+  /* While the arrival waits in the dark (`src/motion/arrival.ts`), the network is the planet's, which it waits for:
+     the seven covers, lazy pictures, load only once they have a box. */
+  :global(html[data-arrival='waiting']) .card img {
+    display: none;
+  }
+
   /* The card's loop (`src/scene/journey/card-loops.ts`): over the cover, whose picture is its first frame, shown only
      while it plays in the card in front. */
   .card video {

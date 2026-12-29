@@ -272,7 +272,7 @@ La position, la largeur nette et la rotation des cartes dans le parcours sont d�
 - **Le passage par le noir** sert aux liens de l'en-tête, au menu mobile et à la Corbeille : un voile couvre la page, la caméra saute, le voile se lève.
 - **Les cartes** sont en HTML, en 3D CSS par-dessus la scène Three.js, comme dans la maquette : accessibles et cliquables sans couche invisible. La mesure (étape 1) l'a confirmé : des plans WebGL floutés dans le rendu ne sont pas plus fluides, ni sur ordinateur ni sur téléphone.
 - **Les étoiles** (les trois couches et leur scintillement) sont dessinées en WebGL, en un seul nuage de points dont le scintillement est calculé dans le shader, jamais en éléments HTML animés : à la mesure, les 120 étoiles en HTML faisaient tomber le parcours de 60 à 45 images par seconde sur le Pixel 9, et rien d'autre ne le ralentissait (ni les cartes floutées, ni les petits mondes, ni la vidéo). Elles sont dessinées en WebGL 2 direct, sans Three.js (décision de Grégoire du 24 novembre 2026) : un nuage de points n'a pas besoin de ses 150 Ko compressés, que le téléphone, où la planète et le bureau sont des images, ne télécharge plus du tout ; le rendu est identique au pixel près.
-- Une seule boucle d'animation (`src/motion/ticker.ts`, un `requestAnimationFrame` arrêté quand l'onglet est caché) pilote les glissements, la caméra du parcours, les animations et le rendu 3D. Au repos, seuls les flottements bougent, de quelques pixels par seconde : la boucle les dessine alors 20 fois par seconde, ce qui ne se voit pas et libère le processeur ; un glissement, la souris ou un survol redessinent à chaque image. Le dessin d'une image ne relit jamais la mise en page (testé de bout en bout).
+- Une seule boucle d'animation (`src/motion/ticker.ts`, un `requestAnimationFrame` arrêté quand l'onglet est caché) pilote les glissements, la caméra du parcours, les animations et le rendu 3D. Au repos, seuls les flottements bougent, de quelques pixels par seconde : la boucle les dessine alors 20 fois par seconde, ce qui ne se voit pas et libère le processeur ; un glissement, la souris ou un survol redessinent à chaque image. Le dessin d'une image ne relit jamais la mise en page (testé de bout en bout). Rien d'infini ne tourne de son côté à la vitesse de l'écran : la vie du ciel du bureau et la lumière de l'appel « Voir les projets » avancent avec ces images-là (29 décembre 2026), et ce qui est hors de vue n'est pas réécrit.
 
 ### 7.5 Amélioration progressive
 
@@ -355,6 +355,7 @@ Déjà fournis, gardés dans les fichiers du canevas : le CV (en anglais et en f
 ### 9.4 Budgets de performance
 
 - JavaScript initial de 60 Ko compressés au plus, scènes 3D chargées en différé non comprises ;
+- le code du parcours de l'accueil, demandé en même temps (sauf avec « réduire les animations »), de 40 Ko compressés au plus ;
 - modèle de la planète de 600 Ko au plus, et 350 Ko au plus pour ce que la page télécharge : sa copie compressée en gzip au build (GitHub Pages n'envoie jamais un `.glb` compressé), que la page décompresse avec `DecompressionStream` ; images de repli de la planète de 50 Ko au plus chacune ;
 - LCP de 2,5 s au plus (Lighthouse, mobile), l'image de repli de la planète servant d'élément LCP ;
 - deux fichiers de police préchargés au plus ;

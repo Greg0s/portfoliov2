@@ -417,6 +417,25 @@ test.describe('on desktop', () => {
     expect(await page.evaluate(() => sessionStorage.getItem('heure'))).toBeNull();
   });
 
+  test('the sky lives with the office, not on its own at every frame of the screen', async ({ page }) => {
+    await openOffice(page, './?office=layers&heure=crepuscule#contact');
+    const sky = (): Promise<{ running: number; times: number[] }> =>
+      page.evaluate(() => {
+        const life = document.getAnimations().filter((animation) => {
+          const { target } = animation.effect as KeyframeEffect;
+          return target?.closest('.office-frame') && animation.effect?.getTiming().iterations === Infinity;
+        });
+        return {
+          running: life.filter(({ playState }) => playState === 'running').length,
+          times: life.map(({ currentTime }) => Number(currentTime)),
+        };
+      });
+    const first = await sky();
+    expect(first.times.length).toBeGreaterThan(5);
+    expect(first.running).toBe(0);
+    await expect.poll(async () => Math.min(...(await sky()).times)).toBeGreaterThan(Math.max(...first.times));
+  });
+
   test('the time-lapse ends on the light the sky keeps', async ({ page }) => {
     await openOffice(page, './?office=layers&heure=crepuscule#contact');
     const desktop = page.locator('.office-screen .desktop');

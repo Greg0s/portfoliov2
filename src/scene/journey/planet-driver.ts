@@ -6,7 +6,8 @@
  */
 import { RING } from './anchors';
 import type { View } from './layout';
-import type { Handoff } from '../planet/handoff';
+import { planetHandoff, type Handoff } from '../planet/handoff';
+import { createLoops, loopsPlay, warmLoops } from '../planet/loops';
 import type { LivePlanet } from '../planet/planet';
 import { cancelRelief, modelData, startRelief } from '../planet/prepare';
 import { keepPlanet, takePlanet } from '../keep';
@@ -20,6 +21,26 @@ export const PLANET_KEEP = RING + 0.02;
 const PLANET_FREE = RING + 0.2;
 /** The planet's blur, in px, past which it is only a blurred light: the image shows instead. */
 const PLANET_SHARP = 3;
+
+const LOOPS_BASE = withBase('/images/planet/loops/');
+
+/** What `?planete=` asks for: `live`, `images`, `echarpe`, or nothing. */
+const askedPlanet = (): string | null => new URLSearchParams(location.search).get('planete');
+
+/** Whether the planet shows in loops, once `drawsInSoftware()` can tell. */
+function takesLoops(asked: string | null): boolean {
+  // Forced, they play even drawn in software.
+  return asked === 'images' || asked === 'echarpe' || (asked !== 'live' && !drawsInSoftware());
+}
+
+/**
+ * Starts loading what the planet shows with first (its still and its scarf), before the journey starts: the opening
+ * waits for them in the dark.
+ */
+export function warmPlanet(): void {
+  const box = document.querySelector<HTMLElement>('.planet-image');
+  if (box && takesLoops(askedPlanet())) warmLoops({ base: LOOPS_BASE, size: box.offsetWidth });
+}
 
 /** What the driver reads from the journey, and tells it. */
 export interface PlanetDriverDeps {
@@ -49,8 +70,11 @@ export interface PlanetDriverDeps {
 export interface PlanetDriver {
   /** Draws the live planet when it shows, loads it near the opening and lets it go past the middle. */
   draw: (now: number, u: number, blur: number) => void;
-  /** Between the frames drawn at rest, draws the wind in the scarf alone. */
-  blow: (now: number) => void;
+  /**
+   * Between the frames drawn at rest, draws the wind in the scarf alone; says whether the rest should be drawn with it
+   * (`LivePlanet.render`).
+   */
+  blow: (now: number) => boolean;
   /** Lets the live planet go, or keeps it for the next visit of the home. */
   free: (keep?: boolean) => void;
   /** Fits the live planet to the planet's size after a layout. */
@@ -76,13 +100,12 @@ export function createPlanetDriver(deps: PlanetDriverDeps): PlanetDriver {
   // Its first seconds on screen are measured: kept too slow, it gives way to its image for the rest of the visit.
   let planetSampler: FrameSampler | null = null;
   // `?planete=live` keeps it whatever the rate, for tests and captures on machines without a GPU.
-  const planetParam = new URLSearchParams(location.search).get('planete');
+  const planetParam = askedPlanet();
   const isPlanetForced = planetParam === 'live';
   // The planet in loops, rendered at build from the live scene (`src/scene/planet/loops.ts`), wherever they play
   // (Grégoire, 24 November 2026): no model, no Three.js, the same picture. Where they cannot play (Safari), the live
   // planet loads as before; `?planete=live` forces it. `?planete=images` (`echarpe`: the scarf alone) forces the
-  // loops, even drawn in software.
-  const areLoopsForced = planetParam === 'images' || planetParam === 'echarpe';
+  // loops, even drawn in software (`takesLoops()`).
   const canUsePlanetLoops = !isPlanetForced;
   let didLoopsFail = false;
   // A former visit found the live planet too slow: the loops still play, the live planet would not.
@@ -97,7 +120,7 @@ export function createPlanetDriver(deps: PlanetDriverDeps): PlanetDriver {
     // The planet of a former visit of the home, if any: ready at once.
     const kept = takePlanet();
     // Drawn in software, the image stays (below), unless the loops are asked for.
-    if (canUsePlanetLoops && !didLoopsFail && (kept || areLoopsForced || !drawsInSoftware())) {
+    if (canUsePlanetLoops && !didLoopsFail && (kept || takesLoops(planetParam))) {
       loadLoops(container, kept);
       return;
     }
@@ -113,8 +136,8 @@ export function createPlanetDriver(deps: PlanetDriverDeps): PlanetDriver {
       void modelData(PLANET_MODEL).catch(() => undefined);
       startRelief(deps.view().mobile);
     }
-    void Promise.all([import('../planet/planet'), import('../planet/handoff')])
-      .then(async ([{ createPlanet, SlowRenderer }, { planetHandoff }]) => {
+    void import('../planet/planet')
+      .then(async ({ createPlanet, SlowRenderer }) => {
         if (kept) {
           container.append(kept.canvas);
           kept.resize(deps.size(), deps.view().mobile);
@@ -163,14 +186,14 @@ export function createPlanetDriver(deps: PlanetDriverDeps): PlanetDriver {
 
   /** The planet in loops; where they cannot play, the live planet loads at the next frame. */
   function loadLoops(container: HTMLElement, kept: LivePlanet | null): void {
-    void Promise.all([import('../planet/loops'), import('../planet/handoff')])
-      .then(async ([{ createLoops, loopsPlay }, { planetHandoff }]) => {
+    void Promise.resolve()
+      .then(async () => {
         if (kept) container.append(kept.canvas);
         else if (!(await loopsPlay())) throw new Error('The loops do not play here.');
         const created =
           kept ??
           (await createLoops(container, {
-            base: withBase('/images/planet/loops/'),
+            base: LOOPS_BASE,
             size: deps.size(),
             scarfOnly: planetParam === 'echarpe',
           }));
@@ -276,11 +299,12 @@ export function createPlanetDriver(deps: PlanetDriverDeps): PlanetDriver {
    * Between the frames drawn at rest (20 a second), the live planet alone draws the wind in its scarf, which moves
    * too much to be drawn less often than the screen.
    */
-  function blowPlanet(now: number): void {
-    if (!livePlanet || !handoff || deps.still || lastPlanetDraw <= 0 || deps.isProbing()) return;
-    if (handoff.state() === 'image') return;
-    livePlanet.render(Math.min(100, now - lastPlanetDraw));
+  function blowPlanet(now: number): boolean {
+    if (!livePlanet || !handoff || deps.still || lastPlanetDraw <= 0 || deps.isProbing()) return false;
+    if (handoff.state() === 'image') return false;
+    const wasDrawn = livePlanet.render(Math.min(100, now - lastPlanetDraw));
     lastPlanetDraw = now;
+    return wasDrawn;
   }
 
   return {
