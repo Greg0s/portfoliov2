@@ -125,6 +125,52 @@ test.describe('on desktop', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a page opened by a click waits for the wheel, and only a hover scrolls it by itself', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openOffice(page);
+    const desktop = page.locator('.office-screen .desktop');
+    await expect(desktop).toHaveAttribute('data-screen-live', '');
+    const github = desktop.locator('.page[data-page="GitHub"]');
+    /** How far down the page is, by its own move and by the visitor's wheel. */
+    const down = (): Promise<{ alone: number; byHand: number }> =>
+      github.evaluate((node) => {
+        const scroll = node.querySelector('.scroll');
+        if (!scroll) throw new Error('no page');
+        const { transform } = getComputedStyle(scroll);
+        return {
+          alone: transform === 'none' ? 0 : -new DOMMatrix(transform).m42,
+          byHand: scroll.parentElement?.scrollTop ?? 0,
+        };
+      });
+    const wheel = (deltaY: number): Promise<void> =>
+      github.locator('img').first().dispatchEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+
+    await desktop.locator('[data-app="firefox"]').dispatchEvent('click');
+    await desktop.locator('.tab[data-tab="GitHub"]').dispatchEvent('click');
+    // Well past the 1.1 s after which a hovered page starts to move.
+    await page.waitForTimeout(2000);
+    expect(await down()).toEqual({ alone: 0, byHand: 0 });
+    await wheel(200);
+    expect(await down()).toEqual({ alone: 0, byHand: 200 });
+    // Another tab and back: the page is where the visitor left it.
+    await desktop.locator('.tab[data-tab="LinkedIn"]').dispatchEvent('click');
+    await desktop.locator('.tab[data-tab="GitHub"]').dispatchEvent('click');
+    expect(await down()).toEqual({ alone: 0, byHand: 200 });
+
+    // Its link hovered: from the top, and by itself.
+    await page.locator('a[data-screen-page="GitHub"]').hover();
+    await expect.poll(async () => (await down()).byHand).toBe(0);
+    await expect.poll(async () => (await down()).alone, { timeout: 8000 }).toBeGreaterThan(10);
+    // Its tab clicked on the way: the page stops there, and the wheel takes it further.
+    await desktop.locator('.tab[data-tab="GitHub"]').dispatchEvent('click');
+    const stopped = await down();
+    expect(stopped.alone).toBe(0);
+    expect(stopped.byHand).toBeGreaterThan(5);
+    await wheel(100);
+    expect((await down()).byHand).toBeCloseTo(stopped.byHand + 100, 0);
+    expect(errors).toEqual([]);
+  });
+
   test('the head follows the mouse, holds still on the screen once the mouse rests there, and follows again once it has left', async ({
     page,
   }) => {
