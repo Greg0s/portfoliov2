@@ -748,7 +748,11 @@ export function createOfficeView(section: HTMLElement, live: OfficeScene, option
       setStyle(planet, 'transform', `translate(${(sx + awayX).toFixed(2)}px, ${(sy + awayY).toFixed(2)}px)`);
       // In the sky's layer, which comes down on its own: only what differs from the sky's move.
       const slideY = awayY - state.tiltSkyY;
-      setStyle(light, 'transform', `translate(${awayX.toFixed(2)}px, ${slideY.toFixed(2)}px)`);
+      const slide = `translate(${awayX.toFixed(2)}px, ${slideY.toFixed(2)}px)`;
+      setStyle(light, 'transform', slide);
+      // The sky's stars, moon and clouds go with it: on its own, the light drifted among them while the camera entered
+      // the room (Grégoire's report of 30 December 2026).
+      setStyle(life, 'transform', slide);
       setStyle(light, 'opacity', smoothstep(0, LIGHT_IN, arrival).toFixed(3));
       // The sky rises from the horizon, like a quick sunrise.
       const yH = L + skyFade;
