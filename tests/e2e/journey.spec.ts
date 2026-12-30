@@ -536,6 +536,37 @@ test('on the way back from the contact, the light in the sky ends on the planet'
   expect(Math.max(...gaps)).toBeLessThan(4);
 });
 
+test('on the way in to the contact, the light in the sky stays fixed among the stars', async ({ page, isMobile }) => {
+  // Off the mockup's own format, where the light starts furthest from its place in the sky.
+  await page.setViewportSize(isMobile ? { width: 390, height: 664 } : { width: 1536, height: 730 });
+  await page.clock.install();
+  await openJourney(page, './?office=layers#projets');
+  await expect(page.locator('html')).toHaveAttribute('data-office', 'live', { timeout: 20_000 });
+  await expectAnchor(page, RING);
+  // Frame by frame, whatever the machine's speed.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.keyboard.press('ArrowDown');
+  const places: [number, number][] = [];
+  for (let i = 0; i < 90; i += 1) {
+    await page.clock.runFor(64);
+    const frame = await page.evaluate(() => {
+      const star = document.querySelector<HTMLElement>('.office-star');
+      const from = star?.getBoundingClientRect() ?? new DOMRect();
+      const light = document.querySelector('.office-breath')?.getBoundingClientRect() ?? new DOMRect();
+      return {
+        place: [light.x + light.width / 2 - from.x, light.y + light.height / 2 - from.y] as [number, number],
+        isShown: Number(star?.parentElement?.style.opacity) > 0,
+        anchor: document.querySelector<HTMLElement>('[data-journey-root]')?.dataset.anchor,
+      };
+    });
+    if (frame.isShown) places.push(frame.place);
+    if (frame.anchor === String(CONTACT)) break;
+  }
+  expect(places.length).toBeGreaterThan(10);
+  const [endX, endY] = places.at(-1) ?? [0, 0];
+  expect(Math.max(...places.map(([x, y]) => Math.hypot(x - endX, y - endY)))).toBeLessThan(1);
+});
+
 test('the focus goes from card to card, with its cartel, and Enter opens the case study', async ({ page }) => {
   await openJourney(page);
   const first = page.locator('[data-project="0"]');
